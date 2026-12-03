@@ -217,12 +217,21 @@ contested.
 ```
 GitHub issues                  ticket status, dependencies, delivery evidence (PRs, commits)
 refs/wingman/*                 who is running, what they own, since when, until when
-docs/WINGMAN/runs/<RUN_ID>*    one run's own record (append-only, no shared file)
+docs/WINGMAN/runs/<RUN_ID>*    one run's own record, derived per run (no shared file)
 docs/WINGMAN/RUNS.md           generated snapshot of the registry (never hand-edited)
-STATE.md / CHECKPOINT.json     derived summary, reconciled, never authoritative over a live claim
+docs/WINGMAN/SNAPSHOT.json     generated machine-readable snapshot (never hand-edited)
+STATE.md / CHECKPOINT.json     human summary; superseded by SNAPSHOT.json, never authoritative
 ```
 
 A local workspace file is never authoritative for run ownership.
+
+`coordination.py snapshot` rebuilds `RUNS.md` and `SNAPSHOT.json` from the registry
+alone. Per-run files are new files owned by one run and are create-only: the
+generator never writes them, so a later session cannot rewrite an earlier
+session's history. `RUNS.md` and `SNAPSHOT.json` are rewritten in full, never
+appended or merged, so two concurrent runs cannot produce a conflicting hunk. The
+snapshot timestamp is the newest registry event, not the wall clock, so
+regenerating an unchanged registry is byte-identical.
 
 ## 8. Residual risks (open work)
 

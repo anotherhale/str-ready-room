@@ -11,7 +11,10 @@ derived and how an autonomous session should consume it.
 | File | Purpose |
 |---|---|
 | `STATE.md` | Live status: what is verified, what is blocked, the READY queue, next ticket |
-| `CHECKPOINT.json` | Machine-readable state for a fresh session |
+| `CHECKPOINT.json` | Machine-readable state for a fresh session (human summary) |
+| `SNAPSHOT.json` | Generated machine-readable registry snapshot — authoritative derived state |
+| `RUNS.md` | Generated human view of the run registry |
+| `runs/<RUN_ID>.json` / `.md` | One run's own record, written once (create-only) |
 | `EXECUTION_LOG.md` | Append-only per-session record of ticket, actions, evidence, commits |
 | `DECISIONS.md` | Coordination decisions and the ADR index with status |
 | `ARCHITECTURE_MAP.md` | Architecture as implemented, and the gaps the expansion fills |

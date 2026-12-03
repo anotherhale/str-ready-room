@@ -1,38 +1,36 @@
 {
-  "last_run": "2026-11-24T19:15Z",
-  "session": 8,
-  "main_sha_at_start": "4e0abbd",
-  "local_clone_sha_at_start": "4e0abbd",
-  "branch": "wingman/state-session-8",
+  "last_run": "2026-12-03T01:41Z",
+  "session": 19,
+  "main_sha_at_start": "a99f2dc",
+  "local_clone_sha_at_start": "a99f2dc",
+  "branch": "wingman/issue-16/squadron-aggregate",
   "last_ticket": {
-    "issue": 9,
-    "title": "ADR-007: shared recurrence, duty-position routing, occurrence exceptions",
-    "priority": "P1-high",
-    "type": "architecture",
-    "status": "merged",
-    "issue_state": "closed by PR #119",
-    "pr": 119,
+    "issue": 16,
+    "title": "P0-05: squadron aggregate and membership lifecycle (ADR-003)",
+    "priority": "P0-critical",
+    "type": "backend",
+    "status": "verified, awaiting merge",
+    "issue_state": "open, label verification",
+    "pr": 141,
     "pr_base": "main",
-    "pr_state": "merged",
-    "merge_commit": "4c413a8",
-    "commit": "e5ff56f + reference fix"
+    "pr_state": "open",
+    "commit": "dba93cd"
   },
-  "last_ticket_work_branch": "wingman/p0-07-adr-007-shared-recurrence",
-  "last_commit": "e5ff56f (ADR-007) on wingman/p0-07-adr-007-shared-recurrence",
-  "last_commit_message": "docs(adr): ADR-007 shared recurrence, duty-position routing, exceptions",
+  "last_ticket_work_branch": "wingman/issue-16/squadron-aggregate",
+  "last_commit": "dba93cd on wingman/issue-16/squadron-aggregate",
+  "last_commit_message": "test(squadron): type membership factories for the widened gate (#16)",
   "changed_files": [
-    "docs/adr/ADR-007-shared-recurrence.md",
-    "docs/adr/README.md",
-    "AGENTS.md"
+    "backend/tests/unit/domain/test_squadron_membership.py"
   ],
   "validation": {
-    "backend_pytest": "206 passed, 1 warning in 17.85s (session 8, identical to baseline)",
-    "backend_pytest_post_merge": "215 passed, 0 failed, 0 errors on main @ 937a899 after PR #117 merged",
-    "backend_ruff": "All checks passed!",
-    "backend_mypy": "Success: no issues found in 84 source files",
+    "backend_pytest_unit_arch": "116 passed",
+    "backend_pytest_full_with_pr138": "246 passed",
+    "backend_pytest_unfixed_main": "130 errors, all InMemoryMailboxProvider.purge (#137)",
+    "backend_ruff": "All checks passed",
+    "backend_mypy_app": "Success, 87 files",
+    "backend_mypy_app_tests_combined": "Success, 116 files",
     "frontend_tests": "not run - no frontend file changed",
-    "frontend_build": "not run - same reason",
-    "diff_scope": "documentation only: one new ADR, one index row, five AGENTS.md invariants"
+    "diff_scope": "one test file: typing annotation only"
   },
   "open_prs": [],
   "blockers": [
@@ -79,92 +77,57 @@
   "ready_queue": [
     {
       "order": 1,
-      "issue": 51,
-      "title": "P3-01: extend RecurrenceRule (scope, duty position, default assignment, due time, pause/resume)",
-      "priority": "P1-high"
-    },
-    {
-      "order": 2,
       "issue": 15,
       "title": "CI workflow for backend and frontend verification",
       "priority": "P1-high"
     },
     {
-      "order": 3,
+      "order": 2,
       "issue": 5,
       "title": "ADR-003: squadron bootstrap, invitation, membership lifecycle",
       "priority": "P1-high"
     },
     {
-      "order": 4,
+      "order": 3,
       "issue": 10,
       "title": "ADR-008: agent identity, delegation, approval binding",
       "priority": "P1-high"
     },
     {
-      "order": 5,
-      "issue": 11,
-      "title": "ADR-009: Jev provider, context assembly, failure strategy",
-      "priority": "P1-high"
-    },
-    {
-      "order": 6,
+      "order": 4,
       "issue": 12,
       "title": "ADR-010: workflow persistence, retries, cancellation, idempotency",
       "priority": "P1-high"
-    },
-    {
-      "order": 7,
-      "issue": 13,
-      "title": "ADR-011: notification channels and audit retention",
-      "priority": "P2-normal"
     }
   ],
   "blocked_queue": [
     {
-      "issue": "52-54",
-      "title": "P3-02..P3-04 domain tickets",
+      "issue": 17,
+      "title": "Team and duty position domain",
       "blocked_on": [
-        51
+        16
       ]
     },
     {
-      "issue": 16,
-      "title": "Squadron aggregate",
+      "issue": 51,
+      "title": "P3-01 recurrence extension",
       "blocked_on": [
-        5
+        "#9 (merged), #35"
       ]
     },
     {
-      "issue": 34,
-      "title": "Two-user isolation and access denial",
+      "issue": 35,
+      "title": "Task scope",
       "blocked_on": [
-        27,
-        28,
-        29,
-        32
-      ]
-    },
-    {
-      "issue": "18-21,32,35-41,46,49",
-      "title": "Squadron foundation chain",
-      "blocked_on": [
-        "#16 and their ADRs"
-      ]
-    },
-    {
-      "issue": "50,71,86,90,94,97,98,101",
-      "title": "Frontend and docs",
-      "blocked_on": [
-        "backend and ADR dependencies"
+        "#18"
       ]
     }
   ],
   "recommended_next_ticket": {
-    "issue": 51,
-    "title": "P3-01: extend RecurrenceRule with scope, duty position, default assignment, due time, pause/resume",
+    "issue": 5,
+    "title": "ADR-003: squadron bootstrap, invitation, membership lifecycle",
     "priority": "P1-high",
-    "why": "ADR-007 (merged in PR #119) specifies every field and invariant it needs; it unblocks #52-#54 and the persistence/API lane #55-#62."
+    "why": "PR #133 is open; merging it closes the last formal dependency behind #16/#17. If #16 is merged first, #17 becomes READY instead."
   },
   "corrections_recorded": [
     "The WINGMAN instruction's 'Issue #100 / ADR-1' pointer is stale: #100 is a frontend Notes/references ticket and ADR-001 is #3 (decision C-001).",
@@ -174,10 +137,13 @@
     "Session 7: STATE.md listed #14 in the READY queue and 206 tests; corrected to in-review, 215 tests.",
     "Session 8: run workspace deleted mid-session (third occurrence); a clone's `origin` pointed at the deleted path so `git push origin` reported success against a dead remote. Always add an explicit GitHub remote and verify with `git ls-remote`.",
     "Session 8: the local clone at ~/wingman/adr-007 was created from the run workspace, not from GitHub; treat its `origin` as untrusted.",
-    "Merge reconciliation: PR #117, #118 and #119 merged in order (#117 -> #118 -> #119); this state PR was rebased onto 4c413a8 and conflicts resolved additively (session-7 records kept, stale \"in review\" claims corrected)."
+    "Merge reconciliation: PR #117, #118 and #119 merged in order (#117 -> #118 -> #119); this state PR was rebased onto 4c413a8 and conflicts resolved additively (session-7 records kept, stale \"in review\" claims corrected).",
+    "Session 19: main @ a99f2dc collects 220 tests; the '350 passed' baseline recorded in session 18 is not reproducible. PR #141 collects 246.",
+    "Session 19: CHECKPOINT.json was stale at session 8; rewritten from verified live state.",
+    "Session 19: PR #141 would have failed the #142 widened mypy gate; fixed in dba93cd."
   ],
-  "next_execution_action": "Read #51 plus docs/adr/ADR-007 sections 1/5/9, extend RecurrenceRule in backend/app/domain/tasks/recurrence.py, add domain unit tests, run pytest + ruff. First confirm no sibling holds #51.",
-  "main_sha_now": "4c413a8",
+  "next_execution_action": "Confirm #138 merged; if so, merge #141 and #143 (human decision) and promote #17. Otherwise pick #15 (CI workflow) or advance ADR-003 (#5).",
+  "main_sha_now": "a99f2dc",
   "merged_prs": [
     {
       "number": 119,
@@ -224,5 +190,46 @@
     }
   ],
   "main_sha": "4c413a8",
-  "in_review_queue": []
+  "in_review_queue": [
+    {
+      "pr": 141,
+      "issue": 16,
+      "state": "verified green, needs #138 first"
+    },
+    {
+      "pr": 143,
+      "issue": 142,
+      "state": "verified green in combined tree"
+    },
+    {
+      "pr": 138,
+      "issue": 137,
+      "state": "fixes red main; merge first"
+    },
+    {
+      "pr": 148,
+      "issue": 18,
+      "state": "open"
+    },
+    {
+      "pr": 149,
+      "issue": null,
+      "state": "run record"
+    },
+    {
+      "pr": 150,
+      "issue": null,
+      "state": "ADR-011 draft"
+    },
+    {
+      "pr": 151,
+      "issue": 123,
+      "state": "ADR-012 draft"
+    },
+    {
+      "pr": 152,
+      "issue": null,
+      "state": "run record session 18"
+    }
+  ]
 }

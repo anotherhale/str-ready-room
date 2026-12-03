@@ -1,40 +1,47 @@
 {
-  "last_run": "2026-11-24T19:15Z",
-  "session": 8,
+  "last_run": "2026-12-02T19:30Z",
+  "session": 22,
   "main_sha_at_start": "4e0abbd",
   "local_clone_sha_at_start": "4e0abbd",
-  "branch": "wingman/state-session-8",
+  "branch": "wingman/issue-126/run-20261203T0235Z-aaf3",
   "last_ticket": {
-    "issue": 9,
-    "title": "ADR-007: shared recurrence, duty-position routing, occurrence exceptions",
+    "issue": 126,
+    "title": "WINGMAN: run-scoped state persistence; STATE.md and CHECKPOINT.json become derived snapshots",
     "priority": "P1-high",
-    "type": "architecture",
-    "status": "merged",
-    "issue_state": "closed by PR #119",
-    "pr": 119,
+    "type": "coordination",
+    "status": "in validation",
+    "issue_state": "open \u2014 implementation complete for derived-state scope; remainder split to #157",
+    "pr": 156,
     "pr_base": "main",
-    "pr_state": "merged",
-    "merge_commit": "4c413a8",
-    "commit": "e5ff56f + reference fix"
+    "pr_state": "open",
+    "commit": "913b29d"
   },
   "last_ticket_work_branch": "wingman/p0-07-adr-007-shared-recurrence",
-  "last_commit": "e5ff56f (ADR-007) on wingman/p0-07-adr-007-shared-recurrence",
+  "last_commit": "913b29d (run-scoped state persistence) on wingman/issue-126/run-20261203T0235Z-aaf3",
   "last_commit_message": "docs(adr): ADR-007 shared recurrence, duty-position routing, exceptions",
   "changed_files": [
-    "docs/adr/ADR-007-shared-recurrence.md",
-    "docs/adr/README.md",
-    "AGENTS.md"
+    "scripts/wingman/coordination.py",
+    "scripts/wingman/tests/test_coordination.py",
+    "WINGMAN.md",
+    "docs/WINGMAN/CONCURRENCY.md",
+    "docs/WINGMAN/README.md"
   ],
   "validation": {
-    "backend_pytest": "206 passed, 1 warning in 17.85s (session 8, identical to baseline)",
-    "backend_pytest_post_merge": "215 passed, 0 failed, 0 errors on main @ 937a899 after PR #117 merged",
-    "backend_ruff": "All checks passed!",
-    "backend_mypy": "Success: no issues found in 84 source files",
-    "frontend_tests": "not run - no frontend file changed",
-    "frontend_build": "not run - same reason",
-    "diff_scope": "documentation only: one new ADR, one index row, five AGENTS.md invariants"
+    "coordination_tests": "35 passed in 0.07s",
+    "coordination_ruff": "All checks passed",
+    "byte_identical_regeneration": "verified in tests",
+    "live_snapshot": "started against 76 refs; sequential tag reads exceeded the timebox; stopped before any artifact was committed",
+    "backend_pytest": "not run \u2014 no backend file changed",
+    "frontend_tests": "not run \u2014 no frontend file changed"
   },
-  "open_prs": [],
+  "open_prs": [
+    {
+      "number": 156,
+      "issue": 126,
+      "state": "open",
+      "branch": "wingman/issue-126/run-20261203T0235Z-aaf3"
+    }
+  ],
   "blockers": [
     {
       "id": "B-001",
@@ -77,6 +84,12 @@
     }
   ],
   "ready_queue": [
+    {
+      "order": 0,
+      "issue": 157,
+      "title": "Per-run execution logs with an indexed EXECUTION_LOG.md (remainder of #126)",
+      "priority": "P1-high"
+    },
     {
       "order": 1,
       "issue": 51,
@@ -161,10 +174,10 @@
     }
   ],
   "recommended_next_ticket": {
-    "issue": 51,
-    "title": "P3-01: extend RecurrenceRule with scope, duty position, default assignment, due time, pause/resume",
+    "issue": 157,
+    "title": "Per-run execution logs with an indexed EXECUTION_LOG.md",
     "priority": "P1-high",
-    "why": "ADR-007 (merged in PR #119) specifies every field and invariant it needs; it unblocks #52-#54 and the persistence/API lane #55-#62."
+    "why": "Remaining bullet of #126; completes the concurrency work in review in PR #156. Product lane next is #51."
   },
   "corrections_recorded": [
     "The WINGMAN instruction's 'Issue #100 / ADR-1' pointer is stale: #100 is a frontend Notes/references ticket and ADR-001 is #3 (decision C-001).",
@@ -174,9 +187,12 @@
     "Session 7: STATE.md listed #14 in the READY queue and 206 tests; corrected to in-review, 215 tests.",
     "Session 8: run workspace deleted mid-session (third occurrence); a clone's `origin` pointed at the deleted path so `git push origin` reported success against a dead remote. Always add an explicit GitHub remote and verify with `git ls-remote`.",
     "Session 8: the local clone at ~/wingman/adr-007 was created from the run workspace, not from GitHub; treat its `origin` as untrusted.",
-    "Merge reconciliation: PR #117, #118 and #119 merged in order (#117 -> #118 -> #119); this state PR was rebased onto 4c413a8 and conflicts resolved additively (session-7 records kept, stale \"in review\" claims corrected)."
+    "Merge reconciliation: PR #117, #118 and #119 merged in order (#117 -> #118 -> #119); this state PR was rebased onto 4c413a8 and conflicts resolved additively (session-7 records kept, stale \"in review\" claims corrected).",
+    "Session 22: checkpoint was 13 sessions stale (session 8) while STATE.md was at session 9; both were refreshed from live GitHub state.",
+    "Session 22: `ruff format --check` is not a gate in this repo (no format config for scripts/, no CI workflow); it was not applied because it would rewrite unrelated pre-existing code.",
+    "Session 22: a full live `snapshot` over 76 refs does not finish in the timebox (sequential tag reads); mechanism verified by tests instead."
   ],
-  "next_execution_action": "Read #51 plus docs/adr/ADR-007 sections 1/5/9, extend RecurrenceRule in backend/app/domain/tasks/recurrence.py, add domain unit tests, run pytest + ruff. First confirm no sibling holds #51.",
+  "next_execution_action": "Confirm no sibling holds #157; add create-only logs/<RUN_ID>.md and an indexed EXECUTION_LOG.md that preserves existing history; run pytest scripts/wingman/tests.",
   "main_sha_now": "4c413a8",
   "merged_prs": [
     {

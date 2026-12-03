@@ -672,3 +672,29 @@ PR #120 was rebased rather than force-merged: its conflicts with #118 were in
 `STATE.md`, `EXECUTION_LOG.md` and `CHECKPOINT.json`. Resolution was additive —
 the session-7 log entry and notes above are kept intact, and stale "in review"
 claims written before #117/#119 merged are corrected in the live state files.
+
+## Session 22 — 2026-12-02 — #126 run-scoped state persistence
+
+**Claimed:** #126 via the ref-CAS primitive, before writing code.
+
+**Work**
+- `snapshot_moment()` (newest registry event, never wall clock), `run_artifact()`,
+  `write_snapshot()` (rewrites `RUNS.md` + `SNAPSHOT.json` only),
+  `write_run_record()` (create-only, rejects a foreign run id).
+- CLI `index` and `snapshot`; precedence documented in `WINGMAN.md`,
+  `docs/WINGMAN/CONCURRENCY.md`, `docs/WINGMAN/README.md`.
+
+**Validation**
+- `python -m pytest scripts/wingman/tests -q` → 35 passed
+- `python -m ruff check scripts/wingman` → All checks passed
+
+**Deviation:** `STATE.md`/`CHECKPOINT.json` stay human summaries; they are not
+auto-derived because the registry cannot reconstruct their narrative.
+
+**Git:** branch `wingman/issue-126/run-20261203T0235Z-aaf3`, commit `913b29d`,
+PR #156 open.
+
+**Follow-up:** #157 (per-run execution logs + indexed `EXECUTION_LOG.md`, and the
+snapshot read-cost note).
+
+**Next:** #157, then #51.

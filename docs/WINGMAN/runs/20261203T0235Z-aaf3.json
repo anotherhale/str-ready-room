@@ -1,0 +1,26 @@
+{
+  "branch": "wingman/issue-126/run-20261203T0235Z-aaf3",
+  "claim": {
+    "note": "PR #156 open; released as VALIDATING at handoff",
+    "status": "HELD",
+    "ticket": 126
+  },
+  "commit_sha": "913b29d",
+  "followups_created": [
+    157
+  ],
+  "next_recommended_ticket": 157,
+  "pr": 156,
+  "run_id": "20261203T0235Z-aaf3",
+  "run_status": "VALIDATING",
+  "session": 22,
+  "ticket": 126,
+  "ticket_title": "WINGMAN: run-scoped state persistence; STATE.md and CHECKPOINT.json become derived snapshots",
+  "validation": {
+    "byte_identical_regeneration": "test_snapshot_regeneration_is_byte_identical_and_rebuildable_from_registry",
+    "coordination_tests": "35 passed in 0.07s",
+    "live_snapshot": "started against 76 refs; sequential tag reads exceeded the timebox; stopped, no partial artifacts committed",
+    "ruff": "All checks passed"
+  },
+  "worktree": "/home/ahale/wingman/issue-126-20261203T0235Z-aaf3"
+}

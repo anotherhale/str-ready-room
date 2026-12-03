@@ -4,7 +4,7 @@ Live coordinator state. GitHub Issues remain authoritative for ticket status; th
 file records what the last session actually verified and what the next session
 should do. Update it at the end of every run.
 
-**Last updated:** 2026-11-24 (session 9 — coordination upgrade foundation, PR #129)
+**Last updated:** 2026-12-02 (session 22 — #126 run-scoped state persistence, PR #156)
 
 ## Artifact map
 
@@ -151,6 +151,7 @@ downstream work.
 
 | Order | Issue | Title | Priority | Est |
 |---|---|---|---|---|
+| 0 | [#157](https://github.com/anotherhale/str-ready-room/issues/157) | Per-run execution logs with an indexed `EXECUTION_LOG.md` (remainder of #126) | P1-high | 20 min |
 | 1 | [#51](https://github.com/anotherhale/str-ready-room/issues/51) | P3-01: extend `RecurrenceRule` with scope, duty position, default assignment, due time, pause/resume | P1-high | 25 min |
 | 2 | [#15](https://github.com/anotherhale/str-ready-room/issues/15) | CI workflow running backend and frontend verification | P1-high | 20 min |
 | 3 | [#5](https://github.com/anotherhale/str-ready-room/issues/5) | ADR-003: squadron bootstrap, invitation, membership lifecycle | P1-high | 15 min |
@@ -175,12 +176,15 @@ but remain blocked on #51, so they are not queued yet.
 
 ## Next recommended ticket
 
-**#51 — P3-01: extend `RecurrenceRule`** (P1-high, 25 min). Rationale: ADR-007
-fixed every field and invariant it needs, so it is the highest-value
-dependency-satisfied ticket and it unblocks #52, #53, #54 and the whole
-persistence/API lane (#55–#62).
+**#157 — per-run execution logs** (P1-high, 20 min). Rationale: it is the
+remaining bullet of #126, so it completes the concurrency work already in review
+in PR #156 before the next session touches shared state files again.
 
-Alternatives if #51 is claimed: **#15 — CI workflow** (nothing depends on it, but
+Then the product lane: **#51 — P3-01: extend `RecurrenceRule`** (P1-high, 25 min).
+ADR-007 fixed every field and invariant it needs, so it unblocks #52, #53, #54 and
+the whole persistence/API lane (#55–#62).
+
+Alternatives if both are claimed: **#15 — CI workflow** (nothing depends on it, but
 it makes every later validation trustworthy), then **#5 — ADR-003**.
 
 ## Session 7 notes (operational)
@@ -221,3 +225,20 @@ it makes every later validation trustworthy), then **#5 — ADR-003**.
   fix: worktree isolation (#125).
 - **Next recommended ticket: #124** (mandatory handshake + skill), then #125, then
   #127. Product-lane next recommendation is unchanged from session 8 (#51).
+
+## Session 22 notes (operational)
+
+- Selected #126 and claimed it through the ref-CAS primitive before writing code.
+- `coordination.py` now separates authority from view: `write_snapshot()` derives
+  `RUNS.md`/`SNAPSHOT.json` from the registry, while `write_run_record()` is
+  create-only and refuses a foreign run id. A run's history is written once by
+  its owner; nothing regenerates it.
+- Deviation, recorded in #126: `STATE.md`/`CHECKPOINT.json` are not auto-derived.
+  They hold narrative the registry cannot reconstruct, and the ticket excludes
+  changing what is recorded. They remain human summaries that never override a
+  live claim.
+- Live `snapshot` over 76 refs is slow (sequential tag reads, ~2 calls per run)
+  and exceeded the timebox; the mechanism was verified by tests. Read batching is
+  noted in #157.
+- Claim released as `VALIDATING` at handoff: PR #156 is open and #126 must not be
+  re-selected until it merges.

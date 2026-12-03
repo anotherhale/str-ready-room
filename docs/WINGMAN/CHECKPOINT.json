@@ -14,10 +14,10 @@
     "pr": 156,
     "pr_base": "main",
     "pr_state": "open",
-    "commit": "913b29d"
+    "commit": "e290dfb"
   },
   "last_ticket_work_branch": "wingman/p0-07-adr-007-shared-recurrence",
-  "last_commit": "913b29d (run-scoped state persistence) on wingman/issue-126/run-20261203T0235Z-aaf3",
+  "last_commit": "e290dfb (run-scoped state persistence) on wingman/issue-126/run-20261203T0235Z-aaf3",
   "last_commit_message": "docs(adr): ADR-007 shared recurrence, duty-position routing, exceptions",
   "changed_files": [
     "scripts/wingman/coordination.py",

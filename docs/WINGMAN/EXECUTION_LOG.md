@@ -691,7 +691,7 @@ claims written before #117/#119 merged are corrected in the live state files.
 **Deviation:** `STATE.md`/`CHECKPOINT.json` stay human summaries; they are not
 auto-derived because the registry cannot reconstruct their narrative.
 
-**Git:** branch `wingman/issue-126/run-20261203T0235Z-aaf3`, commit `913b29d`,
+**Git:** branch `wingman/issue-126/run-20261203T0235Z-aaf3`, commit `e290dfb`,
 PR #156 open.
 
 **Follow-up:** #157 (per-run execution logs + indexed `EXECUTION_LOG.md`, and the

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 import pytest
 
@@ -21,8 +22,8 @@ NOW = datetime(2026, 3, 10, 9, 0, 0)
 LATER = datetime(2026, 3, 10, 17, 0, 0)
 
 
-def make_membership(**overrides) -> Membership:
-    base = {
+def make_membership(**overrides: Any) -> Membership:
+    base: dict[str, Any] = {
         "id": "m1",
         "squadron_id": "sq-1",
         "user_id": "u1",
@@ -34,7 +35,7 @@ def make_membership(**overrides) -> Membership:
     return Membership.invite(**base)
 
 
-def make_active(**overrides) -> Membership:
+def make_active(**overrides: Any) -> Membership:
     membership = make_membership(**overrides)
     membership.accept(LATER)
     return membership

@@ -672,3 +672,48 @@ PR #120 was rebased rather than force-merged: its conflicts with #118 were in
 `STATE.md`, `EXECUTION_LOG.md` and `CHECKPOINT.json`. Resolution was additive —
 the session-7 log entry and notes above are kept intact, and stale "in review"
 claims written before #117/#119 merged are corrected in the live state files.
+
+## Session 18 — 2026-12-03T01:09Z–01:2xZ (run 20261203T0109Z-f1d9)
+
+**Ticket:** #137 — in-memory mailbox double missing `purge()`, red `main`.
+
+### State recovered
+
+- `main` @ `a99f2dc`; backend suite red (13 failed, 185 passed, 22 errors — all
+  `InMemoryMailboxProvider` abstract-instantiation `TypeError`).
+- Open PRs include #138 (the fix, `696ecb9`) and #143 (mypy-over-tests, #142); a large
+  merge queue of ADR and state PRs is unmerged. Merge freeze observed.
+
+### Work
+
+- Reproduced red `main` and verified **PR #138** head `696ecb9`: **224 passed**, ruff
+  clean, mypy clean. Adopted it instead of duplicating the fix.
+- Added `backend/tests/unit/test_provider_doubles.py` coverage: port conformance (a port
+  method with no double method now fails by name) plus purge-on-empty,
+  purge-with-messages, and fail-closed-when-unreachable (also #146's ask).
+- Committed `696ecb9` and pushed to `wingman/issue-137/mailbox-provider-purge`.
+- Posted evidence on #137; closed #146 as a duplicate pointing at #138.
+- Updated PR #138 body (224 passed; #146 coverage noted).
+
+### Validation
+
+| Command | Result |
+|---|---|
+| `cd backend && python -m pytest -q` | 224 passed, 1 warning |
+| `ruff check app tests` | All checks passed |
+| `mypy app` / `mypy tests/unit/test_provider_doubles.py` | Success |
+
+### Dependency reconciliation
+
+- #137 work is complete; it stays open only for the merge of #138 (needs owner auth).
+- **Merge order:** #138 before #143, or `main` stays red.
+- #15 (CI gates) remains READY and would have caught this class of red `main` at PR time.
+
+### Incident
+
+The ephemeral automation run workspace was deleted mid-session after the branch push.
+State was persisted from a fresh clone; no work was lost.
+
+### Next
+
+Resolve the merge queue (#138 first, then #143); otherwise **#15** (CI gates).

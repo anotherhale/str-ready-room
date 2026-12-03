@@ -1,0 +1,25 @@
+{
+  "run_id": "20261203T0109Z-f1d9",
+  "session": 18,
+  "ticket": 137,
+  "ticket_title": "test(double): InMemoryMailboxProvider is missing purge(), so the backend suite errors on main",
+  "run_status": "COMPLETED",
+  "branch": "wingman/issue-137/mailbox-provider-purge",
+  "worktree": "ephemeral automation run workspace (deleted mid-session; work was already pushed)",
+  "started_at": "2026-12-03T01:09:00Z",
+  "attempt_number": 1,
+  "claim_epoch": 3,
+  "pr": "#138",
+  "validation": {
+    "backend_pytest": "224 passed, 1 warning",
+    "ruff": "All checks passed",
+    "mypy": "Success: no issues found"
+  },
+  "duplicate_closed": 146,
+  "next_recommended_ticket": 15,
+  "incidents": [
+    "Ephemeral run workspace was deleted mid-session after work was pushed; state was persisted from a fresh clone."
+  ],
+  "claim_status": "RELEASED",
+  "release_note": "PR #138 is green and mergeable; merge needs the owner's authorization, so the issue stays open for the merge, not for rework."
+}

@@ -54,6 +54,9 @@ class Settings(BaseSettings):
     # --- authorization ----------------------------------------------
     authorization_engine: str = "policy"
 
+    # --- Jev AI (offline deterministic provider by default) ---------
+    jev_provider: str = "fake"
+
     # --- calendar integration (enabled by default; opt out with "none") ---
     # The demo stack ships Radicale and GreenMail, so both integrations are on
     # by default. Set READY_ROOM_CALENDAR_PROVIDER=none to switch one off; the

@@ -5,7 +5,7 @@ preserved and squadron assignment is deferred to the audited backfill (#32).
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Connection, Engine
@@ -70,7 +70,7 @@ def run_additive_migrations(engine: Engine) -> list[str]:
             connection.execute(
                 SchemaMigrationRow.__table__.insert().values(
                     version=version,
-                    applied_at=datetime.now(timezone.utc).replace(tzinfo=None),
+                    applied_at=datetime.now(UTC).replace(tzinfo=None),
                     description=description,
                 )
             )

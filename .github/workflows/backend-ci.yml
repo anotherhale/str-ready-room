@@ -1,0 +1,56 @@
+name: Backend CI
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests and quality
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+
+      - name: Install backend and development dependencies
+        run: python -m pip install -e ".[dev]"
+
+      - name: Run backend test suite
+        run: python -m pytest
+
+      - name: Run Ruff on files changed by this PR
+        run: >-
+          ruff check
+          app/adapters/persistence/sqlalchemy/database.py
+          app/adapters/persistence/sqlalchemy/mappers.py
+          app/adapters/persistence/sqlalchemy/migrations.py
+          app/adapters/persistence/sqlalchemy/models.py
+          tests/integration/test_squadron_persistence.py
+
+      - name: Run mypy
+        run: mypy app

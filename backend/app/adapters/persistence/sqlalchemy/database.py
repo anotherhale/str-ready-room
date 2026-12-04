@@ -171,8 +171,10 @@ class SqlAlchemyDatabaseFactory:
         return SqlAlchemyUnitOfWork(self._session_factory)
 
     def init_schema(self) -> None:
-        Base.metadata.create_all(self._engine)
+        # Expand legacy tables before create_all tries to build indexes that
+        # reference newly introduced nullable tenant columns.
         run_additive_migrations(self._engine)
+        Base.metadata.create_all(self._engine)
 
 
 @contextmanager

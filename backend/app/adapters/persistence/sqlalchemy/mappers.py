@@ -7,16 +7,30 @@ from __future__ import annotations
 
 from ....calendar.entities import CalendarEventRecord
 from ....domain.settings.entities import Category, OperatorSettings
+from ....domain.squadron.entities import Membership, Squadron
+from ....domain.squadron.enums import MembershipStatus, SquadronRole
+from ....domain.squadron.teams import (
+    DutyPosition,
+    DutyPositionAssignment,
+    Team,
+    TeamMembership,
+)
 from ....domain.tasks.entities import RecurrenceRule, Task
 from ....domain.tasks.enums import EndType, Frequency, Priority, TaskStatus
 from ....mailbox.entities import EmailSource
 from .models import (
     CalendarEventRow,
     CategoryRow,
+    DutyPositionAssignmentRow,
+    DutyPositionRow,
     EmailSourceRow,
+    MembershipRow,
     RecurrenceRuleRow,
     SettingsRow,
+    SquadronRow,
     TaskRow,
+    TeamMembershipRow,
+    TeamRow,
 )
 
 
@@ -267,3 +281,136 @@ def apply_email_source_to_row(source: EmailSource, row: EmailSourceRow) -> None:
     row.subject = source.subject
     row.received_at = source.received_at
     row.captured_at = source.captured_at
+
+
+# -- Squadron foundation -------------------------------------------------
+def squadron_to_row(entity: Squadron) -> SquadronRow:
+    return SquadronRow(id=entity.id, name=entity.name, created_at=entity.created_at, updated_at=entity.updated_at)
+
+
+def row_to_squadron(row: SquadronRow) -> Squadron:
+    return Squadron(id=row.id, name=row.name, created_at=row.created_at, updated_at=row.updated_at)
+
+
+def apply_squadron_to_row(entity: Squadron, row: SquadronRow) -> None:
+    row.name = entity.name
+    row.updated_at = entity.updated_at
+
+
+def membership_to_row(entity: Membership) -> MembershipRow:
+    return MembershipRow(
+        id=entity.id, squadron_id=entity.squadron_id, user_id=entity.user_id,
+        role=entity.role.value, status=entity.status.value,
+        created_at=entity.created_at, updated_at=entity.updated_at,
+        invited_by=entity.invited_by, invited_at=entity.invited_at,
+        activated_at=entity.activated_at, suspended_at=entity.suspended_at,
+        removed_at=entity.removed_at,
+    )
+
+
+def row_to_membership(row: MembershipRow) -> Membership:
+    return Membership(
+        id=row.id, squadron_id=row.squadron_id, user_id=row.user_id,
+        role=SquadronRole(row.role), status=MembershipStatus(row.status),
+        created_at=row.created_at, updated_at=row.updated_at,
+        invited_by=row.invited_by, invited_at=row.invited_at,
+        activated_at=row.activated_at, suspended_at=row.suspended_at,
+        removed_at=row.removed_at,
+    )
+
+
+def apply_membership_to_row(entity: Membership, row: MembershipRow) -> None:
+    row.role = entity.role.value
+    row.status = entity.status.value
+    row.updated_at = entity.updated_at
+    row.invited_by = entity.invited_by
+    row.invited_at = entity.invited_at
+    row.activated_at = entity.activated_at
+    row.suspended_at = entity.suspended_at
+    row.removed_at = entity.removed_at
+
+
+def team_to_row(entity: Team) -> TeamRow:
+    return TeamRow(
+        id=entity.id, squadron_id=entity.squadron_id, name=entity.name,
+        description=entity.description, created_at=entity.created_at,
+        updated_at=entity.updated_at,
+    )
+
+
+def row_to_team(row: TeamRow) -> Team:
+    return Team(
+        id=row.id, squadron_id=row.squadron_id, name=row.name,
+        description=row.description, created_at=row.created_at,
+        updated_at=row.updated_at,
+    )
+
+
+def apply_team_to_row(entity: Team, row: TeamRow) -> None:
+    row.name = entity.name
+    row.description = entity.description
+    row.updated_at = entity.updated_at
+
+
+def team_membership_to_row(entity: TeamMembership, *, squadron_id: str) -> TeamMembershipRow:
+    return TeamMembershipRow(
+        squadron_id=squadron_id, id=entity.id, team_id=entity.team_id, user_id=entity.user_id,
+        started_at=entity.started_at, ended_at=entity.ended_at,
+    )
+
+
+def row_to_team_membership(row: TeamMembershipRow) -> TeamMembership:
+    return TeamMembership(
+        id=row.id, team_id=row.team_id, user_id=row.user_id,
+        started_at=row.started_at, ended_at=row.ended_at,
+    )
+
+
+def apply_team_membership_to_row(entity: TeamMembership, row: TeamMembershipRow) -> None:
+    row.ended_at = entity.ended_at
+
+
+def duty_position_to_row(entity: DutyPosition) -> DutyPositionRow:
+    return DutyPositionRow(
+        id=entity.id, squadron_id=entity.squadron_id, name=entity.name,
+        team_id=entity.team_id, created_at=entity.created_at,
+        updated_at=entity.updated_at,
+    )
+
+
+def row_to_duty_position(row: DutyPositionRow) -> DutyPosition:
+    return DutyPosition(
+        id=row.id, squadron_id=row.squadron_id, name=row.name,
+        team_id=row.team_id, created_at=row.created_at,
+        updated_at=row.updated_at, assignments=[],
+    )
+
+
+def apply_duty_position_to_row(entity: DutyPosition, row: DutyPositionRow) -> None:
+    row.name = entity.name
+    row.team_id = entity.team_id
+    row.updated_at = entity.updated_at
+
+
+def duty_position_assignment_to_row(
+    entity: DutyPositionAssignment, *, squadron_id: str
+) -> DutyPositionAssignmentRow:
+    return DutyPositionAssignmentRow(
+        squadron_id=squadron_id, id=entity.id, duty_position_id=entity.duty_position_id,
+        user_id=entity.user_id, started_at=entity.started_at,
+        ended_at=entity.ended_at,
+    )
+
+
+def row_to_duty_position_assignment(row: DutyPositionAssignmentRow) -> DutyPositionAssignment:
+    return DutyPositionAssignment(
+        id=row.id, duty_position_id=row.duty_position_id,
+        user_id=row.user_id, started_at=row.started_at,
+        ended_at=row.ended_at,
+    )
+
+
+def apply_duty_position_assignment_to_row(
+    entity: DutyPositionAssignment, row: DutyPositionAssignmentRow
+) -> None:
+    row.ended_at = entity.ended_at

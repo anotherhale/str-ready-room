@@ -1,0 +1,72 @@
+{
+  "run_id": "20261203T0305Z-9c4d",
+  "session": 22,
+  "ticket": {
+    "issue": 121,
+    "title": "WINGMAN multi-session coordination: tracking",
+    "status": "in-progress",
+    "work": "merge-train verification and queue reconciliation"
+  },
+  "branch": "wingman/session-22-merge-train",
+  "base": "main",
+  "base_sha": "a99f2dc",
+  "head_sha_at_start": "a99f2dc",
+  "open_prs_at_start": 21,
+  "merged_prs_at_start": 0,
+  "validation": {
+    "merge_train_order": [
+      138,
+      143,
+      141,
+      154,
+      148,
+      133,
+      145,
+      150,
+      156
+    ],
+    "merge_conflicts": {
+      "136": [
+        "docs/WINGMAN/RUNS.md"
+      ],
+      "135": [
+        "docs/WINGMAN/RUNS.md"
+      ],
+      "147": [
+        "AGENTS.md",
+        "docs/adr/README.md",
+        "backend/tests/doubles.py"
+      ],
+      "151": [
+        "docs/adr/README.md"
+      ]
+    },
+    "backend_pytest": "279 passed in 17.05s on the merged tree",
+    "backend_ruff": "All checks passed!",
+    "mypy_app": "Success: no issues found in 88 source files",
+    "mypy_tests": "Success: no issues found in 34 source files",
+    "frontend": "not run - no frontend file changed"
+  },
+  "findings": [
+    "main has not advanced since a99f2dc; 21 PRs open, none merged",
+    "main integration suite is red (#137); fix is unmerged PR #138",
+    "PR #149 duplicates PR #148's implementation plus a run record",
+    "8 PRs rewrite STATE.md/CHECKPOINT.json/EXECUTION_LOG.md and cannot all land",
+    "#51 is blocked on #35 (TaskScope does not exist); session 21's recommendation was wrong",
+    "#35 becomes ready when #141 and #154 merge"
+  ],
+  "blockers": [
+    {
+      "id": "B-009",
+      "description": "Merge authorization: no agent may merge (WINGMAN section 16); 21 PRs are queued behind that decision",
+      "effect": "main is stale and red; every dependency-satisfied ticket waits on an unmerged document or module",
+      "tracking_issue": 121
+    }
+  ],
+  "recommended_next_ticket": {
+    "issue": 35,
+    "title": "P2-01 task scope and ownership roles",
+    "why": "P0-critical, unblocks #37/#51/#43-#49, ready once #141/#154 merge"
+  },
+  "next_execution_action": "If the merge train has landed: implement #35 on main. If not: implement #35 stacked on PR #154's branch, or land merge-train items 6-14 if authorized."
+}

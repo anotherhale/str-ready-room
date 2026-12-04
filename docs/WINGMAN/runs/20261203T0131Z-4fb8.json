@@ -1,0 +1,44 @@
+{
+  "run_id": "20261203T0131Z-4fb8",
+  "session": 19,
+  "ticket": 16,
+  "ticket_title": "P0-05: squadron aggregate and membership lifecycle (ADR-003)",
+  "run_status": "VALIDATING",
+  "branch": "wingman/issue-16/squadron-aggregate",
+  "worktree": "/tmp/pr141",
+  "started_at": "2026-12-03T01:31:00Z",
+  "attempt_number": 1,
+  "claim_status": "NOT_CLAIMED",
+  "claim_note": "Ticket #16 was already in verification with no active claim; this run verified the existing PR instead of re-implementing.",
+  "pr": "#141",
+  "head_commit": "dba93cd",
+  "head_commit_message": "test(squadron): type membership factories for the widened gate (#16)",
+  "base_commit": "a99f2dc",
+  "validation": {
+    "pytest_unit_architecture": "116 passed",
+    "pytest_full_with_pr138_doubles_fix": "246 passed",
+    "pytest_full_unfixed_main": "130 integration errors, all InMemoryMailboxProvider.purge (issue #137, fixed by PR #138)",
+    "ruff_app_tests": "All checks passed",
+    "mypy_app": "Success, 87 files",
+    "mypy_app_tests_combined_143_138_this_fix": "Success, 116 files",
+    "baseline_main_collect": "220 tests on a99f2dc"
+  },
+  "defect_found": {
+    "summary": "PR #141 added untyped **dict test factories; the #142 widened gate (files = [app, tests]) reports 3 [arg-type] errors.",
+    "fix": "Annotate the override dict dict[str, Any], matching the task/recurrence factories fixed in #142.",
+    "commit": "dba93cd",
+    "verified_by": "mypy (app+tests) Success on the combined tree of #143 + #138 + this fix"
+  },
+  "findings": [
+    "ADR-003 remains unmerged (issue #5, PR #133); #16 was implemented against the ADR text. This is the documented dependency deviation, not a defect.",
+    "Session 18's recorded baseline of 350 tests does not match reality: main a99f2dc collects 220, PR #141 collects 246."
+  ],
+  "merge_order": [
+    "#138",
+    "#141",
+    "#143"
+  ],
+  "next_recommended_ticket": 5,
+  "incidents": [],
+  "release_note": "No claim held; #16 left in verification for a human merge decision."
+}

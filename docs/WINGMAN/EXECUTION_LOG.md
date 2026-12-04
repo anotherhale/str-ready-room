@@ -672,3 +672,46 @@ PR #120 was rebased rather than force-merged: its conflicts with #118 were in
 `STATE.md`, `EXECUTION_LOG.md` and `CHECKPOINT.json`. Resolution was additive —
 the session-7 log entry and notes above are kept intact, and stale "in review"
 claims written before #117/#119 merged are corrected in the live state files.
+
+## Session 19 — 2026-12-03 — #16 verification (PR #141)
+
+**Run:** `20261203T0131Z-4fb8` · **Ticket:** #16 (verification) · **Claim:** none held (already in verification)
+
+### Actions
+
+1. Recovered state; inspected issues, PRs, branches. `main` @ `a99f2dc` clean.
+2. Fetched PR #141 (`a384fee`), built a venv, ran the gates.
+3. Full suite failed on #137's stale `InMemoryMailboxProvider`; applied PR #138's
+   `purge` fix to a scratch tree -> **246 passed**.
+4. Found a real integration defect: the #142 widened mypy gate reports three
+   `[arg-type]` errors on PR #141's untyped `**dict` factories.
+5. Fixed it (`dba93cd`, `dict[str, Any]`), validated on the combined tree
+   (#143 + #138 + fix): `mypy` -> Success, 116 files; 26 squadron tests pass.
+6. Pushed `dba93cd` to `wingman/issue-16/squadron-aggregate`; posted evidence on
+   PR #141 and issue #16.
+
+### Validation
+
+| Command | Result |
+|---|---|
+| `pytest tests/unit tests/architecture` | 116 passed |
+| `pytest` (+ #138 doubles fix) | 246 passed |
+| `pytest` (unfixed `main`) | 130 errors, all `InMemoryMailboxProvider.purge` |
+| `ruff check app tests` | All checks passed |
+| `mypy app` | Success, 87 files |
+| `mypy` (app+tests, combined tree) | Success, 116 files |
+
+### Git
+
+- Pushed `dba93cd` to `wingman/issue-16/squadron-aggregate` (PR #141).
+- No merge performed; #16 stays in verification.
+
+### Dependency reconciliation
+
+- #17 remains blocked until #16 merges.
+- Merge order recorded: #138 -> (#141, #143).
+- No new blockers. B-006 not observed: no sibling held #16.
+
+### Next
+
+Merge #138, then #141/#143. Then #17. Alternative ready work: #15 (CI), #5 (ADR-003).

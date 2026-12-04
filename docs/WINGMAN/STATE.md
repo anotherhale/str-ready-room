@@ -4,7 +4,21 @@ Live coordinator state. GitHub Issues remain authoritative for ticket status; th
 file records what the last session actually verified and what the next session
 should do. Update it at the end of every run.
 
-**Last updated:** 2026-11-24 (session 9 — coordination upgrade foundation, PR #129)
+**Last updated:** 2026-12-03 (session 19 — #16 / PR #141 verification + widened-gate fix)
+
+## Session 19 snapshot (2026-12-03)
+
+- **#16 / PR #141 is merge-ready, not merged.** Domain layer verified: 116
+  unit+architecture tests, 246 full-suite tests with #138 applied, ruff clean,
+  `mypy app` clean. Head `dba93cd`.
+- **Defect fixed on the PR:** the #142 widened gate (`files = ["app", "tests"]`)
+  reported three `[arg-type]` errors on the PR's untyped test factories. Fixed in
+  `dba93cd`; combined tree (#143 + #138 + fix) is `mypy`-clean over 116 files.
+- **Merge order:** #138 -> (#141, #143). `main` is red only on #137's stale
+  `InMemoryMailboxProvider`.
+- **Baseline correction:** `main` @ `a99f2dc` collects **220** tests, not the 350
+  recorded in session 18; PR #141 collects 246.
+- **Next:** merge #138, then #141/#143; #17 unblocks when #16 merges.
 
 ## Artifact map
 

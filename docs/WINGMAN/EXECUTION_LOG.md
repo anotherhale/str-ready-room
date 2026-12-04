@@ -672,3 +672,39 @@ PR #120 was rebased rather than force-merged: its conflicts with #118 were in
 `STATE.md`, `EXECUTION_LOG.md` and `CHECKPOINT.json`. Resolution was additive —
 the session-7 log entry and notes above are kept intact, and stale "in review"
 claims written before #117/#119 merged are corrected in the live state files.
+
+## Session 23 — 2026-12-04
+
+**Ticket:** #35 (P2-01, P0-critical) — domain: task scope and distinct ownership roles.
+**Run:** `20261204T0749Z-35a1` · **Branch:** `wingman/issue-35/task-scope-roles` · **PR:** #161.
+
+### Delivered
+
+- `TaskScope` (personal/shared/team/squadron) and `AssigneeKind` (user/team/duty_position).
+- Frozen `Assignee` value object with `user()`/`team()`/`duty_position()` factories.
+- `Task` gains `scope`, `squadron_id`, `assignee`, `collaborator_ids`, `watcher_ids`;
+  `accountable_owner_id` compatibility alias over `owner_id`.
+- Behaviour: assign/reassign, add/remove collaborator and watcher, change_scope,
+  change_accountable_owner.
+- Invariants: one accountable owner; one assignee; no duplicate collaborator/watcher;
+  owner+assignee are implicit participants (not stored shares); personal/shared reject
+  team/duty-position assignees; shared requires ≥1 collaborator.
+- 29 new pure-domain tests in `tests/unit/domain/test_task_collaboration.py`.
+
+### Validation
+
+- `pytest` → **318 passed, 1 warning** (baseline 289; +29).
+- `ruff check app tests` → only the 2 pre-existing `main` violations, none introduced.
+- `mypy` on changed modules → clean.
+
+### Dependency reconciliation
+
+- #35 was `blocked` on #8, #16, #17. #8/#16 closed; #17 open but its implementation
+  (`app/domain/squadron/teams.py`) is on `main` and tests pass → prerequisite genuinely
+  available (WINGMAN §10). Labels: `blocked` → `in-progress` + `verification`.
+- #36 and #37 become dependency-satisfied once #161 merges.
+
+### Next
+
+**#36** (acknowledgment state machine) after #161 merges; else the highest-priority
+dependency-satisfied ticket.

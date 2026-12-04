@@ -4,7 +4,18 @@ Live coordinator state. GitHub Issues remain authoritative for ticket status; th
 file records what the last session actually verified and what the next session
 should do. Update it at the end of every run.
 
-**Last updated:** 2026-11-24 (session 9 — coordination upgrade foundation, PR #129)
+**Last updated:** 2026-12-04 (session 23 — #35 task scope & ownership roles, PR #161)
+
+## Latest session (23)
+
+- **Delivered:** domain slice of #35 — `TaskScope`, `AssigneeKind`, frozen `Assignee`,
+  and `Task` scope/assignee/collaborator/watcher behaviour with invariants; 29 tests.
+- **Validation:** `pytest` 318 passed; `ruff` only pre-existing `main` violations; `mypy` clean.
+- **GitHub:** #35 labels `blocked` → `in-progress` + `verification`; PR **#161** open.
+- **Unblocks on merge:** #36, #37 (each still also needs its own other dependencies).
+- **Next:** #36 after #161 merges, else the highest-priority dependency-satisfied ticket.
+- **Note:** the session-8/9 checkpoint below is stale relative to `main` (now at #160);
+  reconcile against live GitHub at the start of every run.
 
 ## Artifact map
 

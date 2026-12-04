@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
@@ -51,9 +51,9 @@ def test_legacy_schema_expands_without_losing_owner_data() -> None:
         connection.execute(text("CREATE TABLE calendar_events (id VARCHAR(36) PRIMARY KEY, owner_id VARCHAR(64) NOT NULL)"))
         connection.execute(text("CREATE TABLE email_sources (id VARCHAR(36) PRIMARY KEY, owner_id VARCHAR(64) NOT NULL)"))
 
-    # create_all adds the new foundation tables but does not rewrite legacy tables.
-    Base.metadata.create_all(engine)
+    # Expand the existing tables first, then create the new ORM tables/indexes.
     first = run_additive_migrations(engine)
+    Base.metadata.create_all(engine)
     second = run_additive_migrations(engine)
 
     assert "tasks.squadron_id" in first
@@ -68,7 +68,7 @@ def test_legacy_schema_expands_without_losing_owner_data() -> None:
 
 
 def test_squadron_foundation_entities_round_trip_through_mappers() -> None:
-    now = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 3, 12, 0)
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
 

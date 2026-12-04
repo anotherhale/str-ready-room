@@ -60,7 +60,7 @@ class RecurrenceRuleRow(Base):
     squadron_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    owner_id: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     frequency: Mapped[str] = mapped_column(String(16), nullable=False)
     interval: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
@@ -98,7 +98,7 @@ class CategoryRow(Base):
     squadron_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    owner_id: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     created_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)

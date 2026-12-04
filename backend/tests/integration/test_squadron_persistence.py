@@ -53,7 +53,8 @@ def test_legacy_schema_expands_without_losing_owner_data() -> None:
 
     # Expand the existing tables first, then create the new ORM tables/indexes.
     first = run_additive_migrations(engine)
-    Base.metadata.create_all(engine)
+    for model in (SquadronRow, MembershipRow, TeamRow, TeamMembershipRow, DutyPositionRow, DutyPositionAssignmentRow):
+        model.__table__.create(engine, checkfirst=True)
     second = run_additive_migrations(engine)
 
     assert "tasks.squadron_id" in first

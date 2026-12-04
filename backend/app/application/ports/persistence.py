@@ -12,6 +12,9 @@ from typing import Protocol, runtime_checkable
 
 from ...calendar.entities import CalendarEventRecord
 from ...domain.settings.entities import Category, OperatorSettings
+from ...domain.squadron.entities import Membership, Squadron
+from ...domain.squadron.roster import SquadronRoster
+from ...domain.squadron.teams import DutyPosition, DutyPositionAssignment, Team, TeamMembership
 from ...domain.tasks.entities import RecurrenceRule, Task
 from ...domain.tasks.enums import TaskStatus
 from ...mailbox.entities import EmailSource
@@ -72,6 +75,33 @@ class SettingsRepository(Protocol):
     def get(self, owner_id: str) -> OperatorSettings | None: ...
 
     def save(self, settings: OperatorSettings) -> OperatorSettings: ...
+
+
+class SquadronRepository(Protocol):
+    """Roster reads and writes for the single squadron (ADR-003/ADR-005).
+
+    ``get_roster`` is the only read path ASK GOOSE uses: it returns nothing for
+    a user without an ACTIVE membership, so an unauthorised caller cannot get a
+    partial roster back and post-filter it.
+    """
+
+    def get_roster(self, user_id: str) -> SquadronRoster | None: ...
+
+    def save_squadron(self, squadron: Squadron) -> Squadron: ...
+
+    def save_membership(self, membership: Membership) -> Membership: ...
+
+    def save_team(self, team: Team) -> Team: ...
+
+    def save_team_membership(self, membership: TeamMembership, *, squadron_id: str) -> TeamMembership: ...
+
+    def save_duty_position(self, position: DutyPosition) -> DutyPosition: ...
+
+    def save_assignment(self, assignment: DutyPositionAssignment, *, squadron_id: str) -> DutyPositionAssignment: ...
+
+    def exists_any(self) -> bool: ...
+
+    def clear(self) -> int: ...
 
 
 class CategoryRepository(Protocol):
@@ -138,6 +168,9 @@ class DatabasePort(Protocol):
 
     @property
     def settings(self) -> SettingsRepository: ...
+
+    @property
+    def squadron(self) -> SquadronRepository: ...
 
     @property
     def categories(self) -> CategoryRepository: ...

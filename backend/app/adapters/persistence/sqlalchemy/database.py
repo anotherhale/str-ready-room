@@ -25,6 +25,7 @@ from .repositories import (
     SqlAlchemyEmailSourceRepository,
     SqlAlchemyRecurrenceRuleRepository,
     SqlAlchemySettingsRepository,
+    SqlAlchemySquadronRepository,
     SqlAlchemyTaskRepository,
 )
 
@@ -62,6 +63,7 @@ class SqlAlchemyUnitOfWork(DatabasePort):
         self._tasks: SqlAlchemyTaskRepository | None = None
         self._rules: SqlAlchemyRecurrenceRuleRepository | None = None
         self._settings: SqlAlchemySettingsRepository | None = None
+        self._squadron: SqlAlchemySquadronRepository | None = None
         self._categories: SqlAlchemyCategoryRepository | None = None
         self._calendar_events: SqlAlchemyCalendarEventRepository | None = None
         self._email_sources: SqlAlchemyEmailSourceRepository | None = None
@@ -72,6 +74,7 @@ class SqlAlchemyUnitOfWork(DatabasePort):
         self._tasks = SqlAlchemyTaskRepository(self._session)
         self._rules = SqlAlchemyRecurrenceRuleRepository(self._session)
         self._settings = SqlAlchemySettingsRepository(self._session)
+        self._squadron = SqlAlchemySquadronRepository(self._session)
         self._categories = SqlAlchemyCategoryRepository(self._session)
         self._calendar_events = SqlAlchemyCalendarEventRepository(self._session)
         self._email_sources = SqlAlchemyEmailSourceRepository(self._session)
@@ -109,6 +112,12 @@ class SqlAlchemyUnitOfWork(DatabasePort):
         self._ensure()
         assert self._settings is not None
         return self._settings
+
+    @property
+    def squadron(self) -> SqlAlchemySquadronRepository:
+        self._ensure()
+        assert self._squadron is not None
+        return self._squadron
 
     @property
     def categories(self) -> SqlAlchemyCategoryRepository:

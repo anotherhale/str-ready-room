@@ -9,7 +9,22 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from ...domain.tasks.enums import EndType, Frequency, Priority, TaskStatus, Urgency
+from ...domain.tasks.enums import (
+    AssigneeKind,
+    EndType,
+    Frequency,
+    Priority,
+    TaskScope,
+    TaskStatus,
+    Urgency,
+)
+
+
+class AssigneeResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: AssigneeKind
+    id: str
 
 
 class RecurrenceSummaryResponse(BaseModel):
@@ -42,6 +57,14 @@ class TaskResponse(BaseModel):
     completed_at: datetime | None
     series_id: str | None
     occurrence_number: int
+    scope: TaskScope
+    squadron_id: str | None
+    team_id: str | None
+    work_type: str | None
+    effort_hours: float | None
+    assignee: AssigneeResponse | None
+    collaborator_ids: list[str]
+    watcher_ids: list[str]
     recurrence: RecurrenceSummaryResponse | None
     urgency: Urgency
     days_until_due: int | None
@@ -258,7 +281,46 @@ class MailboxStatusResponse(BaseModel):
     mailbox: str | None
     message_count: int
     captured_count: int
+
+
+# -- ASK GOOSE / Jev ------------------------------------------------------
+class JevCitationResponse(BaseModel):
+    citation_id: str
+    kind: str
+    id: str
+    title: str
+    detail: str
+    task_id: str | None = None
+
+
+class JevAnswerResponse(BaseModel):
+    available: bool
+    answer: str
+    citations: list[JevCitationResponse]
+    provider: str
+    provider_kind: str
+    grounded: bool
+    warnings: list[str]
+    context_summary: dict
     detail: str | None = None
+
+
+class JevStatusResponse(BaseModel):
+    available: bool
+    provider: str | None
+    provider_kind: str
+    detail: str | None = None
+
+
+class JevProposalResponse(BaseModel):
+    proposal_id: str
+    kind: str
+    summary: str
+    change: dict
+    rationale: str
+    citations: list[JevCitationResponse]
+    persisted: bool
+    requires_approval: bool
 
 
 RecurrenceOverviewResponse.model_rebuild()

@@ -1,0 +1,91 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AskGooseView } from "./AskGooseView";
+import { api } from "../../services/apiClient";
+import type { JevAnswer } from "../../types";
+
+vi.mock("../../services/apiClient", () => ({
+  ApiError: class ApiError extends Error {},
+  api: {
+    getJevStatus: vi.fn(),
+    askGoose: vi.fn(),
+  },
+}));
+
+const answer: JevAnswer = {
+  available: true,
+  answer:
+    "Basis: no measured time tracking; this uses task counts. Administrative work is 5 of 12 open tasks. [task:t1]",
+  citations: [
+    {
+      citation_id: "task:t1",
+      kind: "task",
+      id: "t1",
+      title: "Reconcile fuel card receipts",
+      detail: "Flight Administration · open · overdue",
+      task_id: "t1",
+    },
+  ],
+  provider: "fake",
+  provider_kind: "deterministic_fake",
+  grounded: true,
+  warnings: [],
+  context_summary: {
+    today: "2026-03-10",
+    timezone: "America/New_York",
+    squadron_id: "sqn-vfa101",
+    squadron_name: "VFA-101 Detachment",
+    item_counts: { task: 12, member: 14, team: 5, position: 6 },
+    omitted: {},
+    generated_at: "2026-03-10T13:00:00Z",
+    basis: "task counts, recurrence, due dates, and planning effort estimates",
+  },
+  detail: null,
+};
+
+describe("AskGooseView", () => {
+  beforeEach(() => {
+    vi.mocked(api.getJevStatus).mockResolvedValue({
+      available: true,
+      provider: "fake",
+      provider_kind: "deterministic_fake",
+      detail: null,
+    });
+    vi.mocked(api.askGoose).mockResolvedValue(answer);
+  });
+
+  it("discloses the deterministic provider and renders a grounded cited answer", async () => {
+    render(<AskGooseView onOpenTask={vi.fn()} />);
+
+    expect(await screen.findByText(/Deterministic offline analysis/)).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /Where is my squadron spending the most time on administrative work/,
+      }),
+    );
+
+    expect(await screen.findByText(/Grounded in cited records/)).toBeInTheDocument();
+    expect(screen.getByText(/Administrative work is 5 of 12 open tasks/)).toBeInTheDocument();
+    expect(api.askGoose).toHaveBeenCalledWith(
+      expect.stringContaining("administrative work"),
+      [],
+    );
+  });
+
+  it("opens the underlying task when a citation is clicked", async () => {
+    const onOpenTask = vi.fn();
+    render(<AskGooseView onOpenTask={onOpenTask} />);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /Where is my squadron spending the most time on administrative work/,
+      }),
+    );
+    await waitFor(() => expect(screen.getByText(/Grounded in cited records/)).toBeInTheDocument());
+
+    await userEvent.click(screen.getAllByRole("button", { name: /Reconcile fuel card receipts/ })[0]);
+    expect(onOpenTask).toHaveBeenCalledWith("t1");
+  });
+});

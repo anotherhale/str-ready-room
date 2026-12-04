@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 
 from ..shared.errors import ConflictError, ValidationError
-from .enums import EndType, Frequency, Priority, TaskStatus
+from .enums import AssigneeKind, EndType, Frequency, Priority, TaskScope, TaskStatus
 from .events import (
     DomainEvent,
     TaskCompleted,
@@ -17,7 +17,24 @@ from .events import (
     TaskDeleted,
     TaskReopened,
 )
-from .value_objects import normalize_description, normalize_title
+from .value_objects import Assignee, normalize_description, normalize_title
+
+#: Stable validation codes for task participation rules (ADR-006 §2).
+INVALID_ASSIGNEE = "invalid_assignee"
+DUPLICATE_PARTICIPANT = "duplicate_participant"
+PARTICIPANT_CONFLICT = "participant_conflict"
+SHARED_REQUIRES_COLLABORATOR = "shared_requires_collaborator"
+UNKNOWN_PARTICIPANT = "unknown_participant"
+
+#: Scopes whose audience is "owner plus explicit shares" (ADR-006 §1).
+_NARROW_SCOPES = frozenset({TaskScope.PERSONAL, TaskScope.SHARED})
+
+
+def _require_participant_id(value: str) -> str:
+    cleaned = (value or "").strip()
+    if not cleaned:
+        raise ValidationError("Participant id is required")
+    return cleaned
 
 
 @dataclass
@@ -38,6 +55,19 @@ class Task:
     recurrence_rule_id: str | None = None
     series_id: str | None = None
     occurrence_number: int = 1
+    scope: TaskScope = TaskScope.PERSONAL
+    squadron_id: str | None = None
+    assignee: Assignee | None = None
+    collaborator_ids: list[str] = field(default_factory=list)
+    watcher_ids: list[str] = field(default_factory=list)
+    team_id: str | None = None
+    #: Coarse work classification used by ASK GOOSE analyses.  ``administrative``
+    #: and ``mission_support`` are the non-mission categories; ``mission`` is
+    #: flying/operational work.  Stored so an answer never guesses from a title.
+    work_type: str = "mission_support"
+    #: Optional planning estimate in hours.  This is *not* measured time; the
+    #: conversation layer must label it as an estimate.
+    effort_hours: float | None = None
     _events: list[DomainEvent] = field(default_factory=list, repr=False, compare=False)
 
     # -- lifecycle -----------------------------------------------------
@@ -116,10 +146,207 @@ class Task:
     def is_recurring(self) -> bool:
         return self.recurrence_rule_id is not None
 
+    # -- accountable ownership and participation (ADR-006 §2) ----------
+    @property
+    def accountable_owner_id(self) -> str:
+        """Compatibility alias for ``owner_id`` during the ADR-006 migration.
+
+        ``owner_id`` stays the stored column until the persistence ticket lands;
+        the two names always resolve to the same value, so there is one source
+        of truth.
+        """
+        return self.owner_id
+
+    @accountable_owner_id.setter
+    def accountable_owner_id(self, value: str) -> None:
+        cleaned = (value or "").strip()
+        if not cleaned:
+            raise ValidationError("accountable_owner_id is required")
+        self.owner_id = cleaned
+
+    def change_accountable_owner(self, new_owner_id: str, now: datetime) -> None:
+        """Explicit, audited change of who is answerable (ADR-006 §2.1).
+
+        Assignment, handoff, and scope changes never call this.  The incoming
+        owner becomes an implicit participant, so any share they held is removed
+        rather than duplicated.
+        """
+        cleaned = (new_owner_id or "").strip()
+        if not cleaned:
+            raise ValidationError("accountable_owner_id is required")
+        if cleaned == self.owner_id:
+            return
+        self.collaborator_ids = [uid for uid in self.collaborator_ids if uid != cleaned]
+        self.watcher_ids = [uid for uid in self.watcher_ids if uid != cleaned]
+        self.owner_id = cleaned
+        self.updated_at = now
+
+    def assign(self, assignee: Assignee, now: datetime) -> None:
+        """Set the single assignee, replacing any previous one.
+
+        At most one assignee exists: assignment replaces, never accumulates.
+        The assignee is an implicit participant, so it may not also be a stored
+        collaborator or watcher (ADR-006 §2.5).
+        """
+        self._validate_assignee_for_scope(assignee)
+        if assignee.kind is AssigneeKind.USER:
+            if assignee.id in self.watcher_ids:
+                raise ValidationError(
+                    "A watcher cannot be the assignee",
+                    code=PARTICIPANT_CONFLICT,
+                )
+            if assignee.id in self.collaborator_ids:
+                raise ValidationError(
+                    "A collaborator cannot be the assignee",
+                    code=PARTICIPANT_CONFLICT,
+                )
+        self.assignee = assignee
+        self.updated_at = now
+
+    def unassign(self, now: datetime) -> None:
+        self.assignee = None
+        self.updated_at = now
+
+    def add_collaborator(self, user_id: str, now: datetime) -> None:
+        """Grant a write share.  Promoting a watcher upgrades the grant."""
+        uid = _require_participant_id(user_id)
+        self._reject_implicit_participant(uid, role="collaborator")
+        if uid in self.collaborator_ids:
+            raise ConflictError(
+                "User is already a collaborator", code=DUPLICATE_PARTICIPANT
+            )
+        if uid in self.watcher_ids:
+            self.watcher_ids.remove(uid)
+        self.collaborator_ids.append(uid)
+        self.updated_at = now
+
+    def remove_collaborator(self, user_id: str, now: datetime) -> None:
+        if user_id not in self.collaborator_ids:
+            raise ValidationError(
+                "User is not a collaborator", code=UNKNOWN_PARTICIPANT
+            )
+        if self.scope is TaskScope.SHARED and len(self.collaborator_ids) == 1:
+            raise ConflictError(
+                "A shared task requires at least one collaborator; "
+                "narrow the scope to personal first",
+                code=SHARED_REQUIRES_COLLABORATOR,
+            )
+        self.collaborator_ids.remove(user_id)
+        self.updated_at = now
+
+    def add_watcher(self, user_id: str, now: datetime) -> None:
+        """Grant a read share.  A collaborator cannot also be a watcher."""
+        uid = _require_participant_id(user_id)
+        self._reject_implicit_participant(uid, role="watcher")
+        if uid in self.collaborator_ids:
+            raise ConflictError(
+                "User is already a collaborator", code=PARTICIPANT_CONFLICT
+            )
+        if uid in self.watcher_ids:
+            raise ConflictError(
+                "User is already a watcher", code=DUPLICATE_PARTICIPANT
+            )
+        self.watcher_ids.append(uid)
+        self.updated_at = now
+
+    def remove_watcher(self, user_id: str, now: datetime) -> None:
+        if user_id not in self.watcher_ids:
+            raise ValidationError("User is not a watcher", code=UNKNOWN_PARTICIPANT)
+        self.watcher_ids.remove(user_id)
+        self.updated_at = now
+
+    def change_scope(self, scope: TaskScope, now: datetime) -> None:
+        """Change visibility scope.  Narrowing is allowed; widening is gated
+        by the caller's grant ceiling (authorization, not this entity)."""
+        if not isinstance(scope, TaskScope):
+            raise ValidationError("scope must be a TaskScope")
+        if scope is TaskScope.SHARED and not self.collaborator_ids:
+            raise ValidationError(
+                "A shared task requires at least one collaborator",
+                code=SHARED_REQUIRES_COLLABORATOR,
+            )
+        if (
+            scope in _NARROW_SCOPES
+            and self.assignee is not None
+            and self.assignee.kind is not AssigneeKind.USER
+        ):
+            raise ValidationError(
+                "Personal and shared tasks can only be assigned to a user",
+                code=INVALID_ASSIGNEE,
+            )
+        self.scope = scope
+        self.updated_at = now
+
+    # -- participation invariants --------------------------------------
+    def _reject_implicit_participant(self, user_id: str, *, role: str) -> None:
+        if user_id == self.owner_id:
+            raise ValidationError(
+                "The accountable owner is already an implicit participant",
+                code=PARTICIPANT_CONFLICT,
+            )
+        if (
+            self.assignee is not None
+            and self.assignee.kind is AssigneeKind.USER
+            and self.assignee.id == user_id
+        ):
+            raise ValidationError(
+                f"The assignee is already an implicit participant, not a {role}",
+                code=PARTICIPANT_CONFLICT,
+            )
+
+    def _validate_assignee_for_scope(self, assignee: Assignee) -> None:
+        if self.scope in _NARROW_SCOPES and assignee.kind is not AssigneeKind.USER:
+            raise ValidationError(
+                "Personal and shared tasks can only be assigned to a user",
+                code=INVALID_ASSIGNEE,
+            )
+
+    def _validate_participation(self) -> None:
+        owner = (self.owner_id or "").strip()
+        if not owner:
+            raise ValidationError("accountable_owner_id is required")
+        if len(set(self.collaborator_ids)) != len(self.collaborator_ids):
+            raise ValidationError(
+                "Collaborators must be unique", code=DUPLICATE_PARTICIPANT
+            )
+        if len(set(self.watcher_ids)) != len(self.watcher_ids):
+            raise ValidationError(
+                "Watchers must be unique", code=DUPLICATE_PARTICIPANT
+            )
+        overlap = set(self.collaborator_ids) & set(self.watcher_ids)
+        if overlap:
+            raise ValidationError(
+                "A user cannot be both a collaborator and a watcher",
+                code=PARTICIPANT_CONFLICT,
+            )
+        if owner in self.collaborator_ids or owner in self.watcher_ids:
+            raise ValidationError(
+                "The accountable owner is an implicit participant, not a share",
+                code=PARTICIPANT_CONFLICT,
+            )
+        if self.scope is TaskScope.SHARED and not self.collaborator_ids:
+            raise ValidationError(
+                "A shared task requires at least one collaborator",
+                code=SHARED_REQUIRES_COLLABORATOR,
+            )
+        if self.assignee is not None:
+            self._validate_assignee_for_scope(self.assignee)
+            if self.assignee.kind is AssigneeKind.USER:
+                if self.assignee.id in self.watcher_ids:
+                    raise ValidationError(
+                        "A watcher cannot be the assignee", code=PARTICIPANT_CONFLICT
+                    )
+                if self.assignee.id in self.collaborator_ids:
+                    raise ValidationError(
+                        "The assignee is an implicit participant, not a share",
+                        code=PARTICIPANT_CONFLICT,
+                    )
+
     def __post_init__(self) -> None:
         self.title = normalize_title(self.title)
         if self.occurrence_number < 1:
             raise ValidationError("occurrence_number must be >= 1")
+        self._validate_participation()
 
     @classmethod
     def create(
@@ -136,6 +363,14 @@ class Task:
         series_id: str | None = None,
         recurrence_rule_id: str | None = None,
         occurrence_number: int = 1,
+        scope: TaskScope = TaskScope.PERSONAL,
+        squadron_id: str | None = None,
+        assignee: Assignee | None = None,
+        collaborator_ids: list[str] | None = None,
+        watcher_ids: list[str] | None = None,
+        team_id: str | None = None,
+        work_type: str = "mission_support",
+        effort_hours: float | None = None,
     ) -> Task:
         task = cls(
             id=id,
@@ -150,6 +385,14 @@ class Task:
             series_id=series_id,
             recurrence_rule_id=recurrence_rule_id,
             occurrence_number=occurrence_number,
+            scope=scope,
+            squadron_id=squadron_id,
+            assignee=assignee,
+            collaborator_ids=list(collaborator_ids or []),
+            watcher_ids=list(watcher_ids or []),
+            team_id=team_id,
+            work_type=work_type,
+            effort_hours=effort_hours,
         )
         task._events.append(TaskCreated(task_id=id))
         return task

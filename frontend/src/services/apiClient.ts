@@ -16,6 +16,9 @@ import type {
   EmailMessage,
   EmailSummary,
   Health,
+  JevAnswer,
+  JevHistoryTurn,
+  JevStatus,
   MailboxStatus,
   Principal,
   RecurrenceInput,
@@ -156,6 +159,14 @@ export const api = {
 
   resetDemo: () => request<ResetSummary>("/demo/reset", { method: "POST" }),
   simulateArrivals: () => request<DemoArrival>("/demo/arrivals", { method: "POST" }),
+
+  // -- ASK GOOSE ---------------------------------------------------------
+  getJevStatus: () => request<JevStatus>("/jev/status"),
+  askGoose: (question: string, history: JevHistoryTurn[] = []) =>
+    request<JevAnswer>("/jev/ask", {
+      method: "POST",
+      body: JSON.stringify({ question, history }),
+    }),
 
   // -- calendar (optional integration) -----------------------------------
   getCalendarAgenda: (days?: number) =>

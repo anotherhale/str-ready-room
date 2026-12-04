@@ -24,6 +24,9 @@ from .application.services.dashboard_service import DashboardService
 from .application.services.demo_service import DemoService
 from .application.services.email_service import EmailService
 from .application.services.integration_seed_service import IntegrationSeedService
+from .application.services.jev_context import JevContextAssembler
+from .application.services.jev_conversation import JevConversationService
+from .application.services.jev_proposals import JevProposalService
 from .application.services.recurrence_service import RecurrenceService
 from .application.services.settings_service import SettingsService
 from .application.services.task_service import TaskService
@@ -56,6 +59,8 @@ class Container:
     calendar: CalendarService
     email: EmailService
     integration_seed: IntegrationSeedService
+    jev: JevConversationService
+    jev_proposals: JevProposalService
     #: Optional integrations; ``None`` when disabled in configuration.
     calendar_provider: CalendarProvider | None = None
     mailbox_provider: MailboxProvider | None = None
@@ -116,6 +121,10 @@ def build_container(settings: Settings | None = None) -> Container:
         calendar=calendar_service,
         email=email_service,
         integration_seed=integration_seed,
+        jev=JevConversationService(
+            JevContextAssembler(database, clock), jev_provider, authorizer, clock
+        ),
+        jev_proposals=JevProposalService(database, authorizer, clock, ids),
         calendar_provider=calendar_provider,
         mailbox_provider=mailbox_provider,
     )

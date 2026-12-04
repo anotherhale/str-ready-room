@@ -70,6 +70,27 @@ class CategoryUpdateRequest(BaseModel):
     active: bool | None = None
 
 
+class JevHistoryTurn(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(min_length=1, max_length=2000)
+
+
+class JevAskRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=1000)
+    history: list[JevHistoryTurn] = Field(default_factory=list, max_length=6)
+
+
+class JevProposalRequest(BaseModel):
+    kind: str = Field(pattern="^(create_task|reassign_task|assign_duty_owner|adjust_recurrence)$")
+    task_id: str | None = None
+    assignee_id: str | None = None
+    duty_position_id: str | None = None
+    title: str | None = Field(default=None, max_length=300)
+    category: str | None = Field(default=None, max_length=80)
+    due_date: date | None = None
+    rationale: str = Field(default="", max_length=2000)
+
+
 class RecurrencePreviewRequest(BaseModel):
     name: str = Field(default="Preview", min_length=1, max_length=200)
     frequency: Frequency

@@ -1,40 +1,118 @@
 {
-  "last_run": "2026-11-24T19:15Z",
-  "session": 8,
-  "main_sha_at_start": "4e0abbd",
-  "local_clone_sha_at_start": "4e0abbd",
-  "branch": "wingman/state-session-8",
+  "last_run": "2026-12-04T15:45Z",
+  "session": 23,
+  "main_sha_at_start": "6d24b66",
+  "local_clone_sha_at_start": "6d24b66",
+  "branch": "wingman/state-session-23",
   "last_ticket": {
-    "issue": 9,
-    "title": "ADR-007: shared recurrence, duty-position routing, occurrence exceptions",
-    "priority": "P1-high",
-    "type": "architecture",
-    "status": "merged",
-    "issue_state": "closed by PR #119",
-    "pr": 119,
+    "issue": 19,
+    "title": "P1-04: scope-aware authorization for squadron/team/duty-position",
+    "priority": "P0-critical",
+    "type": "security",
+    "status": "in_review",
+    "issue_state": "open; blocked label removed, in-progress added",
+    "pr": 162,
     "pr_base": "main",
-    "pr_state": "merged",
-    "merge_commit": "4c413a8",
-    "commit": "e5ff56f + reference fix"
+    "pr_state": "open",
+    "commit": "0ecc892"
   },
-  "last_ticket_work_branch": "wingman/p0-07-adr-007-shared-recurrence",
-  "last_commit": "e5ff56f (ADR-007) on wingman/p0-07-adr-007-shared-recurrence",
-  "last_commit_message": "docs(adr): ADR-007 shared recurrence, duty-position routing, exceptions",
+  "last_ticket_work_branch": "p1-04-scope-aware-authorization",
+  "last_commit": "0ecc892 (scope-aware authorization) on p1-04-scope-aware-authorization",
+  "last_commit_message": "feat(authz): scope-aware authorization with membership and resource scope (#19)",
   "changed_files": [
-    "docs/adr/ADR-007-shared-recurrence.md",
-    "docs/adr/README.md",
-    "AGENTS.md"
+    "backend/app/domain/authorization/authorization_service.py",
+    "backend/tests/unit/domain/test_authorization.py"
   ],
   "validation": {
-    "backend_pytest": "206 passed, 1 warning in 17.85s (session 8, identical to baseline)",
-    "backend_pytest_post_merge": "215 passed, 0 failed, 0 errors on main @ 937a899 after PR #117 merged",
-    "backend_ruff": "All checks passed!",
-    "backend_mypy": "Success: no issues found in 84 source files",
+    "backend_pytest": "300 passed, 1 warning (full suite, backend/.venv)",
+    "targeted_pytest": "46 passed (test_authorization + test_identity_authorization + tests/architecture)",
+    "backend_ruff": "changed files clean; 2 pre-existing findings in app/application/ports/ai.py and app/composition.py (out of scope)",
+    "backend_mypy": "Success: no issues found in authorization_service.py",
     "frontend_tests": "not run - no frontend file changed",
-    "frontend_build": "not run - same reason",
-    "diff_scope": "documentation only: one new ADR, one index row, five AGENTS.md invariants"
+    "frontend_build": "not run - same reason"
   },
-  "open_prs": [],
+  "open_prs": [
+    {
+      "number": 162,
+      "issue": 19,
+      "title": "scope-aware authorization"
+    },
+    {
+      "number": 161,
+      "issue": 35,
+      "title": "task scope and distinct ownership roles"
+    },
+    {
+      "number": 158,
+      "title": "session 22 merge-train verification"
+    },
+    {
+      "number": 156,
+      "title": "run-scoped state persistence"
+    },
+    {
+      "number": 155,
+      "title": "session 21 run record"
+    },
+    {
+      "number": 153,
+      "title": "session 19 state"
+    },
+    {
+      "number": 152,
+      "title": "session 18 run record"
+    },
+    {
+      "number": 151,
+      "issue": 123,
+      "title": "ADR-012 multi-session coordination authority"
+    },
+    {
+      "number": 150,
+      "issue": 13,
+      "title": "ADR-011 notification channels and audit retention"
+    },
+    {
+      "number": 149,
+      "title": "run record P1-03 permission catalog and role grants"
+    },
+    {
+      "number": 147,
+      "issue": 12,
+      "title": "ADR-010 durable workflow runs"
+    },
+    {
+      "number": 144,
+      "title": "session 15 run record"
+    },
+    {
+      "number": 143,
+      "issue": 142,
+      "title": "type-check the test tree"
+    },
+    {
+      "number": 140,
+      "title": "session 14 run record"
+    },
+    {
+      "number": 136,
+      "issue": 10,
+      "title": "ADR-008 agent identity, delegation, approval binding"
+    },
+    {
+      "number": 135,
+      "issue": 124,
+      "title": "WINGMAN mandatory startup handshake"
+    },
+    {
+      "number": 134,
+      "title": "session 11 state"
+    },
+    {
+      "number": 130,
+      "title": "session 10 state"
+    }
+  ],
   "blockers": [
     {
       "id": "B-001",
@@ -79,92 +157,68 @@
   "ready_queue": [
     {
       "order": 1,
-      "issue": 51,
-      "title": "P3-01: extend RecurrenceRule (scope, duty position, default assignment, due time, pause/resume)",
-      "priority": "P1-high"
+      "issue": 21,
+      "title": "Squadron/team persistence repositories",
+      "priority": "P1-high",
+      "note": "unblocked: #20 models merged in 6d24b66"
     },
     {
       "order": 2,
-      "issue": 15,
-      "title": "CI workflow for backend and frontend verification",
-      "priority": "P1-high"
+      "issue": 157,
+      "title": "ADR-002 authentication and session implementation",
+      "priority": "P1-high",
+      "note": "PR #157 open"
     },
     {
       "order": 3,
-      "issue": 5,
-      "title": "ADR-003: squadron bootstrap, invitation, membership lifecycle",
-      "priority": "P1-high"
+      "issue": 22,
+      "title": "Squadron domain services / use cases",
+      "priority": "P1-high",
+      "note": "blocked on #21 + #19; becomes READY when #19 and #21 merge"
     },
     {
       "order": 4,
-      "issue": 10,
-      "title": "ADR-008: agent identity, delegation, approval binding",
-      "priority": "P1-high"
+      "issue": 124,
+      "title": "WINGMAN mandatory handshake + skill",
+      "priority": "P2-normal"
     },
     {
       "order": 5,
-      "issue": 11,
-      "title": "ADR-009: Jev provider, context assembly, failure strategy",
-      "priority": "P1-high"
-    },
-    {
-      "order": 6,
-      "issue": 12,
-      "title": "ADR-010: workflow persistence, retries, cancellation, idempotency",
-      "priority": "P1-high"
-    },
-    {
-      "order": 7,
-      "issue": 13,
-      "title": "ADR-011: notification channels and audit retention",
-      "priority": "P2-normal"
+      "issue": 15,
+      "title": "CI workflow for backend and frontend",
+      "priority": "P1-high",
+      "note": "BLOCKED: PAT lacks workflow scope; backend-only workflow on main"
     }
   ],
   "blocked_queue": [
     {
+      "issue": "22-34",
+      "title": "identity/membership chain",
+      "blocked_on": [
+        "#21",
+        "#19"
+      ]
+    },
+    {
+      "issue": "37-45",
+      "title": "shared tasks chain",
+      "blocked_on": [
+        "#22"
+      ]
+    },
+    {
       "issue": "52-54",
-      "title": "P3-02..P3-04 domain tickets",
+      "title": "P3-02..P3-04 recurrence",
       "blocked_on": [
-        51
-      ]
-    },
-    {
-      "issue": 16,
-      "title": "Squadron aggregate",
-      "blocked_on": [
-        5
-      ]
-    },
-    {
-      "issue": 34,
-      "title": "Two-user isolation and access denial",
-      "blocked_on": [
-        27,
-        28,
-        29,
-        32
-      ]
-    },
-    {
-      "issue": "18-21,32,35-41,46,49",
-      "title": "Squadron foundation chain",
-      "blocked_on": [
-        "#16 and their ADRs"
-      ]
-    },
-    {
-      "issue": "50,71,86,90,94,97,98,101",
-      "title": "Frontend and docs",
-      "blocked_on": [
-        "backend and ADR dependencies"
+        "#51"
       ]
     }
   ],
   "recommended_next_ticket": {
-    "issue": 51,
-    "title": "P3-01: extend RecurrenceRule with scope, duty position, default assignment, due time, pause/resume",
+    "issue": 21,
+    "title": "Squadron/team persistence repositories",
     "priority": "P1-high",
-    "why": "ADR-007 (merged in PR #119) specifies every field and invariant it needs; it unblocks #52-#54 and the persistence/API lane #55-#62."
+    "why": "#20 landed the SQLAlchemy models (6d24b66); repositories are the next dependency-satisfied slice and unblock #22 and the identity chain."
   },
   "corrections_recorded": [
     "The WINGMAN instruction's 'Issue #100 / ADR-1' pointer is stale: #100 is a frontend Notes/references ticket and ADR-001 is #3 (decision C-001).",
@@ -176,8 +230,8 @@
     "Session 8: the local clone at ~/wingman/adr-007 was created from the run workspace, not from GitHub; treat its `origin` as untrusted.",
     "Merge reconciliation: PR #117, #118 and #119 merged in order (#117 -> #118 -> #119); this state PR was rebased onto 4c413a8 and conflicts resolved additively (session-7 records kept, stale \"in review\" claims corrected)."
   ],
-  "next_execution_action": "Read #51 plus docs/adr/ADR-007 sections 1/5/9, extend RecurrenceRule in backend/app/domain/tasks/recurrence.py, add domain unit tests, run pytest + ruff. First confirm no sibling holds #51.",
-  "main_sha_now": "4c413a8",
+  "next_execution_action": "Read #21; inspect backend/app/adapters/persistence/sqlalchemy for the squadron/team models; implement repositories behind DatabasePort protocols with ScopeCriteria; add integration tests; run pytest+ruff. First confirm no sibling holds #21 and that PR #162/#157 are still open.",
+  "main_sha_now": "6d24b66",
   "merged_prs": [
     {
       "number": 119,
@@ -223,6 +277,40 @@
       "title": "ADR-001 deployment classification"
     }
   ],
-  "main_sha": "4c413a8",
-  "in_review_queue": []
+  "main_sha": "6d24b66",
+  "in_review_queue": [
+    {
+      "issue": 19,
+      "pr": 162
+    },
+    {
+      "issue": 35,
+      "pr": 161
+    },
+    {
+      "issue": 123,
+      "pr": 151
+    },
+    {
+      "issue": 13,
+      "pr": 150
+    },
+    {
+      "issue": 12,
+      "pr": 147
+    },
+    {
+      "issue": 10,
+      "pr": 136
+    },
+    {
+      "issue": 124,
+      "pr": 135
+    }
+  ],
+  "notes": [
+    "Merged since session 8: #16 (PR #141), #17 (PR #154), #18 (PR #148), #20 (PR #160).",
+    "#21 (P1-06) now dependency-satisfied: depends only on #20, merged in 6d24b66.",
+    "#19 (P1-04) implemented in PR #162; blocked label removed, in-progress added."
+  ]
 }

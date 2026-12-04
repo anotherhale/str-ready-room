@@ -221,3 +221,14 @@ it makes every later validation trustworthy), then **#5 — ADR-003**.
   fix: worktree isolation (#125).
 - **Next recommended ticket: #124** (mandatory handshake + skill), then #125, then
   #127. Product-lane next recommendation is unchanged from session 8 (#51).
+
+## Session 23 notes (operational)
+
+- `main` is `6d24b66`; the session-8 checkpoint (`4c413a8`) was three merges stale.
+  #16, #17, #18, and #20 are merged, so #19's `blocked` label was obsolete.
+- Implemented **#19 (P1-04)** scope-aware authorization in PR #162: `ActorContext`,
+  `ResourceScope`, and ordered membership → permission → resource-scope evaluation.
+  Legacy personal-owner path unchanged.
+- Full backend suite: **300 passed**; changed files ruff/mypy clean.
+- Promoted **#21 (P1-06)** to READY (depends only on merged #20).
+- **Next recommended ticket: #21** — squadron/team/duty-position repositories.

@@ -28,6 +28,8 @@ class Base(DeclarativeBase):
 class TaskRow(Base):
     __tablename__ = "tasks"
 
+    squadron_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     owner_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
@@ -54,6 +56,8 @@ class TaskRow(Base):
 class RecurrenceRuleRow(Base):
     __tablename__ = "recurrence_rules"
 
+    squadron_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     owner_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
@@ -73,6 +77,8 @@ class RecurrenceRuleRow(Base):
 class SettingsRow(Base):
     __tablename__ = "operator_settings"
 
+    squadron_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+
     owner_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     warning_window_days: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
     timezone: Mapped[str] = mapped_column(String(64), nullable=False)
@@ -85,6 +91,8 @@ class SettingsRow(Base):
 
 class CategoryRow(Base):
     __tablename__ = "categories"
+
+    squadron_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     owner_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
@@ -105,6 +113,8 @@ class CalendarEventRow(Base):
     """
 
     __tablename__ = "calendar_events"
+
+    squadron_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     owner_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
@@ -136,6 +146,8 @@ class EmailSourceRow(Base):
     """
 
     __tablename__ = "email_sources"
+
+    squadron_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     owner_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)

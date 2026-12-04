@@ -9,6 +9,26 @@ class TaskStatus(str, Enum):
     COMPLETED = "completed"
 
 
+class TaskScope(str, Enum):
+    """A task's visibility scope (ADR-006 §1).
+
+    ``duty_position`` is an *assignee kind*, never a fifth task scope.
+    """
+
+    PERSONAL = "personal"
+    SHARED = "shared"
+    TEAM = "team"
+    SQUADRON = "squadron"
+
+
+class AssigneeKind(str, Enum):
+    """The kind of target a task assignee names (ADR-006 §2)."""
+
+    USER = "user"
+    TEAM = "team"
+    DUTY_POSITION = "duty_position"
+
+
 class Priority(str, Enum):
     LOW = "low"
     NORMAL = "normal"

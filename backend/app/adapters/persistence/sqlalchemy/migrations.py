@@ -33,8 +33,8 @@ VERSION_1_COLUMNS: tuple[tuple[str, str, str], ...] = (
 LEGACY_OWNER_INDEXES: tuple[str, ...] = (
     "ix_tasks_owner_id", "ix_tasks_owner_status", "ix_tasks_owner_due",
     "ix_recurrence_rules_owner_id", "ix_categories_owner_id", "ix_categories_owner_name",
-    "ix_calendar_events_owner_id", "ix_calendar_owner_uid", "ix_calendar_owner_start",
-    "ix_email_sources_owner_id", "ix_email_source_owner_message",
+    "ix_calendar_events_owner_id", "ix_calendar_owner_start",
+    "ix_email_sources_owner_id",
 )
 
 MIGRATIONS: tuple[tuple[int, str, tuple[tuple[str, str, str], ...]], ...] = (

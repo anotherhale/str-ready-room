@@ -1,22 +1,17 @@
 """Versioned, forward-only schema evolution for the persistence adapter.
 
-Migrations add structure only in this phase. Existing owner-scoped records are
-left untouched; assigning their squadron tenant is a separate, audited
-backfill ticket (#32). The runner is ordered, recorded, and idempotent.
+This release performs the expand phase only. Existing owner-scoped data is
+preserved and squadron assignment is deferred to the audited backfill (#32).
 """
 from __future__ import annotations
 
 from datetime import datetime, timezone
 
 from sqlalchemy import inspect, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 
 from .models import SchemaMigrationRow
 
-
-# (table, column, portable DDL). Nullable tenant columns are intentional during
-# the expand phase; #32 backfills them and installs the startup completeness
-# guard before a later contract migration makes them NOT NULL.
 VERSION_1_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("calendar_events", "task_id", "VARCHAR(36)"),
     ("operator_settings", "calendar_seed_version", "INTEGER NOT NULL DEFAULT 0"),
@@ -46,50 +41,41 @@ def _ensure_ledger(engine: Engine) -> None:
     SchemaMigrationRow.__table__.create(engine, checkfirst=True)
 
 
-def _applied_versions(engine: Engine) -> set[int]:
-    with engine.connect() as connection:
-        return set(connection.execute(text("SELECT version FROM schema_migrations")).scalars())
-
-
-def _apply_columns(engine: Engine, columns: tuple[tuple[str, str, str], ...]) -> list[str]:
-    inspector = inspect(engine)
+def _apply_columns(connection: Connection, columns: tuple[tuple[str, str, str], ...]) -> list[str]:
+    inspector = inspect(connection)
     existing_tables = set(inspector.get_table_names())
     applied: list[str] = []
     for table, column, ddl in columns:
         if table not in existing_tables:
-            # New installations receive the complete model from create_all;
-            # a legacy/partial fixture may not yet have this optional table.
             continue
-        present = {item["name"] for item in inspect(engine).get_columns(table)}
+        present = {item["name"] for item in inspect(connection).get_columns(table)}
         if column in present:
             continue
-        with engine.begin() as connection:
-            connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+        connection.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
         applied.append(f"{table}.{column}")
     return applied
 
 
 def run_additive_migrations(engine: Engine) -> list[str]:
-    """Apply each pending version once and return the columns actually added.
+    """Apply each pending version in one transaction; return added columns.
 
-    The caller runs this before ORM create_all so legacy tables receive new
-    columns before metadata attempts to create indexes that reference them.
-    The ledger is created defensively for direct fixture execution.
+    Run before Base.metadata.create_all so existing tables are expanded before
+    SQLAlchemy attempts to create tenant-leading indexes.
     """
     _ensure_ledger(engine)
     changed: list[str] = []
-    applied_versions = _applied_versions(engine)
     for version, description, columns in MIGRATIONS:
-        if version in applied_versions:
-            continue
-        changed.extend(_apply_columns(engine, columns))
-        if version == 1:
-            # Retire owner-leading lookup indexes. Metadata creates the
-            # squadron-leading replacements immediately after this migration.
-            with engine.begin() as connection:
+        with engine.begin() as connection:
+            already_applied = connection.execute(
+                text("SELECT 1 FROM schema_migrations WHERE version = :version"),
+                {"version": version},
+            ).first()
+            if already_applied:
+                continue
+            changed.extend(_apply_columns(connection, columns))
+            if version == 1:
                 for index_name in LEGACY_OWNER_INDEXES:
                     connection.execute(text(f"DROP INDEX IF EXISTS {index_name}"))
-        with engine.begin() as connection:
             connection.execute(
                 SchemaMigrationRow.__table__.insert().values(
                     version=version,

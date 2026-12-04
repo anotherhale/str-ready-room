@@ -161,7 +161,9 @@ class EmailSourceRow(Base):
     received_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     captured_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
-    __table_args__ = (Index("ix_email_source_squadron_owner_message", "squadron_id", "owner_id", "message_id", unique=True),)
+    __table_args__ = (
+        Index("ix_email_source_squadron_owner_message", "squadron_id", "owner_id", "message_id", unique=True),
+    )
 
 
 class SquadronRow(Base):

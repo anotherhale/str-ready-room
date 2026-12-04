@@ -9,12 +9,15 @@ from ....calendar.entities import CalendarEventRecord
 from ....domain.settings.entities import Category, OperatorSettings
 from ....domain.tasks.entities import RecurrenceRule, Task
 from ....domain.tasks.enums import EndType, Frequency, Priority, TaskStatus
-from ....mailbox.entities import EmailSource
 from ....domain.squadron.entities import Membership, Squadron
 from ....domain.squadron.enums import MembershipStatus, SquadronRole
 from ....domain.squadron.teams import (
-    DutyPosition, DutyPositionAssignment, Team, TeamMembership,
+    DutyPosition,
+    DutyPositionAssignment,
+    Team,
+    TeamMembership,
 )
+from ....mailbox.entities import EmailSource
 from .models import (
     CalendarEventRow,
     CategoryRow,
@@ -22,8 +25,12 @@ from .models import (
     RecurrenceRuleRow,
     SettingsRow,
     TaskRow,
-    SquadronRow, MembershipRow, TeamRow, TeamMembershipRow,
-    DutyPositionRow, DutyPositionAssignmentRow,
+    DutyPositionAssignmentRow,
+    DutyPositionRow,
+    MembershipRow,
+    SquadronRow,
+    TeamMembershipRow,
+    TeamRow,
 )
 
 

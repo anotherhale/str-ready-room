@@ -33,6 +33,17 @@ PYTHONPATH=scripts python3 -m wingman.coordination status
 
 Ticket claims live in `refs/wingman/claims/issue-<N>`, run entries in
 `refs/wingman/runs/<RUN_ID>` on GitHub. A ticket with a live claim — or an expired
-claim awaiting recovery — is not available. `docs/WINGMAN/RUNS.md` is a generated
-snapshot; never edit it by hand. Design, audit, and incident record:
-`docs/WINGMAN/CONCURRENCY.md`.
+claim awaiting recovery — is not available. Derived state is regenerated, never
+hand-edited:
+
+```bash
+PYTHONPATH=scripts python3 -m wingman.coordination snapshot --out-dir docs/WINGMAN
+```
+
+That rewrites `docs/WINGMAN/RUNS.md` and `docs/WINGMAN/SNAPSHOT.json` from the
+registry alone. Regenerating an unchanged registry produces no diff. A run's own
+record (`docs/WINGMAN/runs/<RUN_ID>.json`/`.md`) is written once by that run and
+is create-only, so no session can rewrite another session's history. Precedence is
+registry > per-run files > `RUNS.md`/`SNAPSHOT.json`; `STATE.md` and
+`CHECKPOINT.json` are human summaries and never override a live claim. Design,
+audit, and incident record: `docs/WINGMAN/CONCURRENCY.md`.

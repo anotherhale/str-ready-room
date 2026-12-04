@@ -10,8 +10,10 @@ without sleeps or mocks of the coordination logic.
 
 from __future__ import annotations
 
+import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from wingman.coordination import (
@@ -612,3 +614,94 @@ def test_renewing_a_released_claim_reports_lost_not_ownership_error() -> None:
 
     with pytest.raises(ClaimLost):
         run.renew(5)
+
+
+# --------------------------------------------------------- derived state (#126)
+
+
+def snapshot_bytes(root: Path) -> dict[str, bytes]:
+    return {str(path.relative_to(root)): path.read_bytes() for path in sorted(root.rglob("*")) if path.is_file()}
+
+
+def test_index_is_byte_identical_when_the_registry_is_unchanged() -> None:
+    store = InMemoryRefStore()
+    clock = Clock()
+    run = registered(store, "run-a", clock)
+    run.claim(5, activity="implementing #126")
+
+    first = run.render_index()
+
+    assert run.render_index() == first
+    rebuilt = Coordinator(store, "run-z", lease=timedelta(minutes=25), clock=clock)
+    assert rebuilt.render_index() == first
+
+
+def test_snapshot_writes_only_shared_derived_files(tmp_path: Path) -> None:
+    store = InMemoryRefStore()
+    clock = Clock()
+    a = registered(store, "run-a", clock)
+    b = registered(store, "run-b", clock)
+    a.claim(5, activity="implementing #126")
+    b.claim(6, activity="implementing #127")
+
+    result = a.write_snapshot(tmp_path)
+
+    # Per-run artifacts belong to the run that wrote them, not to the generator.
+    assert not (tmp_path / "runs").exists()
+    assert (tmp_path / "RUNS.md").is_file()
+    snapshot = json.loads((tmp_path / "SNAPSHOT.json").read_text())
+    assert snapshot["registry_is_authoritative"] is True
+    assert {entry["run_id"] for entry in snapshot["runs"]} == {"run-a", "run-b"}
+    assert {state["owner"] for state in snapshot["ticket_states"]} == {"run-a", "run-b"}
+    assert result["snapshot"].endswith("SNAPSHOT.json")
+
+
+def test_run_record_is_create_only_and_cannot_rewrite_another_run(tmp_path: Path) -> None:
+    store = InMemoryRefStore()
+    clock = Clock()
+    run = registered(store, "run-a", clock)
+
+    written = run.write_run_record(tmp_path, {"session": 22, "validation": {"tests": "36 passed"}}, "# Run run-a\n")
+
+    assert written == [str(tmp_path / "runs" / "run-a.json"), str(tmp_path / "runs" / "run-a.md")]
+    assert json.loads((tmp_path / "runs" / "run-a.json").read_text())["validation"] == {"tests": "36 passed"}
+
+    with pytest.raises(FileExistsError):
+        run.write_run_record(tmp_path, {"session": 22}, "# overwrite\n")
+    assert "overwrite" not in (tmp_path / "runs" / "run-a.md").read_text()
+
+    other = registered(store, "run-b", clock)
+    with pytest.raises(ValueError):
+        other.write_run_record(tmp_path, {"run_id": "run-a"}, "# hijack\n")
+
+
+def test_snapshot_regeneration_is_byte_identical_and_rebuildable_from_registry(tmp_path: Path) -> None:
+    store = InMemoryRefStore()
+    clock = Clock()
+    run = registered(store, "run-a", clock)
+    run.claim(5, activity="implementing #126")
+
+    run.write_snapshot(tmp_path)
+    first = snapshot_bytes(tmp_path)
+    run.write_snapshot(tmp_path)
+    assert snapshot_bytes(tmp_path) == first
+
+    rebuilt_dir = tmp_path / "rebuilt"
+    Coordinator(store, "run-z", lease=timedelta(minutes=25), clock=clock).write_snapshot(rebuilt_dir)
+    assert snapshot_bytes(rebuilt_dir) == first
+
+
+def test_snapshot_never_overrides_a_live_claim(tmp_path: Path) -> None:
+    store = InMemoryRefStore()
+    clock = Clock()
+    holder = registered(store, "run-holder", clock)
+    observer = registered(store, "run-observer", clock)
+    holder.claim(5, activity="implementing #126")
+
+    observer.write_snapshot(tmp_path)
+    snapshot = json.loads((tmp_path / "SNAPSHOT.json").read_text())
+    assert snapshot["ticket_states"][0]["owner"] == "run-holder"
+
+    # A snapshot writer cannot free a ticket it does not own.
+    assert observer.claim(5).outcome is ClaimOutcome.HELD_BY_OTHER
+    assert holder.claim_of(5).run_id == "run-holder"

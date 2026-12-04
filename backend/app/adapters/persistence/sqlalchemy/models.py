@@ -208,6 +208,7 @@ class TeamRow(Base):
 class TeamMembershipRow(Base):
     __tablename__ = "team_memberships"
 
+    squadron_id: Mapped[str] = mapped_column(ForeignKey("squadrons.id"), nullable=False, index=True)
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     team_id: Mapped[str] = mapped_column(ForeignKey("teams.id"), nullable=False, index=True)
     user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
@@ -233,6 +234,7 @@ class DutyPositionRow(Base):
 class DutyPositionAssignmentRow(Base):
     __tablename__ = "duty_position_assignments"
 
+    squadron_id: Mapped[str] = mapped_column(ForeignKey("squadrons.id"), nullable=False, index=True)
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     duty_position_id: Mapped[str] = mapped_column(ForeignKey("duty_positions.id"), nullable=False, index=True)
     user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)

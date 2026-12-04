@@ -345,9 +345,9 @@ def apply_team_to_row(entity: Team, row: TeamRow) -> None:
     row.updated_at = entity.updated_at
 
 
-def team_membership_to_row(entity: TeamMembership) -> TeamMembershipRow:
+def team_membership_to_row(entity: TeamMembership, *, squadron_id: str) -> TeamMembershipRow:
     return TeamMembershipRow(
-        id=entity.id, team_id=entity.team_id, user_id=entity.user_id,
+        squadron_id=squadron_id, id=entity.id, team_id=entity.team_id, user_id=entity.user_id,
         started_at=entity.started_at, ended_at=entity.ended_at,
     )
 
@@ -385,9 +385,11 @@ def apply_duty_position_to_row(entity: DutyPosition, row: DutyPositionRow) -> No
     row.updated_at = entity.updated_at
 
 
-def duty_position_assignment_to_row(entity: DutyPositionAssignment) -> DutyPositionAssignmentRow:
+def duty_position_assignment_to_row(
+    entity: DutyPositionAssignment, *, squadron_id: str
+) -> DutyPositionAssignmentRow:
     return DutyPositionAssignmentRow(
-        id=entity.id, duty_position_id=entity.duty_position_id,
+        squadron_id=squadron_id, id=entity.id, duty_position_id=entity.duty_position_id,
         user_id=entity.user_id, started_at=entity.started_at,
         ended_at=entity.ended_at,
     )

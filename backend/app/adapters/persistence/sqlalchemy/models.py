@@ -153,7 +153,7 @@ class EmailSourceRow(Base):
     squadron_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    owner_id: Mapped[str] = mapped_column(String(64), nullable=False)
     message_id: Mapped[str] = mapped_column(String(998), nullable=False)
     task_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     sender: Mapped[str | None] = mapped_column(Text, nullable=True)

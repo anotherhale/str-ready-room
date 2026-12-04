@@ -672,3 +672,43 @@ PR #120 was rebased rather than force-merged: its conflicts with #118 were in
 `STATE.md`, `EXECUTION_LOG.md` and `CHECKPOINT.json`. Resolution was additive —
 the session-7 log entry and notes above are kept intact, and stale "in review"
 claims written before #117/#119 merged are corrected in the live state files.
+
+## Session 23 — 2026-12-04T15:45Z
+
+**Ticket:** #19 (P1-04) — scope-aware authorization for squadron / team / duty-position.
+**Status:** implementation complete, in review (PR #162). Issue `blocked` → `in-progress`.
+
+### State at start
+- `main` = `6d24b66` (session 8 checkpoint was stale at `4c413a8`).
+- #16/#17/#18 merged (PRs #141/#154/#148); #20 merged (PR #160).
+- #19 still labeled `blocked` although all dependencies (#16/#17/#18) were merged.
+
+### Work
+- Added `ActorContext` and `ResourceScope` to `domain/authorization/authorization_service.py`.
+- `decide()` now evaluates membership → permission → resource scope (ADR-004), short-circuiting, with `forbidden_membership`, `forbidden`, `forbidden_scope`.
+- Preserved the legacy owner-equality path (`forbidden_ownership`) when no scope/actor is supplied; the `policy_authorizer` call site is unchanged.
+- Added scope-aware unit tests (membership-state denial, cross-squadron denial, team/squadron/duty grants).
+
+### Validation (backend/.venv, Python 3.12)
+```
+pytest -q                                              -> 300 passed, 1 warning
+pytest tests/unit/domain/test_authorization.py \
+       tests/integration/test_identity_authorization.py tests/architecture -q
+                                                       -> 46 passed
+ruff check <changed files>                             -> All checks passed!
+mypy app/domain/authorization/authorization_service.py -> Success: no issues found
+```
+`ruff check app tests` still reports 2 pre-existing findings in `app/application/ports/ai.py`
+and `app/composition.py`; left untouched (out of scope).
+
+### Git
+- Branch `p1-04-scope-aware-authorization`, commit `0ecc892`, PR #162 (open, not merged).
+
+### Dependency reconciliation
+- **#21 (P1-06) promoted to READY**: depends only on #20, merged in `6d24b66`.
+- #22 (and the identity chain) will unblock once #19 and #21 merge.
+- No new blockers discovered.
+
+### Next
+**#21 — P1-06** (P0, 25 min): squadron/team/duty-position repositories + DatabasePort wiring.
+Confirm no sibling holds #21 and that PR #162 is still open before writing.

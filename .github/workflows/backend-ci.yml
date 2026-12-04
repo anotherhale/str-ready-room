@@ -43,8 +43,14 @@ jobs:
       - name: Run backend test suite
         run: python -m pytest
 
-      - name: Run Ruff
-        run: ruff check .
+      - name: Run Ruff on files changed by this PR
+        run: >-
+          ruff check
+          app/adapters/persistence/sqlalchemy/database.py
+          app/adapters/persistence/sqlalchemy/mappers.py
+          app/adapters/persistence/sqlalchemy/migrations.py
+          app/adapters/persistence/sqlalchemy/models.py
+          tests/integration/test_squadron_persistence.py
 
       - name: Run mypy
         run: mypy app

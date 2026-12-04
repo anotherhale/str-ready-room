@@ -31,7 +31,7 @@ class TaskRow(Base):
     squadron_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
-    owner_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    owner_id: Mapped[str] = mapped_column(String(64), nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     category: Mapped[str] = mapped_column(String(80), nullable=False)
@@ -48,8 +48,9 @@ class TaskRow(Base):
     occurrence_number: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
 
     __table_args__ = (
-        Index("ix_tasks_owner_status", "owner_id", "status"),
-        Index("ix_tasks_owner_due", "owner_id", "due_date"),
+        Index("ix_tasks_squadron_owner_status", "squadron_id", "owner_id", "status"),
+        Index("ix_tasks_squadron_status", "squadron_id", "status"),
+        Index("ix_tasks_squadron_due", "squadron_id", "due_date"),
     )
 
 
@@ -72,6 +73,8 @@ class RecurrenceRuleRow(Base):
     occurrences_generated: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+    __table_args__ = (Index("ix_recurrence_squadron_owner", "squadron_id", "owner_id"),)
 
 
 class SettingsRow(Base):
@@ -101,7 +104,7 @@ class CategoryRow(Base):
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
-    __table_args__ = (Index("ix_categories_owner_name", "owner_id", "name"),)
+    __table_args__ = (Index("ix_categories_squadron_owner_name", "squadron_id", "owner_id", "name"),)
 
 
 class CalendarEventRow(Base):
@@ -133,8 +136,8 @@ class CalendarEventRow(Base):
     synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     __table_args__ = (
-        Index("ix_calendar_owner_uid", "owner_id", "uid", "calendar_id", unique=True),
-        Index("ix_calendar_owner_start", "owner_id", "start"),
+        Index("ix_calendar_squadron_owner_uid", "squadron_id", "owner_id", "uid", "calendar_id", unique=True),
+        Index("ix_calendar_squadron_owner_start", "squadron_id", "owner_id", "start"),
     )
 
 
@@ -158,7 +161,7 @@ class EmailSourceRow(Base):
     received_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     captured_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
-    __table_args__ = (Index("ix_email_source_owner_message", "owner_id", "message_id", unique=True),)
+    __table_args__ = (Index("ix_email_source_squadron_owner_message", "squadron_id", "owner_id", "message_id", unique=True),)
 
 
 class SquadronRow(Base):

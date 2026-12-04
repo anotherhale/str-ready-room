@@ -147,3 +147,92 @@ class EmailSourceRow(Base):
     captured_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     __table_args__ = (Index("ix_email_source_owner_message", "owner_id", "message_id", unique=True),)
+
+
+class SquadronRow(Base):
+    __tablename__ = "squadrons"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class MembershipRow(Base):
+    __tablename__ = "squadron_memberships"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    squadron_id: Mapped[str] = mapped_column(ForeignKey("squadrons.id"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    role: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    invited_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    invited_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    activated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    suspended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (
+        Index("ix_membership_squadron_user", "squadron_id", "user_id", unique=True),
+        Index("ix_membership_squadron_status", "squadron_id", "status"),
+    )
+
+
+class TeamRow(Base):
+    __tablename__ = "teams"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    squadron_id: Mapped[str] = mapped_column(ForeignKey("squadrons.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+    __table_args__ = (Index("ix_teams_squadron_name", "squadron_id", "name", unique=True),)
+
+
+class TeamMembershipRow(Base):
+    __tablename__ = "team_memberships"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    team_id: Mapped[str] = mapped_column(ForeignKey("teams.id"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (Index("ix_team_membership_team_user_start", "team_id", "user_id", "started_at"),)
+
+
+class DutyPositionRow(Base):
+    __tablename__ = "duty_positions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    squadron_id: Mapped[str] = mapped_column(ForeignKey("squadrons.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    team_id: Mapped[str | None] = mapped_column(ForeignKey("teams.id"), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+    __table_args__ = (Index("ix_duty_positions_squadron_name", "squadron_id", "name", unique=True),)
+
+
+class DutyPositionAssignmentRow(Base):
+    __tablename__ = "duty_position_assignments"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    duty_position_id: Mapped[str] = mapped_column(ForeignKey("duty_positions.id"), nullable=False, index=True)
+    user_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    __table_args__ = (Index("ix_duty_assignment_position_start", "duty_position_id", "started_at"),)
+
+
+class SchemaMigrationRow(Base):
+    __tablename__ = "schema_migrations"
+
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    applied_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    description: Mapped[str] = mapped_column(String(255), nullable=False)

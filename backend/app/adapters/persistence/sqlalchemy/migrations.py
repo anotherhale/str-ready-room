@@ -6,8 +6,9 @@ preserved and squadron assignment is deferred to the audited backfill (#32).
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import cast
 
-from sqlalchemy import inspect, text
+from sqlalchemy import Table, inspect, text
 from sqlalchemy.engine import Connection, Engine
 
 from .models import SchemaMigrationRow
@@ -32,7 +33,7 @@ MIGRATIONS: tuple[tuple[int, str, tuple[tuple[str, str, str], ...]], ...] = (
 
 
 def _ensure_ledger(engine: Engine) -> None:
-    SchemaMigrationRow.__table__.create(engine, checkfirst=True)
+    cast(Table, SchemaMigrationRow.__table__).create(engine, checkfirst=True)
 
 
 def _apply_columns(connection: Connection, columns: tuple[tuple[str, str, str], ...]) -> list[str]:
@@ -68,7 +69,7 @@ def run_additive_migrations(engine: Engine) -> list[str]:
                 continue
             changed.extend(_apply_columns(connection, columns))
             connection.execute(
-                SchemaMigrationRow.__table__.insert().values(
+                cast(Table, SchemaMigrationRow.__table__).insert().values(
                     version=version,
                     applied_at=datetime.now(UTC).replace(tzinfo=None),
                     description=description,

@@ -7,8 +7,6 @@ from __future__ import annotations
 
 from ....calendar.entities import CalendarEventRecord
 from ....domain.settings.entities import Category, OperatorSettings
-from ....domain.tasks.entities import RecurrenceRule, Task
-from ....domain.tasks.enums import EndType, Frequency, Priority, TaskStatus
 from ....domain.squadron.entities import Membership, Squadron
 from ....domain.squadron.enums import MembershipStatus, SquadronRole
 from ....domain.squadron.teams import (
@@ -17,18 +15,20 @@ from ....domain.squadron.teams import (
     Team,
     TeamMembership,
 )
+from ....domain.tasks.entities import RecurrenceRule, Task
+from ....domain.tasks.enums import EndType, Frequency, Priority, TaskStatus
 from ....mailbox.entities import EmailSource
 from .models import (
     CalendarEventRow,
     CategoryRow,
-    EmailSourceRow,
-    RecurrenceRuleRow,
-    SettingsRow,
-    TaskRow,
     DutyPositionAssignmentRow,
     DutyPositionRow,
+    EmailSourceRow,
     MembershipRow,
+    RecurrenceRuleRow,
+    SettingsRow,
     SquadronRow,
+    TaskRow,
     TeamMembershipRow,
     TeamRow,
 )

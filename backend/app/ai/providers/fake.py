@@ -102,6 +102,11 @@ class FakeJevProvider:
             f"Administrative and mission-support work accounts for {len(admin)} of {len(open_tasks)} open tasks "
             f"({task_share:.0f}%).",
         ]
+        unclassified = len(open_tasks) - len(admin) - len(mission)
+        if unclassified:
+            lines.append(
+                f"{unclassified} open task(s) have no work classification and are excluded from this split."
+            )
         if effort_known:
             lines.append(
                 f"Using effort estimates where present, administrative work is about {admin_hours:g} of "

@@ -44,6 +44,8 @@ def test_legacy_schema_expands_without_losing_owner_data() -> None:
     with engine.begin() as connection:
         connection.execute(text("CREATE TABLE tasks (id VARCHAR(36) PRIMARY KEY, owner_id VARCHAR(64) NOT NULL)"))
         connection.execute(text("INSERT INTO tasks (id, owner_id) VALUES ('task-1', 'operator-1')"))
+        connection.execute(text("CREATE INDEX ix_tasks_owner_id ON tasks (owner_id)"))
+        connection.execute(text("CREATE INDEX ix_tasks_owner_status ON tasks (owner_id, id)"))
         connection.execute(text("CREATE TABLE operator_settings (owner_id VARCHAR(64) PRIMARY KEY, timezone VARCHAR(64) NOT NULL)"))
         connection.execute(text("INSERT INTO operator_settings (owner_id, timezone) VALUES ('operator-1', 'America/Denver')"))
         connection.execute(text("CREATE TABLE recurrence_rules (id VARCHAR(36) PRIMARY KEY, owner_id VARCHAR(64) NOT NULL)"))
@@ -61,6 +63,8 @@ def test_legacy_schema_expands_without_losing_owner_data() -> None:
     assert "operator_settings.squadron_id" in first
     assert second == []
     assert "squadron_id" in {column["name"] for column in inspect(engine).get_columns("tasks")}
+    task_indexes = {index["name"] for index in inspect(engine).get_indexes("tasks")}
+    assert {"ix_tasks_owner_id", "ix_tasks_owner_status"} <= task_indexes
     with engine.connect() as connection:
         assert connection.execute(text("SELECT owner_id FROM tasks WHERE id='task-1'")).scalar_one() == "operator-1"
         assert connection.execute(text("SELECT timezone FROM operator_settings WHERE owner_id='operator-1'")).scalar_one() == "America/Denver"

@@ -30,6 +30,13 @@ VERSION_1_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("email_sources", "squadron_id", "VARCHAR(36)"),
 )
 
+LEGACY_OWNER_INDEXES: tuple[str, ...] = (
+    "ix_tasks_owner_id", "ix_tasks_owner_status", "ix_tasks_owner_due",
+    "ix_recurrence_rules_owner_id", "ix_categories_owner_id", "ix_categories_owner_name",
+    "ix_calendar_events_owner_id", "ix_calendar_owner_uid", "ix_calendar_owner_start",
+    "ix_email_sources_owner_id", "ix_email_source_owner_message",
+)
+
 MIGRATIONS: tuple[tuple[int, str, tuple[tuple[str, str, str], ...]], ...] = (
     (1, "Add squadron foundation tables and nullable tenant expansion columns", VERSION_1_COLUMNS),
 )
@@ -76,6 +83,12 @@ def run_additive_migrations(engine: Engine) -> list[str]:
         if version in applied_versions:
             continue
         changed.extend(_apply_columns(engine, columns))
+        if version == 1:
+            # Retire owner-leading lookup indexes. Metadata creates the
+            # squadron-leading replacements immediately after this migration.
+            with engine.begin() as connection:
+                for index_name in LEGACY_OWNER_INDEXES:
+                    connection.execute(text(f"DROP INDEX IF EXISTS {index_name}"))
         with engine.begin() as connection:
             connection.execute(
                 SchemaMigrationRow.__table__.insert().values(

@@ -65,8 +65,9 @@ def _apply_columns(engine: Engine, columns: tuple[tuple[str, str, str], ...]) ->
 def run_additive_migrations(engine: Engine) -> list[str]:
     """Apply each pending version once and return the columns actually added.
 
-    The caller creates ORM tables first. The ledger is also created defensively
-    so the runner can be exercised against a legacy fixture directly.
+    The caller runs this before ORM create_all so legacy tables receive new
+    columns before metadata attempts to create indexes that reference them.
+    The ledger is created defensively for direct fixture execution.
     """
     _ensure_ledger(engine)
     changed: list[str] = []

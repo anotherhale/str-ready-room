@@ -27,8 +27,21 @@ VERSION_1_COLUMNS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+VERSION_2_COLUMNS: tuple[tuple[str, str, str], ...] = (
+    ("tasks", "scope", "VARCHAR(16) NOT NULL DEFAULT 'personal'"),
+    ("tasks", "assignee_kind", "VARCHAR(16)"),
+    ("tasks", "assignee_id", "VARCHAR(64)"),
+    ("tasks", "collaborator_ids", "TEXT"),
+    ("tasks", "watcher_ids", "TEXT"),
+    ("tasks", "team_id", "VARCHAR(36)"),
+    ("tasks", "work_type", "VARCHAR(24) NOT NULL DEFAULT 'mission_support'"),
+    ("tasks", "effort_hours", "FLOAT"),
+)
+
+
 MIGRATIONS: tuple[tuple[int, str, tuple[tuple[str, str, str], ...]], ...] = (
     (1, "Add squadron foundation tables and nullable tenant expansion columns", VERSION_1_COLUMNS),
+    (2, "Add task scope, assignee, participation, team, and effort columns", VERSION_2_COLUMNS),
 )
 
 

@@ -19,9 +19,13 @@ from ...domain.settings.entities import (
 )
 from ...domain.shared.clock import Clock
 from ...domain.shared.errors import AuthorizationError
+from ...domain.squadron.entities import Membership, Squadron
+from ...domain.squadron.enums import MembershipStatus, SquadronRole
+from ...domain.squadron.teams import DutyPosition, DutyPositionAssignment, Team, TeamMembership
 from ...domain.tasks.entities import RecurrenceRule, Task
-from ...domain.tasks.enums import EndType, Frequency, Priority
+from ...domain.tasks.enums import EndType, Frequency, Priority, TaskScope
 from ...domain.tasks.recurrence import first_occurrence
+from ...domain.tasks.value_objects import Assignee
 from ..commands import CalendarEventCreateCommand
 from ..dto import DemoArrivalDTO, ResetResultDTO
 from ..ports.clock import IdGenerator
@@ -29,6 +33,7 @@ from ..ports.identity import AuthorizationPort
 from ..ports.mail import MailSender, MailSenderError
 from ..ports.persistence import DatabaseFactoryPort, TaskQuery
 from .category_service import CategoryService
+from .demo_squadron_seed import seed_roster, seed_squadron_tasks
 from .integration_seed_service import DEMO_RECIPIENT, DEMO_SENDER, IntegrationSeedService
 
 
@@ -82,6 +87,10 @@ class DemoService:
             rules = uow.recurrence_rules.list_all(principal.id)
             for rule in rules:
                 uow.recurrence_rules.delete(rule.id, principal.id)
+
+            # Clear the squadron roster too, so a reset returns the demo
+            # scenario rather than accumulating old members or positions.
+            uow.squadron.clear()
 
             # Clear cached integration data too, so a reset is a true clean slate.
             for event in uow.calendar_events.list(principal.id):
@@ -259,6 +268,10 @@ class DemoService:
     def seed_if_needed(self, principal) -> bool:
         """Seed only when the operator has no tasks and no seed marker."""
         with self._database.create() as uow:
+            if not uow.squadron.exists_any():
+                seed_roster(uow, principal, self._clock.now_utc())
+                uow.commit()
+        with self._database.create() as uow:
             settings = uow.settings.get(principal.id)
             if settings is not None and settings.seed_version >= CURRENT_SEED_VERSION:
                 return False
@@ -293,6 +306,11 @@ class DemoService:
                             is_default=True,
                         )
                     )
+
+            # --- squadron roster --------------------------------------
+            # Teams, members, and duty positions are seeded before tasks so
+            # assignees and the ASK GOOSE roster projection resolve.
+            seed_roster(uow, principal, now)
 
             # --- recurring rules -------------------------------------
             monday_brief_rule = self._weekly_rule(
@@ -330,127 +348,18 @@ class DemoService:
             uow.recurrence_rules.save(currency_rule)
 
             # --- tasks ------------------------------------------------
-            # Recurring occurrences (today / near-term)
-            uow.tasks.save(
-                self._task(
-                    principal,
-                    now,
-                    title="Prepare Monday morning detachment brief",
-                    category="Detachment Operations",
-                    due_date=monday_first,
-                    priority=Priority.HIGH,
-                    description="Weekly brief for the detachment: flying schedule, maintenance status, admin items.",
-                    rule=monday_brief_rule,
-                    occurrence_number=1,
-                )
+            seed_squadron_tasks(
+                uow=uow,
+                principal=principal,
+                now=now,
+                today=today,
+                ids=self._ids,
+                monday_rule=monday_brief_rule,
+                monday_first=monday_first,
+                friday_rule=friday_rollup_rule,
+                friday_first=friday_first,
+                currency_rule=currency_rule,
             )
-            uow.tasks.save(
-                self._task(
-                    principal,
-                    now,
-                    title="Publish Friday status roll-up",
-                    category="Detachment Operations",
-                    due_date=friday_first,
-                    priority=Priority.NORMAL,
-                    description="Consolidate the week's status for the ready room board.",
-                    rule=friday_rollup_rule,
-                    occurrence_number=1,
-                )
-            )
-            uow.tasks.save(
-                self._task(
-                    principal,
-                    now,
-                    title="Prepare quarterly currency paperwork",
-                    category="Flight Administration",
-                    due_date=currency_rule.anchor_date,
-                    priority=Priority.NORMAL,
-                    description="Gather currency evidence for the quarter and route for review.",
-                    rule=currency_rule,
-                    occurrence_number=1,
-                )
-            )
-
-            # One-off tasks relative to today
-            uow.tasks.save(
-                self._task(
-                    principal,
-                    now,
-                    title="Review maintenance documentation requiring sign-off",
-                    category="Maintenance",
-                    due_date=today,
-                    priority=Priority.HIGH,
-                    description="Two discrepancy write-ups awaiting detachment officer signature.",
-                )
-            )
-            uow.tasks.save(
-                self._task(
-                    principal,
-                    now,
-                    title="Submit updated detachment training records",
-                    category="Personnel",
-                    due_date=today - timedelta(days=2),
-                    priority=Priority.CRITICAL,
-                    description="Training jacket updates overdue to the squadron admin office.",
-                )
-            )
-            uow.tasks.save(
-                self._task(
-                    principal,
-                    now,
-                    title="Contact machine shop regarding tow bar inspection",
-                    category="Maintenance",
-                    due_date=today + timedelta(days=2),
-                    priority=Priority.HIGH,
-                    description="Confirm inspection window for the tow bar before the next evolution.",
-                )
-            )
-            uow.tasks.save(
-                self._task(
-                    principal,
-                    now,
-                    title="Review upcoming personnel qualification paperwork",
-                    category="Personnel",
-                    due_date=today + timedelta(days=3),
-                    priority=Priority.NORMAL,
-                    description="Two qualification packages need detachment officer review.",
-                )
-            )
-            uow.tasks.save(
-                self._task(
-                    principal,
-                    now,
-                    title="Review next week's administrative requirements",
-                    category="Flight Administration",
-                    due_date=today + timedelta(days=10),
-                    priority=Priority.NORMAL,
-                    description="Scan the upcoming week for admin deadlines and dependencies.",
-                )
-            )
-            uow.tasks.save(
-                self._task(
-                    principal,
-                    now,
-                    title="Inventory detachment logistics consumables",
-                    category="Logistics",
-                    due_date=today + timedelta(days=21),
-                    priority=Priority.LOW,
-                    description="Count consumables and flag anything below the reorder threshold.",
-                )
-            )
-
-            # A recently completed task, so the dashboard shows healthy history.
-            completed = self._task(
-                principal,
-                now,
-                title="Update detachment leave plan for the coming month",
-                category="Personnel",
-                due_date=today - timedelta(days=1),
-                priority=Priority.NORMAL,
-                description="Leave plan reviewed and forwarded to the squadron.",
-            )
-            completed.complete(now - timedelta(days=1))
-            uow.tasks.save(completed)
 
             uow.commit()
 

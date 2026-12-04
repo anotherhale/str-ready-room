@@ -143,8 +143,8 @@ ADMINISTRATION = {
 }
 
 
-def test_catalog_has_the_fifty_four_adr_permissions():
-    assert len(Permission) == 54
+def test_catalog_has_the_fifty_five_adr_permissions():
+    assert len(Permission) == 55
 
 
 def test_every_adr_role_has_an_explicit_grant():

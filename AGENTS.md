@@ -197,6 +197,16 @@ here. Keep this file current when a durable invariant or boundary changes.
   citation are marked `ungrounded` — provenance is checked, truth is not claimed.
 - **An unavailable provider degrades only Jev.** No provider failure may change
   task, series, approval, or notification state.
+- **ASK GOOSE is the user-facing name**; code and ports remain `jev`. The API and
+  UI label the `fake` provider as a deterministic offline analyser, not a live
+  model.
+- **The bundle is bounded** by record caps and a character budget, and reports
+  `omitted` counts rather than silently truncating. `effort_hours` is a planning
+  estimate, not measured time; capacity is inferred from recorded load and is
+  presented as a prompt for a conversation, never confirmed availability.
+- **Proposals never write.** `POST /api/jev/proposals` returns reviewable,
+  non-persisted proposals (`persisted: false`, `requires_approval: true`); a
+  human applies the change through the normal workflow.
 
 ## Seed and reset
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { QuickCapture } from "../components/QuickCapture/QuickCapture";
 import { TaskDialog } from "../components/TaskDialog/TaskDialog";
+import { AskGooseView } from "../features/askgoose/AskGooseView";
 import { BriefingView } from "../features/briefing/BriefingView";
 import { CalendarView } from "../features/calendar/CalendarView";
 import { DashboardView } from "../features/dashboard/DashboardView";
@@ -12,10 +13,11 @@ import { api, ApiError } from "../services/apiClient";
 import { useAppData } from "../services/useAppData";
 import type { CalendarCaptureInput, EmailCaptureInput, Task, TaskCreateInput } from "../types";
 
-type View = "dashboard" | "inventory" | "calendar" | "mailbox" | "briefing" | "settings";
+type View = "dashboard" | "askgoose" | "inventory" | "calendar" | "mailbox" | "briefing" | "settings";
 
 const NAV: { id: View; label: string }[] = [
   { id: "dashboard", label: "Dashboard" },
+  { id: "askgoose", label: "ASK GOOSE" },
   { id: "inventory", label: "Inventory" },
   { id: "calendar", label: "Calendar" },
   { id: "mailbox", label: "Mailbox" },
@@ -69,6 +71,14 @@ export function App() {
   function openEdit(task: Task) {
     setEditing(task);
     setDialogOpen(true);
+  }
+
+  async function openTaskById(taskId: string) {
+    try {
+      openEdit(await api.getTask(taskId));
+    } catch (err) {
+      handleError(err);
+    }
   }
 
   async function handleSimulateArrivals() {
@@ -184,6 +194,8 @@ export function App() {
             busy={busy}
           />
         )}
+
+        {view === "askgoose" && <AskGooseView onOpenTask={(taskId) => void openTaskById(taskId)} />}
 
         {view === "inventory" && (
           <InventoryView

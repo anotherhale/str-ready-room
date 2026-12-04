@@ -38,6 +38,14 @@ export interface Task {
   completed_at: string | null;
   series_id: string | null;
   occurrence_number: number;
+  scope: "personal" | "shared" | "team" | "squadron";
+  squadron_id: string | null;
+  team_id: string | null;
+  work_type: string | null;
+  effort_hours: number | null;
+  assignee: { kind: "user" | "team" | "duty_position"; id: string } | null;
+  collaborator_ids: string[];
+  watcher_ids: string[];
   recurrence: RecurrenceSummary | null;
   urgency: Urgency;
   days_until_due: number | null;
@@ -275,4 +283,47 @@ export interface EmailCaptureInput {
   priority?: Priority;
   due_date?: string | null;
   title?: string;
+}
+
+// -- ASK GOOSE -------------------------------------------------------------
+export interface JevCitation {
+  citation_id: string;
+  kind: string;
+  id: string;
+  title: string;
+  detail: string;
+  task_id: string | null;
+}
+
+export interface JevAnswer {
+  available: boolean;
+  answer: string;
+  citations: JevCitation[];
+  provider: string;
+  provider_kind: "live" | "deterministic_fake" | "none";
+  grounded: boolean;
+  warnings: string[];
+  context_summary: {
+    today: string;
+    timezone: string;
+    squadron_id: string | null;
+    squadron_name: string | null;
+    item_counts: Record<string, number>;
+    omitted: Record<string, number>;
+    generated_at: string;
+    basis: string;
+  };
+  detail: string | null;
+}
+
+export interface JevStatus {
+  available: boolean;
+  provider: string | null;
+  provider_kind: "live" | "deterministic_fake" | "none";
+  detail: string | null;
+}
+
+export interface JevHistoryTurn {
+  role: "user" | "assistant";
+  content: string;
 }

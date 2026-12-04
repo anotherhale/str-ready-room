@@ -9,7 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
-from ...domain.tasks.enums import EndType, Frequency, Priority, TaskStatus, Urgency
+from ...domain.tasks.enums import EndType, Frequency, Priority, TaskScope, TaskStatus, Urgency
+from ...domain.tasks.value_objects import Assignee
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,14 @@ class TaskDTO:
     completed_at: datetime | None
     series_id: str | None
     occurrence_number: int
+    scope: TaskScope
+    squadron_id: str | None
+    team_id: str | None
+    work_type: str | None
+    effort_hours: float | None
+    assignee: Assignee | None
+    collaborator_ids: list[str]
+    watcher_ids: list[str]
     recurrence: RecurrenceSummary | None
     # derived (computed on read, never stored)
     urgency: Urgency

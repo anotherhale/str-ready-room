@@ -87,8 +87,8 @@ def test_squadron_foundation_entities_round_trip_through_mappers() -> None:
     with Session(engine) as session:
         session.add_all([
             squadron_to_row(squadron), membership_to_row(membership),
-            team_to_row(team), team_membership_to_row(team_membership),
-            duty_position_to_row(position), duty_position_assignment_to_row(assignment),
+            team_to_row(team), team_membership_to_row(team_membership, squadron_id=squadron.id),
+            duty_position_to_row(position), duty_position_assignment_to_row(assignment, squadron_id=squadron.id),
         ])
         session.commit()
         assert row_to_squadron(session.get(SquadronRow, "squadron-1")) == squadron

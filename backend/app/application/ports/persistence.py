@@ -18,6 +18,7 @@ from ...domain.squadron.teams import DutyPosition, DutyPositionAssignment, Team,
 from ...domain.tasks.entities import RecurrenceRule, Task
 from ...domain.tasks.enums import TaskStatus
 from ...mailbox.entities import EmailSource
+from .decision_audit import DecisionAuditPort
 
 
 class PersistenceError(Exception):
@@ -180,6 +181,9 @@ class DatabasePort(Protocol):
 
     @property
     def email_sources(self) -> EmailSourceRepository: ...
+
+    @property
+    def decision_audit(self) -> DecisionAuditPort: ...
 
     def commit(self) -> None: ...
 

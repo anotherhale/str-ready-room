@@ -5,13 +5,14 @@ preserved and squadron assignment is deferred to the audited backfill (#32).
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import cast
 
 from sqlalchemy import Table, inspect, text
 from sqlalchemy.engine import Connection, Engine
 
-from .models import SchemaMigrationRow
+from .models import DecisionAuditRow, SchemaMigrationRow
 
 VERSION_1_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("calendar_events", "task_id", "VARCHAR(36)"),
@@ -39,9 +40,37 @@ VERSION_2_COLUMNS: tuple[tuple[str, str, str], ...] = (
 )
 
 
-MIGRATIONS: tuple[tuple[int, str, tuple[tuple[str, str, str], ...]], ...] = (
-    (1, "Add squadron foundation tables and nullable tenant expansion columns", VERSION_1_COLUMNS),
-    (2, "Add task scope, assignee, participation, team, and effort columns", VERSION_2_COLUMNS),
+@dataclass(frozen=True)
+class Migration:
+    """One ordered, forward-only schema step.
+
+    ``columns`` expands an existing table; ``tables`` creates a new one.  Both
+    are idempotent on their own (presence check / ``checkfirst``) and the
+    version ledger records completion so a step never runs twice.
+    """
+
+    version: int
+    description: str
+    columns: tuple[tuple[str, str, str], ...] = field(default_factory=tuple)
+    tables: tuple[Table, ...] = field(default_factory=tuple)
+
+
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        1,
+        "Add squadron foundation tables and nullable tenant expansion columns",
+        VERSION_1_COLUMNS,
+    ),
+    Migration(
+        2,
+        "Add task scope, assignee, participation, team, and effort columns",
+        VERSION_2_COLUMNS,
+    ),
+    Migration(
+        3,
+        "Create the append-only decision audit record table",
+        tables=(cast(Table, DecisionAuditRow.__table__),),
+    ),
 )
 
 
@@ -65,27 +94,31 @@ def _apply_columns(connection: Connection, columns: tuple[tuple[str, str, str], 
 
 
 def run_additive_migrations(engine: Engine) -> list[str]:
-    """Apply each pending version in one transaction; return added columns.
+    """Apply each pending version in one transaction; return applied steps.
 
     Run before Base.metadata.create_all so existing tables are expanded before
-    SQLAlchemy attempts to create tenant-leading indexes.
+    SQLAlchemy attempts to create tenant-leading indexes.  A step that creates a
+    table also runs before ``create_all``; ``create_all`` then finds it present.
     """
     _ensure_ledger(engine)
     changed: list[str] = []
-    for version, description, columns in MIGRATIONS:
+    for migration in MIGRATIONS:
         with engine.begin() as connection:
             already_applied = connection.execute(
                 text("SELECT 1 FROM schema_migrations WHERE version = :version"),
-                {"version": version},
+                {"version": migration.version},
             ).first()
             if already_applied:
                 continue
-            changed.extend(_apply_columns(connection, columns))
+            changed.extend(_apply_columns(connection, migration.columns))
+            for table in migration.tables:
+                table.create(connection, checkfirst=True)
+                changed.append(f"table {table.name}")
             connection.execute(
                 cast(Table, SchemaMigrationRow.__table__).insert().values(
-                    version=version,
+                    version=migration.version,
                     applied_at=datetime.now(UTC).replace(tzinfo=None),
-                    description=description,
+                    description=migration.description,
                 )
             )
     return changed

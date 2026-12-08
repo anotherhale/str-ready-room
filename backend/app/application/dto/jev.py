@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
+from .decision_audit import AuditWriteResult
 from .decisioning import DecisionProvenance
 
 
@@ -105,6 +106,9 @@ class IntentRouting:
     confidence: float | None
     abstention_reason: str | None
     provenance: DecisionProvenance | None = None
+    #: Durable audit outcome.  ``None`` means there was no provider evaluation
+    #: to record (decisioning disabled or unconfigured).
+    audit: AuditWriteResult | None = None
 
 
 @dataclass(frozen=True)

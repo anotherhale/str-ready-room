@@ -20,7 +20,11 @@ deferred.
 | Application | `app/application/dto/decisioning.py` | `DecisionPolicy`, `DecisionEvaluation`, `DecisionProvenance` |
 | Application | `app/application/services/decision_service.py` | Disabled/unsupported handling, provider call, validation, confidence gate, timing |
 | Application | `app/application/services/jev_decisions.py` | First use case: authorized intent routing + deterministic fallback |
+| Application | `app/application/services/decision_audit.py` | Append one audit record per completed evaluation; authorized, tenant-scoped reads |
+| Application | `app/application/dto/decision_audit.py` | `DecisionAuditRecord`, `AuditWriteResult`, bounded failure codes |
+| Application | `app/application/ports/decision_audit.py` | `DecisionAuditPort` (append + scoped reads) |
 | Infrastructure | `app/decisioning/providers/{base,fake,registry}.py` | Deterministic offline adapter and registry |
+| Infrastructure | `app/adapters/persistence/sqlalchemy/` | `decision_audit_records` table, mapper, append-only repository, migration v3 |
 
 The decision core does not import authorization, persistence, FastAPI,
 SQLAlchemy, or any vendor SDK. `tests/architecture/test_decisioning_boundaries.py`
@@ -56,10 +60,34 @@ must opt its kind into the policy.
   `routing` object.
 - `GET /api/jev/decisions/status` — availability, provider name/version/kind,
   and detail. Requires `JEV_READ`; returns no secrets.
+- `GET /api/jev/decisions/audit` — recent durable audit records for the
+  caller's squadron, newest first. Requires `AUDIT_READ` and an ACTIVE
+  membership; `limit` is bounded to 200. Never returns question text, raw
+  context, or principal identifiers.
 
-`routing.source` is `decision` (accepted) or `abstained` (no usable provider
-opinion; the deterministic fallback intent is used). `routing.intent` is
-always populated.
+`routing.audit` reports the write outcome for the evaluation: `persisted`,
+`audit_id`, and a bounded `failure` code when the record was not stored. It is
+`null` when no provider evaluation occurred (decisioning disabled or no provider
+configured). A failed audit never changes the decision.
+
+## Durable audit
+
+Every completed evaluation — accepted decisions, abstentions, and provider
+timeouts/errors — is appended to an immutable, squadron-scoped
+`decision_audit_records` row. The record wraps the already-bounded
+`DecisionProvenance`; it stores no question text, raw context value, withheld
+value, secret, permission, or principal id. Tenant scope comes from the
+principal's ACTIVE membership, never a request field, and reads are
+tenant-filtered in SQL.
+
+Writes are append-only: the adapter exposes no update or delete path.
+`append` is idempotent on `audit_id` and refuses to overwrite an existing id
+with different content. Failure semantics are explicit and documented in
+[AUDIT-WRITE-FAILURE-SEMANTICS.md](AUDIT-WRITE-FAILURE-SEMANTICS.md); the
+short version is that a persistence failure is reported as
+`audit.persisted = false` and never alters acceptance or authority. Records are
+retained indefinitely; a future retention policy is an explicit, authorized
+operator action and out of scope for this release.
 
 ## Context minimization
 
@@ -89,9 +117,10 @@ Adapters may be invoked from a worker thread and must be thread-safe.
 - The `fake` provider is deterministic and useful for tests and local demos; it
   is not an analyser and its confidence is a fixed input.
 - There is no evaluation harness or calibration data yet.
-- Provenance is returned per decision but is **not persisted** yet. A durable,
-  append-only decision audit store is tracked separately in
-  [Issue #166](https://github.com/anotherhale/str-ready-room/issues/166).
+- Provenance is durable: each completed evaluation is appended to the audit
+  store and read back through `GET /api/jev/decisions/audit`. The store is
+  evidence only and never an authorization input. There is no retention job or
+  cryptographic ledger; both are explicit non-goals for this release.
 - TypeSafe JEV is **not implemented**. The authoritative service contract,
   authentication, and integration mechanism are unverified. Do not invent an
   OpenAI-compatible endpoint for it.

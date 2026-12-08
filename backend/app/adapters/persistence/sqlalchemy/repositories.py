@@ -12,6 +12,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from ....application.dto.decision_audit import DecisionAuditRecord
 from ....application.ports.persistence import PersistenceError, TaskQuery
 from ....calendar.entities import CalendarEventRecord
 from ....domain.settings.entities import Category, OperatorSettings
@@ -30,12 +31,14 @@ from .mappers import (
     apply_task_to_row,
     calendar_event_to_row,
     category_to_row,
+    decision_audit_to_row,
     duty_position_assignment_to_row,
     duty_position_to_row,
     email_source_to_row,
     membership_to_row,
     row_to_calendar_event,
     row_to_category,
+    row_to_decision_audit,
     row_to_email_source,
     row_to_rule,
     row_to_settings,
@@ -50,6 +53,7 @@ from .mappers import (
 from .models import (
     CalendarEventRow,
     CategoryRow,
+    DecisionAuditRow,
     DutyPositionAssignmentRow,
     DutyPositionRow,
     EmailSourceRow,
@@ -584,4 +588,55 @@ class SqlAlchemySquadronRepository:
         except SQLAlchemyError as exc:
             raise PersistenceError(f"failed to clear squadron roster: {exc}") from exc
         return removed
+
+
+class SqlAlchemyDecisionAuditRepository:
+    """Append-only, tenant-scoped decision audit storage.
+
+    There is no update and no delete method.  ``append`` is idempotent on
+    ``audit_id`` and refuses to overwrite an existing record with different
+    content.
+    """
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def append(self, record: DecisionAuditRecord) -> DecisionAuditRecord:
+        existing = self._session.get(DecisionAuditRow, record.audit_id)
+        if existing is not None:
+            stored = row_to_decision_audit(existing)
+            if stored != record:
+                raise PersistenceError(
+                    "decision audit record id already exists with different content"
+                )
+            return stored
+        try:
+            self._session.add(decision_audit_to_row(record))
+            self._session.flush()
+        except SQLAlchemyError as exc:
+            raise PersistenceError(f"failed to append decision audit record: {exc}") from exc
+        return record
+
+    def get_by_id(self, audit_id: str, squadron_id: str) -> DecisionAuditRecord | None:
+        row = self._session.get(DecisionAuditRow, audit_id)
+        if row is None or row.squadron_id != squadron_id:
+            return None
+        return row_to_decision_audit(row)
+
+    def list_for_squadron(
+        self,
+        squadron_id: str,
+        *,
+        limit: int = 50,
+        decision_type: str | None = None,
+    ) -> list[DecisionAuditRecord]:
+        if limit < 1:
+            return []
+        stmt = select(DecisionAuditRow).where(DecisionAuditRow.squadron_id == squadron_id)
+        if decision_type is not None:
+            stmt = stmt.where(DecisionAuditRow.decision_type == decision_type)
+        stmt = stmt.order_by(
+            DecisionAuditRow.recorded_at.desc(), DecisionAuditRow.audit_id.desc()
+        ).limit(limit)
+        return [row_to_decision_audit(row) for row in self._session.execute(stmt).scalars().all()]
 

@@ -166,6 +166,18 @@ survive restarts, and remain queryable without becoming an authority input.
 Until it lands, provenance is auditable per response but not retained by the
 application.
 
+**Audit-write failure semantics (design gate, Issue #166).** The decision and
+the audit outcome are reported separately. A failed append never changes the
+decision, never turns an abstention into a decision, and never grants
+authority. The response reports `audit.persisted` explicitly; a caller can
+never mistake an unwritten record for a durable one. Failure is logged with the
+failure code, decision type, and correlation id only — never the question,
+context values, or principal. Appends are idempotent on `audit_id`; an existing
+id with different content is a conflict, never an overwrite. Records are
+retained indefinitely and expose no update or delete path. The full rationale
+is in
+[decision-intelligence/AUDIT-WRITE-FAILURE-SEMANTICS.md](../decision-intelligence/AUDIT-WRITE-FAILURE-SEMANTICS.md).
+
 ## Consequences
 
 - ASK GOOSE can answer and propose with decisioning disabled; the routing field

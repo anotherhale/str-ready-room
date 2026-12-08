@@ -22,10 +22,12 @@ from ...domain.decisioning.decision import (
     DecisionRequest,
 )
 from ...domain.shared.errors import AuthorizationError, ValidationError
+from ..dto.decision_audit import AuditWriteResult
 from ..dto.decisioning import DecisionEvaluation, DecisionStatus
 from ..dto.jev import IntentRouting
 from ..ports.clock import IdGenerator
 from ..ports.identity import AuthorizationPort
+from .decision_audit import DecisionAuditService
 from .decision_service import DecisionService
 
 MAX_ROUTING_QUESTION_CHARS = 1_000
@@ -71,11 +73,13 @@ class JevDecisionService:
         ids: IdGenerator,
         *,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        audit: DecisionAuditService | None = None,
     ) -> None:
         self._decisions = decisions
         self._authorizer = authorizer
         self._ids = ids
         self._timeout_seconds = timeout_seconds
+        self._audit = audit
 
     @property
     def decisions(self) -> DecisionService:
@@ -112,10 +116,15 @@ class JevDecisionService:
             timeout_seconds=self._timeout_seconds,
         )
         evaluation = self._decisions.evaluate(request)
-        return self._routing(cleaned, evaluation)
+        audit = self._audit.record(principal, evaluation) if self._audit is not None else None
+        return self._routing(cleaned, evaluation, audit)
 
     @staticmethod
-    def _routing(question: str, evaluation: DecisionEvaluation) -> IntentRouting:
+    def _routing(
+        question: str,
+        evaluation: DecisionEvaluation,
+        audit: AuditWriteResult | None = None,
+    ) -> IntentRouting:
         provenance = evaluation.provenance()
         if evaluation.is_decided and evaluation.choice in INTENT_CANDIDATES:
             return IntentRouting(
@@ -124,6 +133,7 @@ class JevDecisionService:
                 confidence=evaluation.confidence,
                 abstention_reason=None,
                 provenance=provenance,
+                audit=audit,
             )
         return IntentRouting(
             intent=fallback_intent(question),
@@ -135,6 +145,7 @@ class JevDecisionService:
                 else None
             ),
             provenance=provenance,
+            audit=audit,
         )
 
 

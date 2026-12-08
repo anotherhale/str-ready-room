@@ -253,9 +253,16 @@ here. Keep this file current when a durable invariant or boundary changes.
   ASK GOOSE answers normally with it disabled, unconfigured, or failing. The
   first (and only) use case is advisory intent routing, which never selects a
   tool, query, filter, identity, or proposal type.
-- **Durable decision audit is not built yet.** Provenance is returned per
-  decision but not persisted; the append-only audit store is tracked separately
-  in Issue #166. Do not describe decisioning as durably audited until it lands.
+- **Durable decision audit is append-only evidence.** Every completed
+  evaluation (decisions, abstentions, provider errors) appends one immutable,
+  squadron-scoped `decision_audit_records` row built from `DecisionProvenance`.
+  It stores no question text, raw context, withheld value, secret, or principal
+  id. Appends are idempotent on `audit_id` and never overwrite; the adapter has
+  no update or delete path. A persistence failure is reported explicitly as
+  `audit.persisted = false` and never changes the decision, grants authority, or
+  turns an abstention into a decision. Reads require `audit:read` and are
+  tenant-filtered in SQL. The full failure semantics are in
+  `docs/decision-intelligence/AUDIT-WRITE-FAILURE-SEMANTICS.md`.
 - **TypeSafe JEV is blocked, not assumed.** No adapter exists; the authoritative
   contract is unverified. `typesafe`/`typesafe_jev`/`systemone` are configuration
   errors. Do not invent an OpenAI-compatible endpoint for it.

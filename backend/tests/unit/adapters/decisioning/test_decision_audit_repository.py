@@ -1,0 +1,214 @@
+"""Append-only decision audit persistence: idempotency and tenant isolation."""
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+
+import pytest
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.orm import Session
+
+from app.adapters.persistence.sqlalchemy.mappers import (
+    decision_audit_to_row,
+    row_to_decision_audit,
+)
+from app.adapters.persistence.sqlalchemy.migrations import run_additive_migrations
+from app.adapters.persistence.sqlalchemy.models import Base, DecisionAuditRow
+from app.adapters.persistence.sqlalchemy.repositories import SqlAlchemyDecisionAuditRepository
+from app.application.dto.decision_audit import DecisionAuditRecord
+from app.application.dto.decisioning import DecisionProvenance
+from app.application.ports.persistence import PersistenceError
+
+NOW = datetime(2026, 3, 10, 13, 0, 0)
+
+
+def _provenance(**overrides) -> DecisionProvenance:
+    values = {
+        "decision_type": "intent_routing",
+        "context_hash": "a" * 64,
+        "context_schema_version": "1.0",
+        "classification_ceiling": "internal",
+        "provider": "fake",
+        "provider_version": "1.0",
+        "contract_version": "1.0",
+        "confidence": 0.91,
+        "threshold": 0.5,
+        "policy_version": "1.0",
+        "timeout_seconds": 20.0,
+        "outcome": "decided",
+        "abstention_reason": None,
+        "latency_ms": 3.5,
+        "correlation_id": "corr-1",
+        "excluded_fields": (),
+        "over_cap_fields": (),
+        "withheld_fields": (),
+        "resource_refs": (),
+    }
+    values.update(overrides)
+    return DecisionProvenance(**values)
+
+
+def _record(
+    audit_id: str,
+    *,
+    squadron_id: str = "squadron-1",
+    recorded_at: datetime = NOW,
+    **provenance_overrides,
+) -> DecisionAuditRecord:
+    return DecisionAuditRecord.create(
+        audit_id=audit_id,
+        recorded_at=recorded_at,
+        squadron_id=squadron_id,
+        provenance=_provenance(**provenance_overrides),
+    )
+
+
+@pytest.fixture
+def session() -> Session:
+    engine = create_engine("sqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    with Session(engine) as session:
+        yield session
+
+
+def test_append_round_trips_every_mapped_field(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    record = _record(
+        "audit-1",
+        excluded_fields=("question",),
+        over_cap_fields=("notes",),
+    )
+
+    stored = repository.append(record)
+    session.commit()
+
+    assert stored == record
+    reloaded = repository.get_by_id("audit-1", "squadron-1")
+    assert reloaded == record
+
+
+def test_append_is_idempotent_for_identical_content(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    record = _record("audit-1")
+
+    first = repository.append(record)
+    second = repository.append(record)
+    session.commit()
+
+    assert first == second == record
+    assert session.query(DecisionAuditRow).count() == 1
+
+
+def test_append_refuses_to_overwrite_with_different_content(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    repository.append(_record("audit-1"))
+    session.commit()
+
+    with pytest.raises(PersistenceError):
+        repository.append(_record("audit-1", confidence=0.4))
+
+
+def test_repository_exposes_no_mutating_path(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+
+    assert not hasattr(repository, "update")
+    assert not hasattr(repository, "delete")
+    assert not hasattr(repository, "save")
+
+
+def test_get_by_id_never_crosses_the_tenant_boundary(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    repository.append(_record("audit-1", squadron_id="squadron-1"))
+    session.commit()
+
+    assert repository.get_by_id("audit-1", "squadron-2") is None
+
+
+def test_list_for_squadron_is_tenant_scoped_newest_first_and_bounded(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    repository.append(_record("audit-old", recorded_at=NOW))
+    repository.append(_record("audit-new", recorded_at=NOW + timedelta(minutes=1)))
+    repository.append(_record("audit-other", squadron_id="squadron-2"))
+    session.commit()
+
+    records = repository.list_for_squadron("squadron-1", limit=10)
+
+    assert [record.audit_id for record in records] == ["audit-new", "audit-old"]
+    assert repository.list_for_squadron("squadron-1", limit=0) == []
+
+
+def test_list_for_squadron_filters_by_decision_type(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    repository.append(_record("audit-routing", decision_type="intent_routing"))
+    repository.append(_record("audit-risk", decision_type="risk_score"))
+    session.commit()
+
+    records = repository.list_for_squadron("squadron-1", decision_type="risk_score")
+
+    assert [record.audit_id for record in records] == ["audit-risk"]
+
+
+def test_mapper_round_trips_withheld_field_names_and_reasons(session: Session) -> None:
+    from app.domain.decisioning.context import WithheldField, WithholdingReason
+
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    record = _record(
+        "audit-1",
+        withheld_fields=(WithheldField(name="question", reason=WithholdingReason.OVER_CAP),),
+    )
+
+    repository.append(record)
+    session.commit()
+
+    reloaded = repository.get_by_id("audit-1", "squadron-1")
+    assert reloaded is not None
+    assert reloaded.provenance.withheld_fields == (
+        WithheldField(name="question", reason=WithholdingReason.OVER_CAP),
+    )
+
+
+def test_migration_creates_audit_table_and_is_idempotent() -> None:
+    engine = create_engine("sqlite:///:memory:")
+    with engine.begin() as connection:
+        connection.execute(
+            text("CREATE TABLE tasks (id VARCHAR(36) PRIMARY KEY, owner_id VARCHAR(64) NOT NULL)")
+        )
+
+    first = run_additive_migrations(engine)
+    second = run_additive_migrations(engine)
+
+    assert "table decision_audit_records" in first
+    assert second == []
+    assert "decision_audit_records" in inspect(engine).get_table_names()
+    with engine.connect() as connection:
+        assert (
+            connection.execute(text("SELECT COUNT(*) FROM schema_migrations")).scalar_one() == 3
+        )
+        assert (
+            connection.execute(text("SELECT COUNT(*) FROM tasks")).scalar_one() == 0
+        )
+
+
+def test_migration_preserves_existing_rows() -> None:
+    engine = create_engine("sqlite:///:memory:")
+    with engine.begin() as connection:
+        connection.execute(
+            text("CREATE TABLE tasks (id VARCHAR(36) PRIMARY KEY, owner_id VARCHAR(64) NOT NULL)")
+        )
+        connection.execute(text("INSERT INTO tasks (id, owner_id) VALUES ('task-1', 'maverick')"))
+
+    run_additive_migrations(engine)
+
+    with engine.connect() as connection:
+        assert (
+            connection.execute(text("SELECT owner_id FROM tasks WHERE id='task-1'")).scalar_one()
+            == "maverick"
+        )
+
+
+def test_row_mapper_and_entity_mapper_agree(session: Session) -> None:
+    record = _record("audit-1")
+    row = decision_audit_to_row(record)
+    session.add(row)
+    session.commit()
+
+    assert row_to_decision_audit(row) == record

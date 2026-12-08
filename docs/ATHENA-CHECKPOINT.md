@@ -183,6 +183,9 @@ storage fault change a judgment or a permission.
     tests/architecture/test_decisioning_boundaries.py` → All checks passed!
   - `python -m pytest -q --junitxml=/tmp/junit166.xml` → **440 tests,
     0 failures, 0 errors, 0 skipped** (7.9 s).
+  - GitHub Actions `Backend tests and quality` on PR #169 head `01e0770`:
+    **pass** (53 s). This is independent reproduction of the suite result on a
+    clean runner, not an ATHENA claim.
 - No migration exists yet, so no migration test was run. Do not claim one.
 - U1: automation PATCH confirmed (`name`, `timeout`, `trigger`, `state` echoed
   by the API). No code changed, so no suite was run in U1.

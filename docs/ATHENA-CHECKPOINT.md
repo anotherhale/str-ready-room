@@ -74,12 +74,18 @@ head SHA.
 - **Re-verification note (U5):** the automation service was queried from this
   run at `http://localhost:18001` (port 8001 is unavailable in this sandbox) and
   echoed `enabled: true`, `state: ACTIVE`, trigger `*/30 * * * *`
-  (`America/Denver`), `timeout: 1800`. **There is exactly one active
-  coordinator.** Run history also shows U4's run (`604b4e38`) hit the outer
+  (`America/Denver`), `timeout: 1800`. **Four automations exist on the server;
+  exactly one is an active coordinator for this repository:** ATHENA (ACTIVE,
+  `anotherhale/str-ready-room`). `🧑‍✈️WINGMAN Automation` still holds an
+  identical STR Ready Room directive and is INACTIVE — it is the repurposed
+  predecessor and must stay off, or two coordinators will race. `📝ICS
+  Automation` and `🧬Orynth Automation` are ACTIVE but serve other projects (no
+  `str-ready-room` reference; Orynth targets `anotherhale/orynth`), so they are
+  not duplicates. Run history also shows U4's run (`604b4e38`) hit the outer
   3600 s run timeout even though its work landed and CI passed, and the 18:30Z
   run failed transiently with `All connection attempts failed`. Keep each unit
   bounded: land a small slice early, then checkpoint. Do not change the schedule
-  without an owner decision.
+  or enable WINGMAN without an owner decision.
 
 ## Prerequisite verification — PR #167 (COMPLETE)
 

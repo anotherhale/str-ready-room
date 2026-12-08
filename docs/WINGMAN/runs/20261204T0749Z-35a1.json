@@ -1,0 +1,50 @@
+{
+  "run_id": "20261204T0749Z-35a1",
+  "session": 23,
+  "ticket": 35,
+  "ticket_title": "Domain: Task scope and distinct accountable-owner, assignee, collaborator, and watcher roles",
+  "run_status": "VALIDATING",
+  "branch": "wingman/issue-35/task-scope-roles",
+  "worktree": "agent-canvas automation run workspace (isolated clone)",
+  "started_at": "2026-12-04T07:49:00Z",
+  "attempt_number": 1,
+  "claim_epoch": 1,
+  "delivered": [
+    "app/domain/tasks/enums.py: TaskScope (personal/shared/team/squadron), AssigneeKind (user/team/duty_position)",
+    "app/domain/tasks/value_objects.py: frozen Assignee value object with user()/team()/duty_position() factories",
+    "app/domain/tasks/entities.py: Task gains scope, squadron_id, assignee, collaborator_ids, watcher_ids; accountable_owner_id alias over owner_id; assign/reassign, add/remove collaborator and watcher, change_scope; participation invariants",
+    "tests/unit/domain/test_task_collaboration.py: 29 pure-domain tests covering every invariant and transition"
+  ],
+  "invariants": [
+    "exactly one accountable owner (empty owner_id rejected; accountable_owner_id alias tracks it)",
+    "at most one assignee; reassignment replaces and never changes the accountable owner",
+    "no duplicate collaborator or watcher; a user cannot be both",
+    "accountable owner and assignee are implicit participants, not stored shares; adding them is rejected",
+    "personal and shared scopes reject team/duty-position assignees",
+    "shared scope requires at least one collaborator",
+    "duty_position is an assignee kind, never a fifth scope"
+  ],
+  "validation": {
+    "backend_pytest": "318 passed, 1 warning in 22.97s (baseline 289; +29 new tests)",
+    "backend_ruff": "2 pre-existing errors on main (ai.py UP035, composition.py), none introduced",
+    "backend_mypy": "Success: no issues found in 3 changed source files",
+    "architecture_suite": "included green in the 318-pass run"
+  },
+  "dependency_reconciliation": {
+    "issue_35_was_labelled": "blocked",
+    "dependencies": {
+      "8": "closed (ADR-006)",
+      "16": "closed (Squadron aggregate)",
+      "17": "open/in-progress, but implementation (app/domain/squadron/teams.py) is on main and its unit tests pass -> prerequisite genuinely available and validated (WINGMAN §10)"
+    },
+    "unblocks_on_merge_of_161": [
+      {"issue": 36, "title": "Domain: Assignment acknowledgment state machine separate from completion"},
+      {"issue": 37, "title": "Domain: Task visibility and sharing authorization rules (also needs #19)"}
+    ]
+  },
+  "next_recommended_ticket": 36,
+  "claim_status": "RELEASED",
+  "pr": "#161",
+  "incidents": [],
+  "release_note": "domain slice complete; persistence (P2-07), acknowledgment/handoff, API/UI remain separate tickets"
+}

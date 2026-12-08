@@ -1,0 +1,88 @@
+# Decision intelligence
+
+Decision intelligence is a second, independent ASK GOOSE capability alongside
+the conversational provider. It returns a bounded, typed judgment (a choice, a
+score, a confidence, or an explicit abstention) over a deliberately small,
+classified context envelope. It is **advisory**: the application owns
+authorization, acceptance, and every state change.
+
+See [ADR-013](../adr/ADR-013-decision-intelligence.md) for the decision and
+[INSPECTION_REPORT.md](INSPECTION_REPORT.md) for what was reused, added, and
+deferred.
+
+## Layout
+
+| Layer | Module | Responsibility |
+|---|---|---|
+| Domain | `app/domain/decisioning/context.py` | `ContextEnvelope`, `ContextField`, `ContextHash`, classification, caps, withholding |
+| Domain | `app/domain/decisioning/decision.py` | `DecisionKind`, `Decision`, `DecisionRequest`, `AbstentionReason`, validation |
+| Application | `app/application/ports/decisioning.py` | `DecisionProvider` protocol |
+| Application | `app/application/dto/decisioning.py` | `DecisionPolicy`, `DecisionEvaluation`, `DecisionProvenance` |
+| Application | `app/application/services/decision_service.py` | Disabled/unsupported handling, provider call, validation, confidence gate, timing |
+| Application | `app/application/services/jev_decisions.py` | First use case: authorized intent routing + deterministic fallback |
+| Infrastructure | `app/decisioning/providers/{base,fake,registry}.py` | Deterministic offline adapter and registry |
+
+The decision core does not import authorization, persistence, FastAPI,
+SQLAlchemy, or any vendor SDK. `tests/architecture/test_decisioning_boundaries.py`
+enforces that statically.
+
+## Configuration
+
+Decisioning is **off by default**. The conversational provider is configured
+separately and is unaffected.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `READY_ROOM_DECISION_ENABLED` | `false` | Master switch. Off means every request abstains with `DISABLED`. |
+| `READY_ROOM_DECISION_PROVIDER` | `fake` | `fake` (deterministic), `none`/`off`/empty (disabled). Unknown names are a configuration error. `typesafe`/`typesafe_jev`/`systemone` fail with "contract has not been verified". |
+| `READY_ROOM_DECISION_POLICY_VERSION` | `1.0` | Recorded on every decision. Bump when thresholds or acceptance rules change. |
+| `READY_ROOM_DECISION_MIN_CONFIDENCE` | `0.5` | Default acceptance threshold. A provider result below it abstains with `LOW_CONFIDENCE`. |
+| `READY_ROOM_DECISION_THRESHOLDS` | `{}` | JSON object keyed by decision kind, e.g. `{"intent_routing": 0.7}`. Overrides the default per kind. |
+
+Provider confidence is **uncalibrated**. Do not treat the default threshold as
+evidence of quality; establish per-kind thresholds with an evaluation set before
+claiming production readiness.
+
+## API
+
+- `POST /api/jev/decisions/intent` — `{ "question": "..." }` → routing with
+  provenance, or an abstention plus the deterministic fallback.
+- `POST /api/jev/ask` — unchanged conversational answer, plus an optional
+  `routing` object.
+- `GET /api/jev/decisions/status` — availability, provider name/version/kind,
+  and detail. No secrets.
+
+`routing.source` is `decision` (accepted), `abstained` (no usable provider
+opinion; fallback used), or `fallback` (defensive fallback). `routing.intent` is
+always populated.
+
+## Context minimization
+
+The intent-routing use case sends only the current question, classified
+`INTERNAL`, bounded by the field cap. It does not send history, squadron
+context, task rows, or documents. A question over the cap is withheld and named
+(`OVER_CAP`), not truncated. Withheld fields are named with a reason; their
+values are never hashed or recorded. `RESTRICTED` cannot be a ceiling.
+
+## Limitations
+
+- Only one decision use case is wired: intent routing. Work classification,
+  candidate relevance, ranking, and completeness assessment have contract kinds
+  but no API yet.
+- The `fake` provider is deterministic and useful for tests and local demos; it
+  is not an analyser and its confidence is a fixed input.
+- There is no evaluation harness or calibration data yet.
+- TypeSafe JEV is **not implemented**. The authoritative service contract,
+  authentication, and integration mechanism are unverified. Do not invent an
+  OpenAI-compatible endpoint for it.
+
+## Tests
+
+```bash
+cd backend && python -m pytest -q
+```
+
+New coverage: domain contracts and envelope, decision service failure/abstention
+paths, fake adapter and registry, architecture/security boundaries, and an
+end-to-end API test proving ASK GOOSE still answers when decisioning is disabled,
+unconfigured, or failing.

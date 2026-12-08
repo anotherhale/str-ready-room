@@ -57,6 +57,17 @@ class Settings(BaseSettings):
     # --- Jev AI (offline deterministic provider by default) ---------
     jev_provider: str = "fake"
 
+    # --- decision intelligence (structured, advisory; off by default) ---
+    # Decisioning is independent of the conversational provider.  It is off by
+    # default so ASK GOOSE never depends on it; enabling it is an explicit act.
+    # ``decision_provider`` selects the adapter; ``decision_thresholds`` is a
+    # JSON object keyed by decision kind, e.g. {"intent_routing": 0.7}.
+    decision_enabled: bool = False
+    decision_provider: str = "fake"
+    decision_policy_version: str = "1.0"
+    decision_min_confidence: float = 0.5
+    decision_thresholds: dict[str, float] = Field(default_factory=dict)
+
     # --- calendar integration (enabled by default; opt out with "none") ---
     # The demo stack ships Radicale and GreenMail, so both integrations are on
     # by default. Set READY_ROOM_CALENDAR_PROVIDER=none to switch one off; the

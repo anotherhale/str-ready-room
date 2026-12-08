@@ -80,6 +80,10 @@ class JevAskRequest(BaseModel):
     history: list[JevHistoryTurn] = Field(default_factory=list, max_length=6)
 
 
+class JevIntentRequest(BaseModel):
+    question: str = Field(min_length=3, max_length=1000)
+
+
 class JevProposalRequest(BaseModel):
     kind: str = Field(pattern="^(create_task|reassign_task|assign_duty_owner|adjust_recurrence)$")
     task_id: str | None = None

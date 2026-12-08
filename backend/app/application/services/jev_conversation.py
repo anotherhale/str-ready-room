@@ -8,12 +8,11 @@ handle; it only sees text.
 from __future__ import annotations
 
 import re
-from datetime import datetime
 
 from ...domain.authorization.permissions import Permission
 from ...domain.shared.clock import Clock
 from ...domain.shared.errors import AuthorizationError, ValidationError
-from ..dto.jev import Citation, JevAnswer, JevContext, JevStatus
+from ..dto.jev import Citation, IntentRouting, JevAnswer, JevContext, JevStatus
 from ..ports.ai import (
     ChatMessage,
     ChatRequest,
@@ -22,6 +21,7 @@ from ..ports.ai import (
 )
 from ..ports.identity import AuthorizationPort
 from .jev_context import JevContextAssembler
+from .jev_decisions import JevDecisionService
 
 CONTEXT_MARKER = "CONTEXT_JSON:"
 CONTEXT_END = "\nEND_CONTEXT"
@@ -55,11 +55,13 @@ class JevConversationService:
         provider: JevProvider | None,
         authorizer: AuthorizationPort,
         clock: Clock,
+        decisions: JevDecisionService | None = None,
     ) -> None:
         self._assembler = assembler
         self._provider = provider
         self._authorizer = authorizer
         self._clock = clock
+        self._decisions = decisions
 
     def status(self) -> JevStatus:
         if self._provider is None:
@@ -91,6 +93,18 @@ class JevConversationService:
         if len(cleaned) > MAX_QUESTION_CHARS:
             raise ValidationError(f"Question must be {MAX_QUESTION_CHARS} characters or fewer")
 
+        routing: IntentRouting | None = None
+        routing_warnings: list[str] = []
+        if self._decisions is not None:
+            try:
+                routing = self._decisions.route_intent(principal, cleaned)
+            except AuthorizationError:
+                raise
+            except Exception:
+                routing_warnings.append(
+                    "Decision routing was unavailable; deterministic routing applied."
+                )
+
         context = self._assembler.assemble(principal, cleaned)
         summary = self._context_summary(context)
         status = self.status()
@@ -104,10 +118,11 @@ class JevConversationService:
                 provider="none",
                 provider_kind="none",
                 grounded=False,
-                warnings=("Provider disabled by configuration.",),
+                warnings=tuple(routing_warnings) + ("Provider disabled by configuration.",),
                 context_summary=summary,
                 available=False,
                 detail=status.detail,
+                routing=routing,
             )
 
         request = ChatRequest(
@@ -128,14 +143,15 @@ class JevConversationService:
                 provider=self._provider.name,
                 provider_kind=status.provider_kind,
                 grounded=False,
-                warnings=(f"Provider failure: {exc}",),
+                warnings=tuple(routing_warnings) + (f"Provider failure: {exc}",),
                 context_summary=summary,
                 available=False,
                 detail=str(exc),
+                routing=routing,
             )
 
         text = response.message.content.strip()
-        warnings: list[str] = []
+        warnings: list[str] = list(routing_warnings)
         if response.finish_reason == "length":
             warnings.append("The answer was truncated by the provider's output limit.")
         if response.finish_reason == "error":
@@ -170,6 +186,7 @@ class JevConversationService:
             warnings=tuple(warnings),
             context_summary=summary,
             available=True,
+            routing=routing,
         )
 
     @staticmethod

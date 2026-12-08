@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any
 
+from .decisioning import DecisionProvenance
+
 
 @dataclass(frozen=True)
 class ContextItem:
@@ -90,6 +92,22 @@ class Citation:
 
 
 @dataclass(frozen=True)
+class IntentRouting:
+    """Advisory intent routing for one ASK GOOSE question.
+
+    ``source`` is ``decision`` when the application accepted a provider answer,
+    ``abstained`` when the provider produced no usable opinion (and the
+    deterministic fallback was used), or ``fallback`` for a defensive fallback.
+    """
+
+    intent: str
+    source: str
+    confidence: float | None
+    abstention_reason: str | None
+    provenance: DecisionProvenance | None = None
+
+
+@dataclass(frozen=True)
 class JevAnswer:
     answer: str
     citations: tuple[Citation, ...]
@@ -100,6 +118,7 @@ class JevAnswer:
     context_summary: dict[str, Any]
     available: bool = True
     detail: str | None = None
+    routing: IntentRouting | None = None
 
 
 @dataclass(frozen=True)

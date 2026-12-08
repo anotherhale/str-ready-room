@@ -1,0 +1,202 @@
+"""Application-owned decision policy, evaluation, and provenance types.
+
+The provider reports confidence; the application owns the acceptance threshold.
+Thresholds are per decision kind, versioned, and recorded with every result, so a
+decision can be explained without retaining the context that produced it.
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+from ...domain.decisioning.context import WithheldField
+from ...domain.decisioning.decision import (
+    AbstentionReason,
+    Decision,
+    DecisionKind,
+    DecisionOutcome,
+)
+from ...domain.shared.errors import ValidationError
+
+DEFAULT_MIN_CONFIDENCE = 0.5
+DEFAULT_POLICY_VERSION = "1.0"
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionPolicy:
+    """Application-owned acceptance rules.
+
+    Thresholds are deliberately provisional: a provider's confidence is not
+    assumed calibrated, and a production threshold needs evaluation evidence.
+    """
+
+    thresholds: Mapping[DecisionKind, float] = field(default_factory=dict)
+    default_threshold: float = DEFAULT_MIN_CONFIDENCE
+    policy_version: str = DEFAULT_POLICY_VERSION
+    supported_kinds: frozenset[DecisionKind] = field(default_factory=lambda: frozenset(DecisionKind))
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.policy_version, str) or not self.policy_version.strip():
+            raise ValidationError("a decision policy version must be a non-empty string")
+        _validate_threshold(self.default_threshold, "default_threshold")
+        for kind, threshold in self.thresholds.items():
+            if not isinstance(kind, DecisionKind):
+                raise ValidationError("decision thresholds must be keyed by DecisionKind")
+            _validate_threshold(threshold, f"threshold for {kind.value}")
+        if not isinstance(self.supported_kinds, frozenset):
+            raise ValidationError("supported_kinds must be a frozenset of DecisionKind")
+        for kind in self.supported_kinds:
+            if not isinstance(kind, DecisionKind):
+                raise ValidationError("supported_kinds must contain only DecisionKind values")
+
+    def threshold_for(self, kind: DecisionKind) -> float:
+        return float(self.thresholds.get(kind, self.default_threshold))
+
+    def is_supported(self, kind: DecisionKind) -> bool:
+        return kind in self.supported_kinds
+
+
+def _validate_threshold(value: object, label: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValidationError(f"{label} must be a number")
+    if not 0.0 <= float(value) <= 1.0:
+        raise ValidationError(f"{label} must be between 0.0 and 1.0")
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionProvenance:
+    """Safe-to-record facts about one decision.
+
+    Names only for withheld context; never the withheld values.  There is no
+    field for the approved state or the raw context.
+    """
+
+    decision_type: str
+    context_hash: str
+    context_schema_version: str
+    classification_ceiling: str
+    provider: str
+    provider_version: str
+    contract_version: str
+    confidence: float
+    threshold: float
+    policy_version: str
+    outcome: str
+    abstention_reason: str | None
+    latency_ms: float
+    correlation_id: str | None
+    excluded_fields: tuple[str, ...]
+    over_cap_fields: tuple[str, ...]
+    withheld_fields: tuple[WithheldField, ...]
+    resource_refs: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "decision_type": self.decision_type,
+            "context_hash": self.context_hash,
+            "context_schema_version": self.context_schema_version,
+            "classification_ceiling": self.classification_ceiling,
+            "provider": self.provider,
+            "provider_version": self.provider_version,
+            "contract_version": self.contract_version,
+            "confidence": self.confidence,
+            "threshold": self.threshold,
+            "policy_version": self.policy_version,
+            "outcome": self.outcome,
+            "abstention_reason": self.abstention_reason,
+            "latency_ms": self.latency_ms,
+            "correlation_id": self.correlation_id,
+            "excluded_fields": list(self.excluded_fields),
+            "over_cap_fields": list(self.over_cap_fields),
+            "withheld_fields": [
+                {"name": withheld.name, "reason": withheld.reason.value}
+                for withheld in self.withheld_fields
+            ],
+            "resource_refs": list(self.resource_refs),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionEvaluation:
+    """A decision plus the evidence needed to explain and audit it."""
+
+    request_kind: DecisionKind
+    context_hash: str
+    context_schema_version: str
+    classification_ceiling: str
+    correlation_id: str | None
+    provider_name: str
+    provider_version: str
+    contract_version: str
+    decision: Decision
+    latency_ms: float
+    threshold: float
+    policy_version: str
+    excluded_context_fields: tuple[str, ...] = ()
+    over_cap_context_fields: tuple[str, ...] = ()
+    withheld_context_fields: tuple[WithheldField, ...] = ()
+    resource_refs: tuple[str, ...] = ()
+
+    @property
+    def is_decided(self) -> bool:
+        return self.decision.outcome is DecisionOutcome.DECIDED
+
+    @property
+    def choice(self) -> str | None:
+        return self.decision.choice if self.is_decided else None
+
+    @property
+    def score(self) -> float | None:
+        return self.decision.score if self.is_decided else None
+
+    @property
+    def abstention_reason(self) -> AbstentionReason | None:
+        return None if self.is_decided else self.decision.reason
+
+    @property
+    def confidence(self) -> float:
+        return self.decision.confidence
+
+    def provenance(self) -> DecisionProvenance:
+        return DecisionProvenance(
+            decision_type=self.request_kind.value,
+            context_hash=self.context_hash,
+            context_schema_version=self.context_schema_version,
+            classification_ceiling=self.classification_ceiling,
+            provider=self.provider_name,
+            provider_version=self.provider_version,
+            contract_version=self.contract_version,
+            confidence=self.confidence,
+            threshold=self.threshold,
+            policy_version=self.policy_version,
+            outcome=self.decision.outcome.value,
+            abstention_reason=(
+                self.abstention_reason.value if self.abstention_reason is not None else None
+            ),
+            latency_ms=self.latency_ms,
+            correlation_id=self.correlation_id,
+            excluded_fields=self.excluded_context_fields,
+            over_cap_fields=self.over_cap_context_fields,
+            withheld_fields=self.withheld_context_fields,
+            resource_refs=self.resource_refs,
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class DecisionStatus:
+    available: bool
+    enabled: bool
+    provider: str | None
+    provider_version: str | None
+    provider_kind: str
+    detail: str | None = None
+
+
+__all__ = [
+    "DEFAULT_MIN_CONFIDENCE",
+    "DEFAULT_POLICY_VERSION",
+    "DecisionEvaluation",
+    "DecisionPolicy",
+    "DecisionProvenance",
+    "DecisionStatus",
+]

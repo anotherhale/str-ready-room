@@ -208,6 +208,43 @@ here. Keep this file current when a durable invariant or boundary changes.
   non-persisted proposals (`persisted: false`, `requires_approval: true`); a
   human applies the change through the normal workflow.
 
+## Decision intelligence (ADR-013)
+
+- **Conversational and decision intelligence are separate capabilities.**
+  `application/ports/ai.py` (`JevProvider`) returns free text and tool calls;
+  `application/ports/decisioning.py` (`DecisionProvider`) returns a bounded
+  `Decision` or an explicit abstention. Neither port imports the other.
+- **`JevProvider` keeps its name.** The rename to `ConversationProvider` was
+  assessed and deferred as a mechanical, high-churn change; the distinction is
+  documented in the port docstring and ADR-013. `DecisionProvider` is reserved
+  for structured decisioning.
+- **Decision providers are advisory.** They receive no principal, permission,
+  repository, unit of work, or connection string. They never grant authority,
+  execute actions, mutate state, override deterministic rules, approve their own
+  proposals, or establish facts absent from application data. Application-owned
+  validation and `AuthorizationPort` checks happen before and after the call.
+- **Abstention is first-class.** `DECIDED` or `ABSTAINED` with a reason:
+  `DISABLED`, `PROVIDER_ERROR`, `MALFORMED_OUTPUT`, `LOW_CONFIDENCE`,
+  `INSUFFICIENT_CONTEXT`, `UNSUPPORTED_DECISION`, or `PROVIDER_REFUSED`. A
+  failure or malformed payload never becomes a positive decision; every use case
+  has a deterministic fallback.
+- **The application owns acceptance.** The provider reports uncalibrated
+  confidence; `DecisionPolicy` owns per-kind thresholds and a policy version.
+  Every decision records the threshold and policy version used.
+- **Context is minimized before transmission.** `ContextEnvelope` withholds
+  fields above the classification ceiling and over the value cap, names them
+  with reasons, and hashes only permitted fields. **A hash is not
+  declassification.** `RESTRICTED` can never be a ceiling. The decision path
+  never reuses the conversational context and never sends history or squadron
+  context by default.
+- **Decisioning is off by default.** `READY_ROOM_DECISION_ENABLED=false`;
+  ASK GOOSE answers normally with it disabled, unconfigured, or failing. The
+  first (and only) use case is advisory intent routing, which never selects a
+  tool, query, filter, identity, or proposal type.
+- **TypeSafe JEV is blocked, not assumed.** No adapter exists; the authoritative
+  contract is unverified. `typesafe`/`typesafe_jev`/`systemone` are configuration
+  errors. Do not invent an OpenAI-compatible endpoint for it.
+
 ## Seed and reset
 
 - Seeding is guarded by a `seed_version` marker **and** an "any tasks exist?"

@@ -293,6 +293,53 @@ class JevCitationResponse(BaseModel):
     task_id: str | None = None
 
 
+class JevWithheldFieldResponse(BaseModel):
+    name: str
+    reason: str
+
+
+class JevDecisionProvenanceResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    decision_type: str
+    context_hash: str
+    context_schema_version: str
+    classification_ceiling: str
+    provider: str
+    provider_version: str
+    contract_version: str
+    confidence: float
+    threshold: float
+    policy_version: str
+    outcome: str
+    abstention_reason: str | None
+    latency_ms: float
+    correlation_id: str | None
+    excluded_fields: list[str]
+    over_cap_fields: list[str]
+    withheld_fields: list[JevWithheldFieldResponse]
+    resource_refs: list[str]
+
+
+class JevIntentRoutingResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    intent: str
+    source: str
+    confidence: float | None
+    abstention_reason: str | None
+    provenance: JevDecisionProvenanceResponse | None
+
+
+class JevDecisionStatusResponse(BaseModel):
+    available: bool
+    enabled: bool
+    provider: str | None
+    provider_version: str | None
+    provider_kind: str
+    detail: str | None = None
+
+
 class JevAnswerResponse(BaseModel):
     available: bool
     answer: str
@@ -303,6 +350,7 @@ class JevAnswerResponse(BaseModel):
     warnings: list[str]
     context_summary: dict
     detail: str | None = None
+    routing: JevIntentRoutingResponse | None = None
 
 
 class JevStatusResponse(BaseModel):

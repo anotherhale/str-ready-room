@@ -12,15 +12,24 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## Current checkpoint
 
-- **Timestamp:** 2026-12-08T17:36Z (run `1da262c2-3c19-4988-935b-0d29baa89ddd`)
-- **main SHA at start:** `dd46db92c26701689228da192007fe7d8ede4806`
-- **Active branch:** `athena/checkpoint-init`
-- **Active PR:** #168 (docs-only checkpoint bootstrap) — awaiting owner merge;
+- **Timestamp:** 2026-12-08T19:43Z (run `4110d22a-0647-405c-8c01-9722f6d056ac`)
+- **main SHA at start:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged
+  since the previous checkpoint)
+- **Active branch:** `athena/issue-166-decision-audit-contract`, head `01e0770`
+- **Active PR:** #169 (draft, contract slice of #166) — awaiting APOLLO + THEMIS;
   ATHENA does not merge.
-- **GitHub state recorded:** design gate posted on Issue #166
-  (comment `7525439551`).
+- **Also open:** #168 (this docs-only checkpoint bootstrap)
+- **GitHub state recorded:** Issue #166 status comment
+  (`#issuecomment-7529028877`)
 - **Current issue / task ID:** #166 — Persist advisory decision provenance in an append-only audit record
 - **Coordinator:** ATHENA (skill: `.agents/skills/athena-coordination/SKILL.md`)
+
+## Unit log (most recent last)
+
+| Unit | Started (UTC) | Result | Safe continuation |
+|---|---|---|---|
+| U1 | 2026-12-08T17:36Z | PR #167 verified merged; automation configured; #166 design gate recorded | start #166 contract slice |
+| U2 | 2026-12-08T19:43Z | #166 contract slice implemented, tested, committed, pushed; PR #169 opened draft | slices 3–7 of #166 |
 
 ## Scheduling configuration (verified)
 
@@ -35,6 +44,11 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   duplicating it. Two 30-minute coordinators on one repository would race on the
   same branch and violate the no-duplicate-work rule. There is exactly one
   coordinator loop for this repository.
+- **Re-verification note (U2):** the automation service is not reachable from
+  this sandbox (`/api/automation/v1` on the agent server returns 404), so the
+  schedule was **not** re-queried in U2. The configuration above is U1's
+  API-echoed evidence. Do not silently change it; if a run observes a different
+  cadence, record the discrepancy before acting.
 
 ## Prerequisite verification — PR #167 (COMPLETE)
 
@@ -56,9 +70,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## Backlog reconciliation (as of this checkpoint)
 
-- Open PRs: 17 stale WINGMAN/WINGMAN-doc PRs (#130, #134–#136, #140, #143–#144,
-  #147, #149–#153, #155–#156, #158, #163). These are prior-generation artifacts.
-  **Not touched** in this run. They must be triaged (merge / close / supersede)
+- Open PRs at U2: 19 total = 2 current (#168 checkpoint, #169 #166 contract
+  slice) + 17 stale WINGMAN/WINGMAN-doc PRs from the prior coordination system
+  (#130, #134–#136, #140, #143–#144, #147, #149–#153, #155–#156, #158, #163).
+  **Not touched** in U1 or U2. They must be triaged (merge / close / supersede)
   before they become noise, but they are not blocking #166.
 - Issue #166 is the only P1-high, non-WINGMAN, unblocked implementation ticket.
   Its stated dependencies are satisfied: PR #165 (decision-intelligence
@@ -134,49 +149,105 @@ storage fault change a judgment or a permission.
 
 ## Completed work
 
-- Verified PR #167 prerequisite (merged; contents confirmed).
-- Reconciled backlog (see above).
-- Configured the single ATHENA coordinator automation (name + timeout).
-- Resolved and documented the Issue #166 audit-write design gate.
+- U1: verified PR #167 prerequisite (merged; contents confirmed); reconciled
+  backlog; configured the single ATHENA coordinator automation; resolved and
+  documented the Issue #166 audit-write design gate.
+- U2 (Issue #166 contract slice, PR #169):
+  - `backend/app/domain/decisioning/audit.py` — frozen, slotted
+    `DecisionAuditRecord` with full validation (naive-UTC time, 64-hex
+    `context_hash`, known kind/outcome, withheld names = excluded names,
+    `RESTRICTED` never a ceiling).
+  - `backend/app/application/ports/decision_audit.py` — `DecisionAuditPort`
+    (`append`, scoped `list`/`count`, `delete_recorded_before`), no update verb.
+  - `backend/app/application/dto/decision_audit.py` —
+    `audit_record_from_provenance(...)`.
+  - `AbstentionReason.AUDIT_UNAVAILABLE` for the recorded strict mode.
+  - `docs/decision-intelligence/README.md` failure semantics aligned with the
+    gate (PERSISTED / FAILED / SKIPPED_DISABLED, bounded transient retry,
+    strict-mode abstention, logged retention).
+  - Architecture checks: record is append-only (no mutator, frozen), port
+    imports no SQLAlchemy, `application` never imports an adapter.
+  - `backend/tests/unit/domain/test_decision_audit.py` — adversarial record
+    tests incl. a guard that fails if a raw-context/identity field is added.
+  - `AGENTS.md` — durable decision-audit invariant/boundary.
 
 ## In-progress work
 
-- None left mid-flight. Issue #166 implementation has not started; it begins from
-  a clean `main` in the next unit.
+- None mid-flight. PR #169 is a **draft** and covers slices 1–2 only. Slices
+  3–7 of #166 are not started.
 
 ## Validation evidence
 
-- This run: repository state inspected; skills present; automation PATCH
-  confirmed (`name`, `timeout`, `trigger`, `state` echoed back by the API).
-- No code changed, so no test suite was run. Do not claim otherwise.
+- U2, Python 3.12 / SQLAlchemy 2.1.10, `backend/.venv`:
+  - `ruff check app tests/unit/domain/test_decision_audit.py
+    tests/architecture/test_decisioning_boundaries.py` → All checks passed!
+  - `python -m pytest -q --junitxml=/tmp/junit166.xml` → **440 tests,
+    0 failures, 0 errors, 0 skipped** (7.9 s).
+- No migration exists yet, so no migration test was run. Do not claim one.
+- U1: automation PATCH confirmed (`name`, `timeout`, `trigger`, `state` echoed
+  by the API). No code changed, so no suite was run in U1.
 
 ## THEMIS verdict / APOLLO evidence
 
-- **THEMIS:** none yet — no implementation SHA exists to review.
-- **APOLLO:** none yet — no implementation to verify.
+- **THEMIS:** none for `01e0770`. PR #169 is draft and partial; THEMIS review is
+  reserved for the SHA presented as merge-ready. Never reuse a verdict after a
+  new commit.
+- **APOLLO:** none for `01e0770`. Request APOLLO once slices 3–7 land, because
+  the acceptance criteria (persistence, tenancy, idempotency, retention) cannot
+  be verified from the contract alone.
 
 ## Known blockers
 
-- None for Issue #166. 17 stale PRs are cleanup debt, not blockers.
+- None for Issue #166.
+- **Environment gotcha:** this workspace is a **shallow/grafted** clone (`git log`
+  shows one commit; `git merge-base` between `main` and old branches fails).
+  Do not attempt to rebase the checkpoint branch onto `main`; it shares no
+  visible history. Commit checkpoint updates onto its own head and push.
+- 17 stale prior-generation PRs (#130, #134–#136, #140, #143–#144, #147,
+  #149–#153, #155–#156, #158, #163) are cleanup debt, not blockers. Do not
+  touch them until #166's PR is checkpointed.
 
 ## Next eligible backlog item
 
-- **Issue #166** (continues). After its PR is open and checkpointed, reconcile
-  the stale PR pile and re-rank the remaining backlog.
+- **Issue #166** (continues) — slices 3–7: adapter + migration, service wiring,
+  scoped retrieval endpoint, adapter tests.
+- After PR #169 is merge-ready: triage the stale PR pile, then re-rank the
+  remaining backlog by dependency → security/correctness → unblock value.
 
 ## Exact next safe action
 
-1. `git fetch && git checkout main && git pull` ; confirm `main` still at or
-   ahead of `dd46db9`.
-2. Create branch `athena/issue-166-decision-audit`.
-3. Implement slices 1–3 (domain record, port, adapter + migration v3) with tests
-   for the failure semantics and tenant isolation.
-4. Run `cd backend && python -m pytest -q` (plus architecture tests).
-5. Open the PR, then request APOLLO verification and THEMIS review of the exact
+1. `git fetch origin`; `git checkout main`; `git reset --hard origin/main`;
+   confirm `main` is still `dd46db9` or re-read anything newer.
+2. `git checkout athena/issue-166-decision-audit-contract`; confirm head
+   `01e0770` (or the recorded newer head).
+3. Read the existing migration runner in
+   `backend/app/adapters/persistence/sqlalchemy/` and ADR-013 before adding
+   anything. The project uses a versioned, forward-only runner — do not invent a
+   second mechanism and do not use Alembic unless it is already the convention.
+4. Add `DecisionAuditRow` + append-only repository (`append` dedupes on
+   `decision_id`, `squadron_id`-leading index, scoped list/count, delete-before).
+5. Add the migration (new table only; no row rewrite) with a fixture test
+   asserting survival + idempotency.
+6. Wire `DecisionService`: `audit_status` / `audit_record_id` / `audit_error`,
+   one bounded retry, strict mode → `AUDIT_UNAVAILABLE` abstention.
+7. Add the `audit:read`, squadron-scoped retrieval path and its tests
+   (cross-squadron → 404).
+8. `cd backend && ruff check . && python -m pytest -q` (record the junit
+   counts). Then push, update PR #169, request APOLLO, then THEMIS on the exact
    head SHA.
+
+## Environment assumptions
+
+- Workspace:
+  `/Users/andrewhale/.openhands/agent-canvas/workspaces/automation-runs/4110d22a-0647-405c-8c01-9722f6d056ac/str-ready-room`
+- Backend venv: `backend/.venv` (Python 3.12). `gh` is authenticated through
+  `GITHUB_TOKEN`; the git remote carries the token in its URL.
+- `/tmp` files (`pr-166-body.md`, `issue-166-comment.md`) are scratch only;
+  nothing durable lives there.
 
 ## Recovery verification
 
 Before trusting this checkpoint: `git log --oneline -1 main`,
-`gh pr view 167`, and `gh issue view 166` should agree with the facts above.
+`gh pr view 167`, `gh pr view 169 --json headRefOid,isDraft,state`, and
+`gh issue view 166` should agree with the facts above.
 If `main` has advanced, re-read the diff before continuing.

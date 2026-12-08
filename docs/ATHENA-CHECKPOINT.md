@@ -13,43 +13,62 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## Current checkpoint
 
-- **Timestamp:** 2026-12-08T20:59Z (run `70ece1d1`, unit U6)
+- **Timestamp:** 2026-12-08T21:10Z (run `70ece1d1`, unit U6)
 - **main SHA at start:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged
   since the previous checkpoint)
-- **Active branch:** `athena/issue-166-decision-audit-contract`, head `8f28c37`
-- **Active PR:** #169 (draft, #166 slices 1–5 complete: contract, port, adapter,
-  migration, service wiring, scoped retrieval, docs) — CI green on the last code
-  commit `27d371a`; awaiting APOLLO + THEMIS on `8f28c37`; ATHENA does not
-  merge.
-- **Also open:** #168 (this docs-only checkpoint bootstrap, non-draft, docs-only,
-  head `2aa95be` + the U6 commit on top)
+- **Active branch:** `feat/166-decision-audit-provenance`, head
+  `8ee12b1dec68772aa5ca878ac568e71b77b0f246`
+- **Active PR:** **#170** (non-draft, mergeable, CLEAN) — the authoritative
+  implementation of #166: domain DTO + port, append-only squadron-scoped
+  repository, forward-only migration v3, `AUDIT_READ`-gated retrieval,
+  `AUDIT_RETENTION`-gated expiry, design-gate document, ADR-013 addendum.
+  CI green on `8ee12b1` (52 s). APOLLO + THEMIS requested on that exact SHA.
+- **Closed:** #169 (`athena/issue-166-decision-audit-contract`, head `8f28c37`)
+  — **closed unmerged at 2026-12-08T21:01:59Z** as superseded by #170. Its one
+  unique asset (the migration fixture test asserting ledger `[1,2,3]`) was
+  ported to #170 in `82751eb`. Do not revive it; raise gaps on #170.
+- **Also open:** #168 (this docs-only checkpoint bootstrap, non-draft, head
+  `22aabdf`)
 - **GitHub state recorded:** Issue #166 status comment
-  (`#issuecomment-7529028877`)
+  (`#issuecomment-7529028877`); #170 verification/review request
+  (`#issuecomment-7531180602`)
 - **Current issue / task ID:** #166 — Persist advisory decision provenance in an append-only audit record
 - **Coordinator:** ATHENA (skill: `.agents/skills/athena-coordination/SKILL.md`)
 
-## PR #169 readiness decision (U6, owner-visible)
+## U6 reconciliation: #169 closed, #170 is authoritative
 
-**Decision: keep #169 as a draft. Do not mark it ready, do not merge.**
+The run started with instructions to advance PR #169. GitHub showed #169
+**closed unmerged** at 21:01:59Z with a comment "Closing as superseded by #170".
+`gh pr list --state open` does not include it. PR #170 carries the same contract
+with a larger surface (retention control, design-gate document, typed DTOs) and
+was already green.
 
-Reason: head `8f28c37` now carries every implementation slice of #166 (contract,
-port, adapter, migration v3, service wiring, `audit:read` scoped retrieval,
-docs), but no independent evidence exists for this SHA:
+ATHENA's response, in order: verified the closure, verified #170's head and file
+list, reproduced #170's checks locally at `8ee12b1` (474 tests, 19 architecture
+tests, ruff, mypy — all green), corrected two inaccurate details in the #170 body
+(the port row omitted `delete_recorded_before`; two test-file counts were stale at
+16/11, measured 20/13), and posted one SHA-bound APOLLO + THEMIS request.
 
-1. APOLLO has not verified the head SHA.
-2. THEMIS has not reviewed any SHA on this branch.
-3. The retention maintenance caller is deliberately absent; the port method
-   exists and nothing invokes it. That is recorded on the PR as remaining work,
-   not hidden.
+Rule reinforced: **reconcile GitHub before continuing from a prompt's stated PR.**
+A prompt naming a PR is a starting hypothesis, not repository state.
 
-ATHENA must not substitute its own assessment for an independent verdict. The
-U5 concern (presenting an incomplete slice as reviewable) is resolved — the PR
-body now states the true scope, and the only open items are verification and
-review.
+## PR #170 readiness decision (U6, owner-visible)
 
-**Owner action when the time comes:** merge is the owner's call. ATHENA will
-report merge readiness on #166 once APOLLO has produced evidence for `8f28c37`
-and THEMIS has returned `APPROVE` or `APPROVE_WITH_NOTES` on that exact SHA.
+**Decision: #170 is implementation-complete but NOT merge-ready.**
+
+Head `8ee12b1` satisfies the #166 acceptance criteria as far as ATHENA can
+observe, and CI is green. It is not merge-ready because:
+
+1. APOLLO has produced no independent verification for `8ee12b1`.
+2. THEMIS has reviewed no SHA on this branch.
+3. The opt-in strict mode (`abstention_reason=audit_unavailable` when the append
+   fails) is documented as a known gap rather than shipped. The PR reports
+   `audit.persisted=false` explicitly and never claims durability it does not
+   have, so this is honest but incomplete against the design gate.
+
+ATHENA will report merge readiness on #166 only when APOLLO has evidence for
+`8ee12b1` and THEMIS returns `APPROVE`/`APPROVE_WITH_NOTES` on that exact SHA.
+Merge is the owner's call; ATHENA never merges.
 
 ## Unit log (most recent last)
 
@@ -60,7 +79,7 @@ and THEMIS has returned `APPROVE` or `APPROVE_WITH_NOTES` on that exact SHA.
 | U3 | 2026-12-08T20:05Z | **Duplicate work detected and reverted.** See "U3 reconciliation" below. | #166 persistence adapter on PR #169's branch |
 | U4 | 2026-12-08T20:55Z | #166 slice 3 landed on PR #169 head `1be48f9`: table, mapper, squadron-scoped append-only repository, 10 adapter tests. Full suite + ruff + mypy green locally. | #166 slices 4–7: migration entry, service wiring, scoped retrieval, docs |
 | U5 | 2026-12-08T20:09Z | #166 slice 4 landed on PR #169 head `77ff879`: forward-only migration version 3 (`decision_audit_records`, checkfirst) + 3 fixture tests (row survival, idempotency, pre-existing table). 453 tests / ruff / mypy green; CI green in 49 s. | #166 slices 5–7: `DecisionService` wiring, `audit:read` scoped retrieval, ADR/docs |
-| U6 | 2026-12-08T20:59Z | Verified slices 5–7 already on branch at head `8f28c37` (service wiring `audit_status`/retry/strict-mode, `GET /api/jev/decisions/audit` behind `audit:read`, ADR-013 addendum, README, AGENTS.md). Rewrote PR #169 body to match the true head/scope (it still described `77ff879` and claimed no service wiring). Re-ran ruff, mypy, full pytest at `8f28c37`: 471 tests green, 0 failures. | APOLLO verification of `8f28c37`, then THEMIS review of that exact SHA |
+| U6 | 2026-12-08T20:59Z | Reconciled GitHub before continuing: **#169 was closed unmerged at 21:01:59Z, superseded by #170**. Verified #170 at `8ee12b1` (24 files, non-draft, CLEAN), reproduced its checks in a clean worktree (474 tests, 19 architecture tests, ruff, mypy 116 files), corrected two stale details in its body, and posted one SHA-bound APOLLO + THEMIS request. Checkpoint rewritten from #169 to #170. | Read APOLLO/THEMIS output for `8ee12b1` on #170; do not re-request while pending |
 
 ## Scheduling configuration (verified)
 
@@ -111,11 +130,12 @@ and THEMIS has returned `APPROVE` or `APPROVE_WITH_NOTES` on that exact SHA.
 
 ## Backlog reconciliation (as of this checkpoint)
 
-- Open PRs at U2: 19 total = 2 current (#168 checkpoint, #169 #166 contract
-  slice) + 17 stale WINGMAN/WINGMAN-doc PRs from the prior coordination system
-  (#130, #134–#136, #140, #143–#144, #147, #149–#153, #155–#156, #158, #163).
-  **Not touched** in U1 or U2. They must be triaged (merge / close / supersede)
-  before they become noise, but they are not blocking #166.
+- Open PRs at U6: **11 total** = 2 current (#168 checkpoint, #170 #166
+  implementation) + 9 stale WINGMAN/WINGMAN-doc PRs from the prior coordination
+  system (#135 draft, #136, #143, #147, #149, #150, #151, #155, #156).
+  This is down from 19 at U2: the stale pile is shrinking without ATHENA
+  intervention, so **re-count before any cleanup action** — do not close a PR
+  that someone else has already moved.
 - Issue #166 is the only P1-high, non-WINGMAN, unblocked implementation ticket.
   Its stated dependencies are satisfied: PR #165 (decision-intelligence
   foundation) is merged and `backend/app/decisioning/`, `domain/decisioning/`,
@@ -280,14 +300,28 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 
 ## In-progress work
 
-- None mid-flight. PR #169 (draft) carries slices 1–5 of #166 at head `8f28c37`
-  and is complete as an implementation. The only open items are independent
-  verification (APOLLO), independent review (THEMIS), and an optional retention
-  maintenance caller that is explicitly out of scope for this PR.
+- None mid-flight. The #166 implementation lives on PR #170 at `8ee12b1`. Open
+  items: APOLLO verification, THEMIS review, and the opt-in strict-mode switch
+  the design gate recorded (a documented gap, not a silent one). A retention
+  maintenance caller remains out of scope for #170.
+- #169 is closed; nothing is left to do on that branch. Do not reopen it.
 
 ## Validation evidence
 
-- U6, Python 3.13.15 / SQLAlchemy 2.1.10, `backend/.venv`, PR #169 head
+- U6 (final), Python 3.13.15 / SQLAlchemy 2.1.10, clean worktree `/tmp/wt-170`
+  on `origin/feat/166-decision-audit-provenance`, PR #170 head `8ee12b1`:
+  - `uv run --extra dev ruff check app tests` → **All checks passed!**
+  - `uv run --extra dev mypy app` → **Success: no issues found in 116 source
+    files**.
+  - `uv run --extra dev python -m pytest -q --junit-xml=/tmp/junit170.xml` →
+    **474 tests, 0 failures, 0 errors, 0 skipped** (9.5 s), counted from the
+    junit XML.
+  - `uv run --extra dev python -m pytest tests/architecture -q` → **19 passed**.
+  - GitHub Actions `Backend tests and quality` on `8ee12b1`: **pass** (52 s).
+  - Per-file counts measured, not copied from the PR body:
+    `test_decision_audit.py` 20, `test_decision_audit_repository.py` 13,
+    `test_jev_decision_audit.py` 8, `test_decision_audit_migration.py` 4.
+- U6 (first pass, superseded), Python 3.13.15 / SQLAlchemy 2.1.10, PR #169 head
   `8f28c37`:
   - `uv run --extra dev ruff check app tests` → **All checks passed!**
   - `uv run --extra dev mypy app` → **Success: no issues found in 117 source
@@ -336,16 +370,22 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 
 ## THEMIS verdict / APOLLO evidence
 
-- **THEMIS:** none for any SHA on PR #169 (`01e0770`, `1be48f9`, `77ff879`,
-  `27d371a`, `8f28c37`). Review is requested for `8f28c37`, the SHA presented as
-  the complete implementation. Never reuse a verdict after a new commit.
-- **APOLLO:** none for `8f28c37`. Verification requested on that SHA. ATHENA's
-  own local ruff/mypy/pytest run is reproduction evidence, not independent
-  verification.
-- **ATHENA self-assessment (not a substitute for review):** the acceptance
-  criteria in #166 map to code and tests as recorded in "Completed work".
-  Retention (`delete_recorded_before`) is implemented and tested at the adapter
-  level; no scheduler calls it, which is stated on the PR as remaining work.
+- **THEMIS:** none for any SHA on #169 (`01e0770`, `1be48f9`, `77ff879`,
+  `27d371a`, `8f28c37`) or on #170 (`8ee12b1`). Review requested for `8ee12b1`
+  in `#issuecomment-7531180602`. Never reuse a verdict after a new commit; the
+  #169 SHAs are moot now that it is closed.
+- **APOLLO:** none for `8ee12b1`. Verification requested on that SHA in the same
+  comment. ATHENA's local ruff/mypy/pytest run is reproduction evidence, not
+  independent verification.
+- **ATHENA self-assessment (not a substitute for review):** at `8ee12b1` the
+  #166 criteria map to code as follows. `DecisionAuditRecord` + `AuditWriteResult`
+  DTOs; `DecisionAuditPort` with `append`/`get_by_id`/`list_for_squadron`/
+  `delete_recorded_before` and no update; adapter idempotent on `audit_id` and
+  squadron-scoped in SQL; migration v3 ledgered once; `AUDIT_READ` on the GET,
+  `AUDIT_RETENTION` on the admin-only expiry; 22 stored columns inspected one by
+  one — no question text, raw context values, prompts, secrets, permissions, or
+  principal identifiers; the failure path returns the original decision with
+  `audit.persisted=false`.
 
 ## Known blockers
 
@@ -360,21 +400,22 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 
 ## Next eligible backlog item
 
-- **Issue #166** — implementation complete at PR #169 head `8f28c37`; waiting on
+- **Issue #166** — implementation complete at PR #170 head `8ee12b1`; waiting on
   APOLLO verification and THEMIS review of that exact SHA. No further code work
-  is required unless a finding lands.
-- While #169 waits: do not build downstream work against its unmerged interfaces.
-  Safe independent work is the stale-PR triage (cleanup debt) and the
-  dependency reconciliation of the remaining open backlog.
-- After #169 is merge-ready and merged: triage the stale PR pile, then re-rank the
+  unless a finding lands. The strict-mode switch is the next bounded unit if the
+  owner wants it inside #166 rather than in a follow-up.
+- While #170 waits: do not build downstream work against its unmerged interfaces.
+  Safe independent work is stale-PR triage (cleanup debt) and dependency
+  reconciliation of the remaining open backlog.
+- After #170 is merge-ready and merged: triage the stale PR pile, then re-rank the
   remaining backlog by dependency → security/correctness → unblock value.
 
 ## Exact next safe action
 
 1. `git fetch origin`; confirm `origin/main` is still
-   `dd46db92c26701689228da192007fe7d8ede4806`; confirm PR #169 head is still
-   `8f28c37123d60558cbf6a6ae96117dc8511fa6de` and the PR body still matches it.
-2. Read the latest THEMIS/APOLLO output for `8f28c37` (PR #169 comments).
+   `dd46db92c26701689228da192007fe7d8ede4806`; confirm PR #170 head is still
+   `8ee12b1dec68772aa5ca878ac568e71b77b0f246`; confirm #169 is still closed.
+2. Read the latest THEMIS/APOLLO output for `8ee12b1` (PR #170 comments).
    - No verdict yet → request nothing twice; check whether a review is already
      pending before asking again.
    - `APPROVE` / `APPROVE_WITH_NOTES` → record the verdict and reviewed SHA in
@@ -388,6 +429,8 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 4. Update this checkpoint, commit it on `athena/checkpoint-init`, push, and
    confirm PR #168 shows the new head. Never overwrite this file with stale
    state: read it from `origin/athena/checkpoint-init` first.
+5. If #170 has gained commits since `8ee12b1`, the APOLLO/THEMIS request is void:
+   re-request on the new SHA and re-run the checks there.
 
 ## Environment assumptions
 
@@ -423,6 +466,7 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 ## Recovery verification
 
 Before trusting this checkpoint: `git log --oneline -1 main`,
-`gh pr view 167`, `gh pr view 169 --json headRefOid,isDraft,state`, and
-`gh issue view 166` should agree with the facts above.
+`gh pr view 167`, `gh pr view 170 --json headRefOid,isDraft,state,mergeable`,
+`gh pr view 169 --json state` (expect `CLOSED`), and `gh issue view 166` should
+agree with the facts above.
 If `main` has advanced, re-read the diff before continuing.

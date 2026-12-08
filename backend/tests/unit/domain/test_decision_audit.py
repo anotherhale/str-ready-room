@@ -10,6 +10,7 @@ from app.application.dto.decision_audit import audit_record_from_provenance
 from app.application.dto.decisioning import DecisionProvenance
 from app.domain.decisioning.audit import DecisionAuditRecord
 from app.domain.decisioning.context import WithheldField, WithholdingReason
+from app.domain.decisioning.decision import AbstentionReason
 from app.domain.shared.errors import ValidationError
 
 HASH = "a" * 64
@@ -172,6 +173,13 @@ def test_bounds_hold_for_confidence_latency_and_timeout() -> None:
         _record(latency_ms=-1)
     with pytest.raises(ValidationError, match="timeout_seconds must be greater than 0"):
         _record(timeout_seconds=0)
+
+
+def test_strict_audit_mode_has_an_abstention_reason() -> None:
+    assert AbstentionReason("audit_unavailable") is AbstentionReason.AUDIT_UNAVAILABLE
+
+    record = _record(outcome="abstained", abstention_reason="audit_unavailable")
+    assert record.is_decided is False
 
 
 def test_mapping_keeps_names_and_drops_withheld_values() -> None:

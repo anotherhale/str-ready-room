@@ -99,19 +99,30 @@ a duplicate.
 
 - A provider response is not a completed application evaluation, and neither is
   an evaluation whose audit record failed to persist.
-- Audit persistence happens **after** the evaluation is finalised. Its failure
-  never changes the decision, the abstention reason, task state, or authority.
-- The decision response reports `audit_state`: `persisted`, `failed`, or
-  `unavailable`. A failed or unavailable write is never reported as persisted,
-  and a record is never silently dropped.
+- Audit persistence happens **after** the evaluation is finalised, through
+  `DecisionAuditPort`, and is wrapped so it can never raise into the decision
+  path. Its failure never changes the decision, the abstention reason, task
+  state, or authority.
+- The evaluation reports an explicit audit status: `PERSISTED` (with
+  `audit_record_id`), `FAILED` (with a bounded error code), or
+  `SKIPPED_DISABLED`. The API never claims durable auditing when persistence
+  failed, and a record is never silently dropped.
 - The response still returns the in-band provenance, so the caller can explain
   the decision even when the durable write failed.
-- `failed` is retryable by appending the same `decision_id`; the adapter
-  deduplicates. There is no in-process retry queue in this release.
-- `unavailable` covers a disabled or unconfigured store. ASK GOOSE keeps
+- One bounded retry is attempted on a transient storage error. A retry reuses
+  the same `decision_id`, so the adapter deduplicates instead of duplicating.
+- **Strict mode.** `READY_ROOM_DECISION_AUDIT_REQUIRED=false` is the default:
+  a failed write is reported `FAILED` and emitted as telemetry. When set to
+  `true`, an audit failure downgrades the result to an abstention with reason
+  `audit_unavailable` — the caller never receives an unaudited decision. Failing
+  closed here means "no decision", never "allow".
+- `SKIPPED_DISABLED` covers a disabled or unconfigured store. ASK GOOSE keeps
   answering, exactly as it does when decisioning itself is disabled.
 - A failed audit write is logged as a structured `decision_audit_write_failed`
   event. It is an operational signal, not an authorization or workflow gate.
+- Retention is a separate maintenance path. It deletes whole records older than
+  a configured number of days and never mutates one; the deletion itself is
+  logged.
 
 **Tenant scope.** Records carry `squadron_id` and `recorded_at`. Reads are
 filtered by `squadron_id` resolved from the authenticated principal, never from

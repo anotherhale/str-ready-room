@@ -145,6 +145,9 @@ class AbstentionReason(StrEnum):
     UNSUPPORTED_DECISION = "unsupported_decision"
     #: The provider declined to answer; a legal, explicit refusal.
     PROVIDER_REFUSED = "provider_refused"
+    #: Strict audit mode: the audit record could not be persisted, so no
+    #: unaudited decision may be returned.
+    AUDIT_UNAVAILABLE = "audit_unavailable"
 
 
 @dataclass(frozen=True, slots=True)

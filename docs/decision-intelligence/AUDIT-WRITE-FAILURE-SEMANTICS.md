@@ -62,11 +62,23 @@ because overwriting evidence is the one thing an append-only store must not do.
 
 ### Retention
 
-Records are retained indefinitely by default. The store exposes no update and
-no delete operation. Reads are bounded by an explicit `limit`. A future
-retention policy must be an explicit, authorized operator action, must be
-documented, and must never rewrite provenance; it is out of scope for this
-release.
+Records are retained indefinitely by default. The store exposes no update
+operation, and reads are bounded by an explicit `limit`. Retention is the only
+destructive control and is deliberately narrow:
+
+- `DecisionAuditPort.delete_recorded_before(squadron_id, cutoff)` deletes whole
+  records recorded before `cutoff` and returns the number removed. It can never
+  edit a surviving record and never crosses the tenant boundary.
+- `DecisionAuditService.purge_before(principal, cutoff)` is the application
+  entry point. It requires the `squadron:manage` permission and an ACTIVE
+  membership, and derives the squadron from that membership — never from a
+  request field. A duty position can never confer it (`*:manage` is excluded
+  from duty capabilities).
+- There is no scheduled retention job and no TTL in this release. An operator
+  triggers a purge explicitly, consistent with ADR-001 Q5 ("retain
+  indefinitely; deletion is explicit and authorized only"). A scheduled policy
+  would be a material change requiring owner approval, and must still delete
+  whole records rather than rewrite provenance.
 
 ### Tenant and principal data
 

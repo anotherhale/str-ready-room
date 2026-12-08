@@ -80,14 +80,15 @@ value, secret, permission, or principal id. Tenant scope comes from the
 principal's ACTIVE membership, never a request field, and reads are
 tenant-filtered in SQL.
 
-Writes are append-only: the adapter exposes no update or delete path.
+Writes are append-only: the adapter exposes no update path.
 `append` is idempotent on `audit_id` and refuses to overwrite an existing id
 with different content. Failure semantics are explicit and documented in
 [AUDIT-WRITE-FAILURE-SEMANTICS.md](AUDIT-WRITE-FAILURE-SEMANTICS.md); the
 short version is that a persistence failure is reported as
 `audit.persisted = false` and never alters acceptance or authority. Records are
-retained indefinitely; a future retention policy is an explicit, authorized
-operator action and out of scope for this release.
+retained indefinitely by default; the only destructive control is an explicit,
+authorized `purge_before` (`squadron:manage`) that deletes whole expired
+records and never rewrites provenance.
 
 ## Context minimization
 

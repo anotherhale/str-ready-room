@@ -258,10 +258,13 @@ here. Keep this file current when a durable invariant or boundary changes.
   squadron-scoped `decision_audit_records` row built from `DecisionProvenance`.
   It stores no question text, raw context, withheld value, secret, or principal
   id. Appends are idempotent on `audit_id` and never overwrite; the adapter has
-  no update or delete path. A persistence failure is reported explicitly as
+  no update path. A persistence failure is reported explicitly as
   `audit.persisted = false` and never changes the decision, grants authority, or
   turns an abstention into a decision. Reads require `audit:read` and are
-  tenant-filtered in SQL. The full failure semantics are in
+  tenant-filtered in SQL. Records are retained indefinitely by default; the only
+  destructive control is an explicit, authorized `purge_before`
+  (`squadron:manage`) that deletes whole expired records and never rewrites
+  provenance. The full failure semantics are in
   `docs/decision-intelligence/AUDIT-WRITE-FAILURE-SEMANTICS.md`.
 - **TypeSafe JEV is blocked, not assumed.** No adapter exists; the authoritative
   contract is unverified. `typesafe`/`typesafe_jev`/`systemone` are configuration

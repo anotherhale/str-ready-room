@@ -17,6 +17,7 @@ Two rules shape this service:
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 
 from ...domain.authorization.permissions import Permission
 from ...domain.shared.errors import AuthorizationError, ValidationError
@@ -114,6 +115,30 @@ class DecisionAuditService:
                 limit=bounded,
                 decision_type=decision_type,
             )
+
+    def purge_before(self, principal, cutoff: datetime) -> int:  # noqa: ANN001
+        """Delete whole audit records recorded before ``cutoff``; return the count.
+
+        Retention is a squadron-management action: it requires
+        ``squadron:manage`` and an ACTIVE membership.  It removes expired
+        evidence only; it never edits a surviving record and never crosses the
+        tenant boundary.
+        """
+        decision = self._authorizer.authorize(principal, Permission.SQUADRON_MANAGE)
+        if not decision.allowed:
+            raise AuthorizationError(decision.reason, code=decision.code)
+        if not isinstance(cutoff, datetime) or cutoff.tzinfo is not None:
+            raise ValidationError("cutoff must be a naive UTC datetime")
+
+        with self._database.create() as uow:
+            roster = uow.squadron.get_roster(principal.id)
+            if roster is None:
+                raise AuthorizationError(
+                    "no active squadron membership", code="forbidden_membership"
+                )
+            removed = uow.decision_audit.delete_recorded_before(roster.squadron_id, cutoff)
+            uow.commit()
+            return removed
 
     @staticmethod
     def _not_persisted(failure: str, evaluation: DecisionEvaluation) -> AuditWriteResult:

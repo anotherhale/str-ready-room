@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, time
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -593,9 +593,10 @@ class SqlAlchemySquadronRepository:
 class SqlAlchemyDecisionAuditRepository:
     """Append-only, tenant-scoped decision audit storage.
 
-    There is no update and no delete method.  ``append`` is idempotent on
-    ``audit_id`` and refuses to overwrite an existing record with different
-    content.
+    There is no update method.  ``append`` is idempotent on ``audit_id`` and
+    refuses to overwrite an existing record with different content.
+    ``delete_recorded_before`` is the retention control: it removes whole
+    expired rows and can never edit one.
     """
 
     def __init__(self, session: Session) -> None:
@@ -640,3 +641,14 @@ class SqlAlchemyDecisionAuditRepository:
         ).limit(limit)
         return [row_to_decision_audit(row) for row in self._session.execute(stmt).scalars().all()]
 
+    def delete_recorded_before(self, squadron_id: str, cutoff: datetime) -> int:
+        try:
+            result = self._session.execute(
+                delete(DecisionAuditRow).where(
+                    DecisionAuditRow.squadron_id == squadron_id,
+                    DecisionAuditRow.recorded_at < cutoff,
+                )
+            )
+        except SQLAlchemyError as exc:
+            raise PersistenceError(f"failed to apply decision audit retention: {exc}") from exc
+        return int(result.rowcount or 0)

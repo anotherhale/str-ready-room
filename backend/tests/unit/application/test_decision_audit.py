@@ -22,6 +22,7 @@ from app.application.dto.decision_audit import (
 from app.application.dto.decisioning import DecisionEvaluation
 from app.application.ports.persistence import PersistenceError
 from app.application.services.decision_audit import MAX_AUDIT_READ_LIMIT, DecisionAuditService
+from app.domain.authorization.permissions import Permission
 from app.domain.decisioning.decision import (
     AbstentionReason,
     Decision,
@@ -63,11 +64,19 @@ class _SquadronRepo:
 
 
 class _AuditRepo:
-    def __init__(self, *, existing: DecisionAuditRecord | None = None, fail_on: str | None = None):
+    def __init__(
+        self,
+        *,
+        existing: DecisionAuditRecord | None = None,
+        fail_on: str | None = None,
+        removed: int = 0,
+    ):
         self.existing = existing
         self.fail_on = fail_on
+        self.removed = removed
         self.appended: list[DecisionAuditRecord] = []
         self.list_calls: list[tuple[str, int, str | None]] = []
+        self.retention_calls: list[tuple[str, datetime]] = []
 
     def append(self, record: DecisionAuditRecord) -> DecisionAuditRecord:
         if self.fail_on == "append":
@@ -88,6 +97,10 @@ class _AuditRepo:
     ) -> list[DecisionAuditRecord]:
         self.list_calls.append((squadron_id, limit, decision_type))
         return list(self.appended)
+
+    def delete_recorded_before(self, squadron_id: str, cutoff: datetime) -> int:
+        self.retention_calls.append((squadron_id, cutoff))
+        return self.removed
 
 
 class _UnitOfWork:
@@ -376,3 +389,43 @@ def test_audit_write_result_rejects_a_success_with_failure_code() -> None:
 def test_audit_write_result_requires_a_known_failure_code() -> None:
     with pytest.raises(ValidationError):
         AuditWriteResult(persisted=False, failure="made_up")
+
+
+def test_purge_requires_squadron_manage() -> None:
+    authorizer = _Authorizer(allowed=False, reason="not permitted", code="forbidden")
+    service, _, _ = _service(authorizer=authorizer)
+
+    with pytest.raises(AuthorizationError) as excinfo:
+        service.purge_before(_Principal(), NOW)
+
+    assert excinfo.value.code == "forbidden"
+
+
+def test_purge_is_tenant_scoped_and_returns_the_removed_count() -> None:
+    audit = _AuditRepo(removed=4)
+    service, uow, authorizer = _service(audit=audit)
+
+    removed = service.purge_before(_Principal(), NOW)
+
+    assert removed == 4
+    assert audit.retention_calls == [("squadron-1", NOW)]
+    assert uow.committed is True
+    assert authorizer.calls == [Permission.SQUADRON_MANAGE]
+
+
+def test_purge_requires_active_membership() -> None:
+    service, _, _ = _service(roster=None)
+
+    with pytest.raises(AuthorizationError) as excinfo:
+        service.purge_before(_Principal(), NOW)
+
+    assert excinfo.value.code == "forbidden_membership"
+
+
+def test_purge_rejects_an_aware_cutoff() -> None:
+    service, uow, _ = _service()
+
+    with pytest.raises(ValidationError):
+        service.purge_before(_Principal(), datetime(2026, 3, 10, 13, 0, tzinfo=UTC))
+
+    assert uow.decision_audit.retention_calls == []

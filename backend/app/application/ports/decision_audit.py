@@ -1,12 +1,15 @@
 """Application-owned port for durable decision audit persistence.
 
-The port is intentionally narrow and append-only.  There is no update and no
-delete: evidence may be added and read, never rewritten.  Implementations
+The port is intentionally narrow and append-only.  There is no update: evidence
+may be added and read, never rewritten.  The one destructive operation is
+whole-record retention (``delete_recorded_before``), which removes expired rows
+and can never change the content of a surviving record.  Implementations
 translate their own failures into ``PersistenceError``; the application service
 decides how to report an unwritten record.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Protocol, runtime_checkable
 
 from ..dto.decision_audit import DecisionAuditRecord
@@ -37,6 +40,14 @@ class DecisionAuditPort(Protocol):
         decision_type: str | None = None,
     ) -> list[DecisionAuditRecord]:
         """Return recent records for one squadron, newest first."""
+        ...
+
+    def delete_recorded_before(self, squadron_id: str, cutoff: datetime) -> int:
+        """Delete whole records recorded before ``cutoff``; return the count.
+
+        Retention removes expired evidence only.  It never mutates a surviving
+        record and never crosses the tenant boundary.
+        """
         ...
 
 

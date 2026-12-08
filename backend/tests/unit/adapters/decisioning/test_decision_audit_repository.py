@@ -111,8 +111,40 @@ def test_repository_exposes_no_mutating_path(session: Session) -> None:
     repository = SqlAlchemyDecisionAuditRepository(session)
 
     assert not hasattr(repository, "update")
-    assert not hasattr(repository, "delete")
     assert not hasattr(repository, "save")
+
+
+def test_retention_removes_only_expired_records_in_the_tenant(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    repository.append(_record("audit-old", recorded_at=NOW - timedelta(days=90)))
+    repository.append(_record("audit-new", recorded_at=NOW))
+    repository.append(
+        _record("audit-other", squadron_id="squadron-2", recorded_at=NOW - timedelta(days=90))
+    )
+    session.commit()
+
+    removed = repository.delete_recorded_before("squadron-1", NOW - timedelta(days=30))
+    session.commit()
+
+    assert removed == 1
+    assert [record.audit_id for record in repository.list_for_squadron("squadron-1")] == [
+        "audit-new"
+    ]
+    assert repository.get_by_id("audit-other", "squadron-2") is not None
+
+
+def test_retention_never_edits_a_surviving_record(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    repository.append(_record("audit-old", recorded_at=NOW - timedelta(days=90)))
+    repository.append(_record("audit-new", recorded_at=NOW, confidence=0.77))
+    session.commit()
+
+    repository.delete_recorded_before("squadron-1", NOW)
+    session.commit()
+
+    survivor = repository.get_by_id("audit-new", "squadron-1")
+    assert survivor is not None
+    assert survivor.provenance.confidence == 0.77
 
 
 def test_get_by_id_never_crosses_the_tenant_boundary(session: Session) -> None:

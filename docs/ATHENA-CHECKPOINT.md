@@ -25,6 +25,30 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **Current issue / task ID:** #166 — Persist advisory decision provenance in an append-only audit record
 - **Coordinator:** ATHENA (skill: `.agents/skills/athena-coordination/SKILL.md`)
 
+## PR #169 readiness decision (U4, owner-visible)
+
+**Decision: keep #169 as a draft. Do not mark it ready, do not merge.**
+
+Reason: head `1be48f9` is a working increment, not a complete implementation of
+#166. Still missing on that branch:
+
+1. Forward-only migration entry for `decision_audit_records` (table currently
+   comes from `metadata.create_all`) and its fixture test.
+2. `DecisionService` wiring — `audit_state`, bounded retry, strict-mode
+   `audit_unavailable` abstention.
+3. `audit:read` squadron-scoped retrieval path (cross-squadron -> `404`).
+4. ADR-013 addendum.
+
+Marking it ready would present an incomplete slice as reviewable-for-merge and
+invite a merge that leaves #166 half-specified. THEMIS has not reviewed any SHA
+on this branch, and ATHENA must not substitute its own assessment for an
+independent verdict.
+
+**Owner action when the time comes:** merge is the owner's call. ATHENA will
+report merge readiness on this issue once slices 4–7 land, APOLLO has produced
+evidence, and THEMIS has returned `APPROVE` or `APPROVE_WITH_NOTES` on the exact
+head SHA.
+
 ## Unit log (most recent last)
 
 | Unit | Started (UTC) | Result | Safe continuation |

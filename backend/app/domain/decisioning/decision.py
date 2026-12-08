@@ -319,8 +319,8 @@ class Decision:
             raise ValidationError(f"rationale may be at most {MAX_RATIONALE_LENGTH} characters")
 
         if self.outcome is DecisionOutcome.ABSTAINED:
-            if self.reason is None:
-                raise ValidationError("an abstention must name a reason")
+            if not isinstance(self.reason, AbstentionReason):
+                raise ValidationError("an abstention reason must be an AbstentionReason")
             if self.choice is not None or self.score is not None:
                 raise ValidationError("an abstention carries no choice and no score")
             return

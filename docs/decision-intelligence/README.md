@@ -55,10 +55,10 @@ must opt its kind into the policy.
 - `POST /api/jev/ask` — unchanged conversational answer, plus an optional
   `routing` object.
 - `GET /api/jev/decisions/status` — availability, provider name/version/kind,
-  and detail. No secrets.
+  and detail. Requires `JEV_READ`; returns no secrets.
 
-`routing.source` is `decision` (accepted), `abstained` (no usable provider
-opinion; fallback used), or `fallback` (defensive fallback). `routing.intent` is
+`routing.source` is `decision` (accepted) or `abstained` (no usable provider
+opinion; the deterministic fallback intent is used). `routing.intent` is
 always populated.
 
 ## Context minimization

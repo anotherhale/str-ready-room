@@ -204,6 +204,10 @@ here. Keep this file current when a durable invariant or boundary changes.
   `omitted` counts rather than silently truncating. `effort_hours` is a planning
   estimate, not measured time; capacity is inferred from recorded load and is
   presented as a prompt for a conversation, never confirmed availability.
+- **ASK GOOSE task context is owner-scoped today.** `JevContextAssembler` reads
+  tasks by owner, not every ADR-006 visibility scope. This under-discloses
+  shared, team, and squadron tasks; it never over-discloses. Do not describe the
+  bundle as squadron-wide context until the scope-aware read path lands.
 - **Proposals never write.** `POST /api/jev/proposals` returns reviewable,
   non-persisted proposals (`persisted: false`, `requires_approval: true`); a
   human applies the change through the normal workflow.
@@ -222,7 +226,8 @@ here. Keep this file current when a durable invariant or boundary changes.
   repository, unit of work, or connection string. They never grant authority,
   execute actions, mutate state, override deterministic rules, approve their own
   proposals, or establish facts absent from application data. Application-owned
-  validation and `AuthorizationPort` checks happen before and after the call.
+  validation happens before and after the call; `AuthorizationPort` checks
+  happen before the provider call.
 - **Abstention is first-class.** `DECIDED` or `ABSTAINED` with a reason:
   `DISABLED`, `PROVIDER_ERROR`, `MALFORMED_OUTPUT`, `LOW_CONFIDENCE`,
   `INSUFFICIENT_CONTEXT`, `UNSUPPORTED_DECISION`, or `PROVIDER_REFUSED`. A

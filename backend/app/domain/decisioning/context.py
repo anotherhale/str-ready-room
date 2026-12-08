@@ -189,14 +189,23 @@ def _by_name(field: ContextField) -> str:
     return field.name
 
 
+def _outbound_value(field: ContextField) -> str:
+    """The value as the provider receives it: control characters are spaces."""
+    return _STATE_CONTROL_CHARS.sub(" ", field.value)
+
+
 def _canonical(fields: tuple[ContextField, ...]) -> str:
     """Canonical JSON of the *included* fields only.
 
     Sorted by name and compact so the digest is reproducible across processes.
-    Only name and value enter it: the classification is not part of the content's
-    identity.
+    Only name and the normalized outbound value enter it: the classification is
+    not part of the content's identity, and the digest must describe what
+    actually travelled.
     """
-    payload = [{"name": field.name, "value": field.value} for field in sorted(fields, key=_by_name)]
+    payload = [
+        {"name": field.name, "value": _outbound_value(field)}
+        for field in sorted(fields, key=_by_name)
+    ]
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
 
 
@@ -321,7 +330,7 @@ class ContextEnvelope:
 
     def _render_state(self) -> str:
         return "\n".join(
-            f"{field.name}: {_STATE_CONTROL_CHARS.sub(' ', field.value)}"
+            f"{field.name}: {_outbound_value(field)}"
             for field in sorted(self.included_fields, key=_by_name)
         )
 

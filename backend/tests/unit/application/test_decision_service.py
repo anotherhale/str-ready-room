@@ -110,6 +110,12 @@ class _InvalidNameProvider(FakeDecisionProvider):
         return "Invalid Name\n"
 
 
+class _InvalidVersionProvider(FakeDecisionProvider):
+    @property
+    def version(self) -> str:
+        return "not a version!"
+
+
 class _BlockingProvider:
     name = "blocking"
     version = "1.0"
@@ -227,6 +233,13 @@ def test_an_unusable_provider_name_is_recorded_as_unidentified() -> None:
     evaluation = _service(_InvalidNameProvider(confidence=0.9)).evaluate(_request())
 
     assert evaluation.provider_name == "unidentified"
+    assert evaluation.is_decided
+
+
+def test_an_unusable_provider_version_is_recorded_as_unknown() -> None:
+    evaluation = _service(_InvalidVersionProvider(confidence=0.9)).evaluate(_request())
+
+    assert evaluation.provider_version == "unknown"
     assert evaluation.is_decided
 
 

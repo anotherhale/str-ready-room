@@ -107,6 +107,8 @@ from a worker thread and must be thread-safe.
 - a field whose value exceeds the per-field cap is withheld (`OVER_CAP`) and
   named, not hashed;
 - only permitted fields contribute to the canonical SHA-256 context hash;
+- canonicalization uses the same control-character normalization as the outbound
+  state, so the digest describes what actually travelled;
 - `RESTRICTED` can never be a ceiling (it must never leave the boundary);
 - withheld names and reasons are recorded in provenance, values are not.
 

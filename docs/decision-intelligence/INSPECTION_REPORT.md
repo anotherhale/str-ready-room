@@ -173,8 +173,9 @@ untouched):
 - An over-cap question is **withheld** (`OVER_CAP`), not silently truncated; the
   fake provider abstains when the approved state is empty, and the deterministic
   fallback still routes the question.
-- Verification after reconciliation: `421 passed` backend; `41 passed` frontend;
-  frontend build succeeded; repository-wide `ruff` and `mypy` clean.
+- Verification after reconciliation and review fixes: `426 passed` backend;
+  `41 passed` frontend; frontend build succeeded; repository-wide `ruff` and
+  `mypy` clean.
 - PR #164 (`ai-dev`) was reconciled with `main`, its mypy/ruff failures were
   fixed, and its CI is green. PR #165 remains the dependent decision-intelligence
   change and does not rewrite #164.
@@ -206,12 +207,38 @@ commit. Findings and follow-up changes:
   named only in the exclusion list.
 - **No new dependencies.** The decisioning core remains stdlib-only.
 - **Lint/type status is clean repository-wide.** The pre-existing mypy and ruff
-  failures were fixed on PR #164 before this branch merged it; decisioning adds
-  no suppressions and no new lint/type debt. `ruff check app tests` and
-  `mypy app` pass on the reconciled branch.
+  failures were fixed on PR #164 before this branch merged it. `ruff check app
+  tests` and `mypy app` pass on the reconciled branch. Two narrow `# noqa`
+  markers remain at deliberate boundaries (transporting a provider exception
+  from the worker, and the untyped principal argument in the use case); neither
+  suppresses a security or type check.
 - **Durable audit remains deferred.** Provenance is returned on each decision but
   is not persisted; [Issue #166](https://github.com/anotherhale/str-ready-room/issues/166)
   owns the append-only audit store and its retention/query rules.
 - **Deferred, unchanged:** additional use cases, frontend surfacing, and the
   TypeSafe JEV adapter. TypeSafe remains **blocked** on an authoritative, tested
   service contract.
+
+## 9. Independent review
+
+A separate reviewer reproduced the test, lint, and type results against the PR
+heads and probed the real API with a malformed provider. It found one
+non-security correctness defect: a provider-returned abstention whose `reason`
+was a plain string bypassed contract validation and produced a `500` on
+`POST /api/jev/decisions/intent` (while `/ask` degraded safely).
+
+The fix validates that an abstention reason is an `AbstentionReason`, so the
+service maps the malformed payload to `MALFORMED_OUTPUT`; an API regression test
+asserts `200` plus a safe fallback. The same pass also:
+
+- requires `JEV_READ` for the decision status endpoint and tests `403` denial;
+- normalizes the hash input the same way as the outbound state, so the digest
+  describes what actually travelled;
+- reads provider identity once at construction, so a hanging `name`/`version`
+  property cannot stall every request;
+- adds coverage for the default-off setting and the invalid-version fallback.
+
+The reviewer found **no blocking security or authority-boundary issue**. The
+remaining #164 limitation is that ASK GOOSE task context is owner-scoped rather
+than all ADR-006 visibility scopes; it under-discloses and is documented in
+`AGENTS.md`. TypeSafe JEV remains blocked.

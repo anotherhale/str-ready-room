@@ -105,8 +105,11 @@ def ask(payload: JevAskRequest, container: ContainerDep, principal: CurrentPrinc
 
 
 @router.get("/decisions/status", response_model=JevDecisionStatusResponse)
-def get_decision_status(container: ContainerDep) -> JevDecisionStatusResponse:
-    status = container.decision.status()
+def get_decision_status(
+    container: ContainerDep,
+    principal: CurrentPrincipal,
+) -> JevDecisionStatusResponse:
+    status = container.jev_decisions.status(principal)
     return JevDecisionStatusResponse(
         available=status.available,
         enabled=status.enabled,

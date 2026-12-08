@@ -62,6 +62,15 @@ def test_hash_is_stable_and_order_independent() -> None:
     assert _envelope(first, second).context_hash == _envelope(second, first).context_hash
 
 
+def test_hash_describes_the_normalized_value_that_travels() -> None:
+    raw = _envelope(ContextField("note", DataClassification.INTERNAL, "a\x00b"))
+    rendered = _envelope(ContextField("note", DataClassification.INTERNAL, "a b"))
+
+    assert raw.context_hash == rendered.context_hash
+    assert raw.approved_state == "note: a b"
+    assert "\x00" not in raw.approved_state
+
+
 def test_duplicate_field_names_are_rejected() -> None:
     with pytest.raises(ValidationError, match="duplicate context field"):
         ContextEnvelope.from_fields(

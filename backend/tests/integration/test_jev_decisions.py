@@ -51,6 +51,29 @@ def client(tmp_path, monkeypatch):
         yield test_client
 
 
+def test_decisioning_is_off_by_default() -> None:
+    assert Settings.model_fields["decision_enabled"].default is False
+
+
+def test_decision_endpoints_require_jev_read(client, monkeypatch):
+    class _Denied:
+        def authorize(self, _principal, _permission):
+            return type(
+                "Denied",
+                (),
+                {"allowed": False, "reason": "not permitted", "code": "forbidden"},
+            )()
+
+    container = client.app.state.container
+    monkeypatch.setattr(container.jev_decisions, "_authorizer", _Denied())
+
+    assert client.get("/api/jev/decisions/status").status_code == 403
+    assert (
+        client.post("/api/jev/decisions/intent", json={"question": ADMIN_QUESTION}).status_code
+        == 403
+    )
+
+
 def test_ask_attaches_abstained_routing_without_breaking_grounding(client):
     body = client.post("/api/jev/ask", json={"question": ADMIN_QUESTION}).json()
 
@@ -156,6 +179,29 @@ def test_malformed_choice_falls_back_safely(client, monkeypatch):
     assert body["source"] == "abstained"
     assert body["abstention_reason"] == "malformed_output"
     assert body["intent"] == "administrative_load"
+
+
+def test_malformed_abstention_reason_is_a_200_abstention(client, monkeypatch):
+    container = client.app.state.container
+    provider = container.decision._provider
+
+    def malformed(_request):
+        return Decision(
+            kind=DecisionKind.INTENT_ROUTING,
+            outcome=DecisionOutcome.ABSTAINED,
+            confidence=0.0,
+            reason="disabled",  # type: ignore[arg-type]
+        )
+
+    monkeypatch.setattr(provider, "decide", malformed)
+
+    decision = client.post("/api/jev/decisions/intent", json={"question": ADMIN_QUESTION})
+    answer = client.post("/api/jev/ask", json={"question": ADMIN_QUESTION})
+
+    assert decision.status_code == 200, decision.text
+    assert decision.json()["abstention_reason"] == "malformed_output"
+    assert answer.status_code == 200
+    assert answer.json()["grounded"] is True
 
 
 def test_over_cap_question_is_withheld_not_truncated(client):

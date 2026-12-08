@@ -22,7 +22,7 @@ from ...domain.decisioning.decision import (
     DecisionRequest,
 )
 from ...domain.shared.errors import AuthorizationError, ValidationError
-from ..dto.decisioning import DecisionEvaluation
+from ..dto.decisioning import DecisionEvaluation, DecisionStatus
 from ..dto.jev import IntentRouting
 from ..ports.clock import IdGenerator
 from ..ports.identity import AuthorizationPort
@@ -81,10 +81,17 @@ class JevDecisionService:
     def decisions(self) -> DecisionService:
         return self._decisions
 
-    def route_intent(self, principal, question: str) -> IntentRouting:  # noqa: ANN001
+    def status(self, principal) -> DecisionStatus:  # noqa: ANN001
+        self._require_read(principal)
+        return self._decisions.status()
+
+    def _require_read(self, principal) -> None:  # noqa: ANN001
         decision = self._authorizer.authorize(principal, Permission.JEV_READ)
         if not decision.allowed:
             raise AuthorizationError(decision.reason, code=decision.code)
+
+    def route_intent(self, principal, question: str) -> IntentRouting:  # noqa: ANN001
+        self._require_read(principal)
 
         cleaned = " ".join((question or "").split())
         if len(cleaned) < 3:

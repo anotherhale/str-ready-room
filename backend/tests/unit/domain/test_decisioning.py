@@ -56,8 +56,13 @@ def test_answering_a_different_kind_is_malformed() -> None:
 
 
 def test_abstention_must_name_a_reason_and_carry_no_answer() -> None:
-    with pytest.raises(ValidationError, match="must name a reason"):
-        Decision(kind=DecisionKind.INTENT_ROUTING, outcome=DecisionOutcome.ABSTAINED, confidence=0.0)
+    with pytest.raises(ValidationError, match="must be an AbstentionReason"):
+        Decision(
+            kind=DecisionKind.INTENT_ROUTING,
+            outcome=DecisionOutcome.ABSTAINED,
+            confidence=0.0,
+            reason="disabled",  # type: ignore[arg-type]
+        )
 
     with pytest.raises(ValidationError, match="carries no choice"):
         Decision(

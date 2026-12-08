@@ -388,3 +388,44 @@ cd backend && python -m pytest -q
 # frontend
 cd frontend && npm test -- --run && npm run build
 ```
+
+
+## Pantheon agent and skill system
+
+The repository includes the Pantheon specialist skills under `.agents/skills/`. Read the relevant `SKILL.md` before invoking a skill. The catalog is `.agents/skills/orynth-pantheon/README.md`; the repository-specific role and authority model is documented in `docs/architecture/AGENT-AND-SKILL-ARCHITECTURE.md`.
+
+### Skill roster
+
+- **ATHENA** — continuous coordination, backlog reconciliation, task selection, delegation, integration, checkpointing, and progress reporting. Start with `.agents/skills/athena-coordination/SKILL.md`.
+- **THEMIS** — independent, read-only, SHA-bound adversarial review. Start with `.agents/skills/themis-independent-pr-review/SKILL.md`.
+- **METIS** — planning, decomposition, dependencies, and risk analysis.
+- **HEPHAESTUS** — bounded implementation and refactoring.
+- **APOLLO** — independent verification and acceptance evidence.
+- **HERMES** — integrations, interfaces, ports/adapters, and protocols.
+- **ARGUS** — observability, diagnostics, progress, and stagnation signals.
+- **MNEMOSYNE** — durable decisions, checkpoints, provenance, and recovery.
+- **PROMETHEUS** — research, alternatives, and experiments.
+
+### Project-specific precedence
+
+The imported skill files originated in Orynth. Their reusable role definitions and governance practices apply here, but **this repository's `AGENTS.md`, ADRs, architecture, issues, and approved owner decisions are authoritative for STR Ready Room**. Ignore Orynth-specific roadmap phases, runtime semantics, and project assumptions unless independently adopted in this repository. Do not transplant Orynth architecture into Ready Room merely because it appears in a skill description.
+
+### Continuous ATHENA coordination
+
+ATHENA may continuously select and coordinate eligible backlog work, starting with the explicitly prioritized Issue #166. Each work unit must be bounded, dependency-aware, and independently verifiable. Use a 30-minute coordination cadence with a 20–25-minute unit of work; at the end of each unit, persist a durable checkpoint and handoff before the next scheduled run. Continue across sessions only from verified repository and checkpoint state.
+
+ATHENA may delegate implementation to HEPHAESTUS, planning to METIS, integration to HERMES, verification to APOLLO, research to PROMETHEUS, and observability/checkpoint work to ARGUS/MNEMOSYNE as appropriate. THEMIS must remain independent and read-only.
+
+### Authority and merge controls
+
+- Agents and skills do not grant authority.
+- No agent may merge a PR, deploy, alter production, change repository protections/permissions, handle secrets, or perform destructive/irreversible actions without explicit owner authorization.
+- ATHENA may create branches, commits, PRs, issue comments/updates, and remediation changes within the task scope.
+- Require green applicable CI, APOLLO verification, and independent THEMIS review for substantive/security-sensitive changes before presenting a PR as merge-ready.
+- A THEMIS verdict applies only to the exact reviewed SHA. Any subsequent change requires a fresh review.
+- ATHENA must not self-approve or present implementer claims as independent evidence.
+- Escalate material architectural choices not already decided, unresolved HIGH/CRITICAL findings, repeated failure, or ambiguous authority to the owner.
+
+### Backlog execution discipline
+
+Before selecting work, reconcile open issues, dependencies, duplicate tickets, active branches/PRs, CI, and existing checkpoints. Start with Issue #166 as directed, then select the next eligible backlog item by dependency order, security/correctness impact, unblock value, and roadmap priority. Do not dispatch blocked tickets or duplicate active work. Update the issue with evidence and create a focused PR; do not close an issue until its implementation is merged and verified.

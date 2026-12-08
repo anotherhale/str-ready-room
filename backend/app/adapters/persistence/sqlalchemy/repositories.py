@@ -12,8 +12,10 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from ....application.ports.decision_audit import DecisionAuditError
 from ....application.ports.persistence import PersistenceError, TaskQuery
 from ....calendar.entities import CalendarEventRecord
+from ....domain.decisioning.audit import DecisionAuditRecord
 from ....domain.settings.entities import Category, OperatorSettings
 from ....domain.squadron.entities import Membership, Squadron
 from ....domain.squadron.enums import MembershipStatus
@@ -30,12 +32,14 @@ from .mappers import (
     apply_task_to_row,
     calendar_event_to_row,
     category_to_row,
+    decision_audit_to_row,
     duty_position_assignment_to_row,
     duty_position_to_row,
     email_source_to_row,
     membership_to_row,
     row_to_calendar_event,
     row_to_category,
+    row_to_decision_audit,
     row_to_email_source,
     row_to_rule,
     row_to_settings,
@@ -50,6 +54,7 @@ from .mappers import (
 from .models import (
     CalendarEventRow,
     CategoryRow,
+    DecisionAuditRecordRow,
     DutyPositionAssignmentRow,
     DutyPositionRow,
     EmailSourceRow,
@@ -420,6 +425,91 @@ class SqlAlchemyEmailSourceRepository:
 
 def _display_name(user_id: str) -> str:
     return user_id.replace("_", " ").replace("-", " ").title()
+
+
+class SqlAlchemyDecisionAuditRepository:
+    """Append-only decision audit store, scoped by squadron.
+
+    The adapter mirrors the port's guarantees: retried appends are idempotent by
+    ``decision_id``, reads filter on ``squadron_id`` in SQL, and there is no path
+    that mutates an existing record.
+    """
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def append(self, record: DecisionAuditRecord) -> DecisionAuditRecord:
+        if record.squadron_id is None:
+            raise DecisionAuditError("an audit record must carry its squadron")
+        try:
+            existing = self._session.get(DecisionAuditRecordRow, record.decision_id)
+            if existing is not None:
+                if existing.squadron_id != record.squadron_id:
+                    raise DecisionAuditError(
+                        "decision_id already recorded by another squadron"
+                    )
+                return row_to_decision_audit(existing)
+            row = decision_audit_to_row(record)
+            self._session.add(row)
+            self._session.flush()
+            return row_to_decision_audit(row)
+        except DecisionAuditError:
+            raise
+        except SQLAlchemyError as exc:
+            raise DecisionAuditError(f"failed to append audit record: {exc}") from exc
+
+    def list(
+        self,
+        squadron_id: str,
+        *,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[DecisionAuditRecord]:
+        bounded_limit = max(1, min(int(limit), 500))
+        bounded_offset = max(0, int(offset))
+        try:
+            rows = self._session.execute(
+                select(DecisionAuditRecordRow)
+                .where(DecisionAuditRecordRow.squadron_id == squadron_id)
+                .order_by(
+                    DecisionAuditRecordRow.recorded_at.desc(),
+                    DecisionAuditRecordRow.decision_id.desc(),
+                )
+                .limit(bounded_limit)
+                .offset(bounded_offset)
+            ).scalars().all()
+        except SQLAlchemyError as exc:
+            raise DecisionAuditError(f"failed to list audit records: {exc}") from exc
+        return [row_to_decision_audit(row) for row in rows]
+
+    def count(self, squadron_id: str) -> int:
+        try:
+            return int(
+                self._session.execute(
+                    select(func.count())
+                    .select_from(DecisionAuditRecordRow)
+                    .where(DecisionAuditRecordRow.squadron_id == squadron_id)
+                ).scalar_one()
+            )
+        except SQLAlchemyError as exc:
+            raise DecisionAuditError(f"failed to count audit records: {exc}") from exc
+
+    def delete_recorded_before(self, squadron_id: str, cutoff: datetime) -> int:
+        if cutoff.tzinfo is not None:
+            raise DecisionAuditError("cutoff must be naive UTC")
+        try:
+            rows = self._session.execute(
+                select(DecisionAuditRecordRow).where(
+                    DecisionAuditRecordRow.squadron_id == squadron_id,
+                    DecisionAuditRecordRow.recorded_at < cutoff,
+                )
+            ).scalars().all()
+            for row in rows:
+                self._session.delete(row)
+            self._session.flush()
+        except SQLAlchemyError as exc:
+            raise DecisionAuditError(f"failed to delete expired audit records: {exc}") from exc
+        return len(rows)
 
 
 class SqlAlchemySquadronRepository:

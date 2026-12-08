@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 
 from ....calendar.entities import CalendarEventRecord
+from ....domain.decisioning.audit import DecisionAuditRecord
+from ....domain.decisioning.context import WithheldField, WithholdingReason
 from ....domain.settings.entities import Category, OperatorSettings
 from ....domain.squadron.entities import Membership, Squadron
 from ....domain.squadron.enums import MembershipStatus, SquadronRole
@@ -24,6 +26,7 @@ from ....mailbox.entities import EmailSource
 from .models import (
     CalendarEventRow,
     CategoryRow,
+    DecisionAuditRecordRow,
     DutyPositionAssignmentRow,
     DutyPositionRow,
     EmailSourceRow,
@@ -441,3 +444,63 @@ def apply_duty_position_assignment_to_row(
     entity: DutyPositionAssignment, row: DutyPositionAssignmentRow
 ) -> None:
     row.ended_at = entity.ended_at
+
+
+# -- Decision audit -------------------------------------------------------
+def decision_audit_to_row(record: DecisionAuditRecord) -> DecisionAuditRecordRow:
+    return DecisionAuditRecordRow(
+        decision_id=record.decision_id,
+        squadron_id=record.squadron_id,
+        recorded_at=record.recorded_at,
+        decision_type=record.decision_type,
+        outcome=record.outcome,
+        abstention_reason=record.abstention_reason,
+        context_hash=record.context_hash,
+        context_schema_version=record.context_schema_version,
+        classification_ceiling=record.classification_ceiling,
+        provider=record.provider,
+        provider_version=record.provider_version,
+        contract_version=record.contract_version,
+        policy_version=record.policy_version,
+        confidence=record.confidence,
+        threshold=record.threshold,
+        timeout_seconds=record.timeout_seconds,
+        latency_ms=record.latency_ms,
+        correlation_id=record.correlation_id,
+        excluded_fields=json.dumps(list(record.excluded_fields)),
+        over_cap_fields=json.dumps(list(record.over_cap_fields)),
+        withheld_fields=json.dumps(
+            [[field.name, field.reason.value] for field in record.withheld_fields]
+        ),
+        resource_refs=json.dumps(list(record.resource_refs)),
+    )
+
+
+def row_to_decision_audit(row: DecisionAuditRecordRow) -> DecisionAuditRecord:
+    return DecisionAuditRecord(
+        decision_id=row.decision_id,
+        squadron_id=row.squadron_id,
+        recorded_at=row.recorded_at,
+        decision_type=row.decision_type,
+        outcome=row.outcome,
+        abstention_reason=row.abstention_reason,
+        context_hash=row.context_hash,
+        context_schema_version=row.context_schema_version,
+        classification_ceiling=row.classification_ceiling,
+        provider=row.provider,
+        provider_version=row.provider_version,
+        contract_version=row.contract_version,
+        policy_version=row.policy_version,
+        confidence=row.confidence,
+        threshold=row.threshold,
+        timeout_seconds=row.timeout_seconds,
+        latency_ms=row.latency_ms,
+        correlation_id=row.correlation_id,
+        excluded_fields=tuple(json.loads(row.excluded_fields or "[]")),
+        over_cap_fields=tuple(json.loads(row.over_cap_fields or "[]")),
+        withheld_fields=tuple(
+            WithheldField(name=name, reason=WithholdingReason(reason))
+            for name, reason in json.loads(row.withheld_fields or "[]")
+        ),
+        resource_refs=tuple(json.loads(row.resource_refs or "[]")),
+    )

@@ -258,6 +258,44 @@ class DutyPositionAssignmentRow(Base):
     __table_args__ = (Index("ix_duty_assignment_position_start", "duty_position_id", "started_at"),)
 
 
+class DecisionAuditRecordRow(Base):
+    """Append-only decision provenance (Issue #166, ADR-013).
+
+    Evidence only.  There is deliberately no owner/principal column and no
+    column for prompt, question, assembled context, permission, or action: the
+    withheld context is stored as field *names and reasons*, never values.
+    """
+
+    __tablename__ = "decision_audit_records"
+
+    decision_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    squadron_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    decision_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False)
+    abstention_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    context_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    context_schema_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    classification_ceiling: Mapped[str] = mapped_column(String(16), nullable=False)
+    provider: Mapped[str] = mapped_column(String(64), nullable=False)
+    provider_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    contract_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    threshold: Mapped[float] = mapped_column(Float, nullable=False)
+    timeout_seconds: Mapped[float] = mapped_column(Float, nullable=False)
+    latency_ms: Mapped[float] = mapped_column(Float, nullable=False)
+    correlation_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    excluded_fields: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    over_cap_fields: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    withheld_fields: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    resource_refs: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+
+    __table_args__ = (
+        Index("ix_decision_audit_squadron_recorded", "squadron_id", "recorded_at"),
+    )
+
+
 class SchemaMigrationRow(Base):
     __tablename__ = "schema_migrations"
 

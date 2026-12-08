@@ -13,22 +13,29 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## Current checkpoint
 
-- **Timestamp:** 2026-12-08T21:10Z (run `70ece1d1`, unit U6)
+- **Timestamp:** 2026-12-08T21:12Z (run `4df23b75`, unit U7)
 - **main SHA at start:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged
-  since the previous checkpoint)
+  since U6)
 - **Active branch:** `feat/166-decision-audit-provenance`, head
-  `8ee12b1dec68772aa5ca878ac568e71b77b0f246`
+  `19b5dd5e4202422e005ab61b093bf58b99273c3e` (docs-only: +10 lines in
+  `AUDIT-WRITE-FAILURE-SEMANTICS.md` over `8ee12b1`; no code change)
 - **Active PR:** **#170** (non-draft, mergeable, CLEAN) — the authoritative
-  implementation of #166: domain DTO + port, append-only squadron-scoped
+  implementation of #166: application DTO + port, append-only squadron-scoped
   repository, forward-only migration v3, `AUDIT_READ`-gated retrieval,
-  `AUDIT_RETENTION`-gated expiry, design-gate document, ADR-013 addendum.
-  CI green on `8ee12b1` (52 s). APOLLO + THEMIS requested on that exact SHA.
+  `squadron:manage`-gated `purge_before` (service method only: **no HTTP route
+  and no caller**), design-gate document, ADR-013 addendum.
+  **Correction (U7):** earlier checkpoints and the PR body said
+  "`AUDIT_RETENTION`-gated expiry" / `DELETE /api/jev/decisions/audit/retention`.
+  No such permission and no such route exist. The PR body was corrected; do not
+  repeat the claim.
+  APOLLO + THEMIS requested on `8ee12b1` and still outstanding; nothing has been
+  dispatched successfully and no verdict exists.
 - **Closed:** #169 (`athena/issue-166-decision-audit-contract`, head `8f28c37`)
   — **closed unmerged at 2026-12-08T21:01:59Z** as superseded by #170. Its one
   unique asset (the migration fixture test asserting ledger `[1,2,3]`) was
   ported to #170 in `82751eb`. Do not revive it; raise gaps on #170.
 - **Also open:** #168 (this docs-only checkpoint bootstrap, non-draft, head
-  `22aabdf`)
+  `587f627`)
 - **GitHub state recorded:** Issue #166 status comment
   (`#issuecomment-7531235662`); #170 verification/review request
   (`#issuecomment-7531180602`). Earlier comments
@@ -72,6 +79,53 @@ ATHENA will report merge readiness on #166 only when APOLLO has evidence for
 `8ee12b1` and THEMIS returns `APPROVE`/`APPROVE_WITH_NOTES` on that exact SHA.
 Merge is the owner's call; ATHENA never merges.
 
+## U7: verification, a false claim corrected, and two coordination defects
+
+- **Repository identity:** `anotherhale/str-ready-room`; `main` =
+  `dd46db92c26701689228da192007fe7d8ede4806`; clean tree; no carried-over branch.
+- **GitHub reconciliation:** #169 `CLOSED` (21:01:59Z). #170 `OPEN`, non-draft,
+  `MERGEABLE`, head `19b5dd5` (`8ee12b1` + one docs commit). One PR comment
+  (`#issuecomment-7531180602`, 21:03:23Z) requesting APOLLO + THEMIS on
+  `8ee12b1`. No review, no verdict, no APOLLO evidence anywhere.
+- **Measured evidence at `8ee12b1`** in a clean `git worktree`: full suite
+  **474 passed**; `tests/architecture` **19 passed**; `ruff` clean; `mypy`
+  clean (116 files). `19b5dd5` is docs-only, so the code evidence carries over,
+  but the SHA presented for review has moved and the old request no longer
+  matches it.
+- **Defect 1 (fixed): a false capability claim.** The #170 body advertised a
+  retention endpoint `DELETE /api/jev/decisions/audit/retention` guarded by an
+  `AUDIT_RETENTION` permission. Neither exists in `app/`. The body now states
+  the truth: `purge_before` is a service method behind `squadron:manage`, with no
+  route and no caller.
+- **Defect 2 (recorded, not fixed): missing bounded retry.** The recorded design
+  gate requires one bounded retry that reuses the same identifier. `record()`
+  appends once. The adapter is idempotent on `audit_id`, so the retry is safe
+  to add; it is now listed as a known gap on the PR and as the next unit.
+- **Defect 3 (coordinator plumbing): a failed run left a misleading
+  checkpoint.** ATHENA run `15fd9faa` (20:30:44Z) was marked `FAILED` at
+  21:02:58Z after 32 minutes. It left uncommitted edits in the shared
+  `/tmp/athena-ckpt` worktree whose header claimed head `19b5dd5`, timestamp
+  `21:20Z` (in the future), and "APOLLO + THEMIS **dispatched** as independent
+  local conversations", while its own evidence section said "none". None of it
+  was pushed. **That file is not authoritative; `origin/athena/checkpoint-init`
+  is.** Lesson: a run must not claim a dispatch it cannot evidence, and shared
+  `/tmp` worktrees leak state between runs — use a per-run path.
+- **Defect 4 (cadence collision):** three automations poll this repository
+  every 30 minutes — ATHENA, ICS, and Orynth — and OH Cleanup runs hourly.
+  ATHENA's unit budget is 20-25 minutes inside a 30-minute cadence with a
+  1800 s timeout; the failed run hit the timeout after 32 minutes. Overlapping
+  units on the same files and the same checkpoint are the predictable result.
+  Recommend: one writer per unit (a lease in the checkpoint), and a unit budget
+  that leaves real headroom inside the timeout.
+- **Delegation blocker:** only the automation service answers in this sandbox
+  (`http://localhost:18001/api/automation/v1`). `:8001` refuses connections and
+  `:18001/api/conversations` returns 404, so no agent-server conversation can be
+  started from here. No APOLLO or THEMIS automation exists either (inventory:
+  ATHENA ACTIVE `*/30`, ICS ACTIVE `*/30`, Orynth ACTIVE `*/30`, OH Cleanup
+  ACTIVE hourly, WINGMAN INACTIVE `*/30`). Independent review must therefore be
+  requested from an environment that can reach the agent server, or performed by
+  the owner.
+
 ## Unit log (most recent last)
 
 | Unit | Started (UTC) | Result | Safe continuation |
@@ -82,6 +136,7 @@ Merge is the owner's call; ATHENA never merges.
 | U4 | 2026-12-08T20:55Z | #166 slice 3 landed on PR #169 head `1be48f9`: table, mapper, squadron-scoped append-only repository, 10 adapter tests. Full suite + ruff + mypy green locally. | #166 slices 4–7: migration entry, service wiring, scoped retrieval, docs |
 | U5 | 2026-12-08T20:09Z | #166 slice 4 landed on PR #169 head `77ff879`: forward-only migration version 3 (`decision_audit_records`, checkfirst) + 3 fixture tests (row survival, idempotency, pre-existing table). 453 tests / ruff / mypy green; CI green in 49 s. | #166 slices 5–7: `DecisionService` wiring, `audit:read` scoped retrieval, ADR/docs |
 | U6 | 2026-12-08T20:59Z | Reconciled GitHub before continuing: **#169 was closed unmerged at 21:01:59Z, superseded by #170**. Verified #170 at `8ee12b1` (24 files, non-draft, CLEAN), reproduced its checks in a clean worktree (474 tests, 19 architecture tests, ruff, mypy 116 files), corrected two stale details in its body, and posted one SHA-bound APOLLO + THEMIS request. Checkpoint rewritten from #169 to #170. | Read APOLLO/THEMIS output for `8ee12b1` on #170; do not re-request while pending |
+| U7 | 2026-12-08T21:12Z | Re-verified `main` = `dd46db9`; #169 still closed; #170 still open, head moved `8ee12b1` -> `19b5dd5` (docs-only). Re-ran the full suite, architecture tests, ruff and mypy at `8ee12b1` in a clean worktree: 474 / 19 / clean / clean. **Corrected a false claim in the #170 body** (`DELETE .../audit/retention` behind `AUDIT_RETENTION` — neither exists) and added a "Known gaps" section: retention has no route or caller, and the service appends once with **no bounded retry** although the recorded design gate asks for one. Audited the coordinator's own plumbing: run `15fd9faa` FAILED at 21:02:58Z and left an uncommitted, self-contradicting checkpoint in the shared `/tmp/athena-ckpt` worktree (discard it); no conversation API is reachable from this sandbox, so no reviewer could have been dispatched. | Implement the bounded retry with a stable `audit_id`, then obtain real independent APOLLO + THEMIS evidence |
 
 ## Scheduling configuration (verified)
 
@@ -310,6 +365,16 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 
 ## Validation evidence
 
+- U7, Python 3.13 / SQLAlchemy 2.1.9, clean worktree at #170 `8ee12b1`, ambient
+  interpreter (no project venv):
+  - `python -m pytest -o addopts="" -q` -> **474 passed** (9.8 s).
+  - `python -m pytest tests/architecture -o addopts="" -q` -> **19 passed**.
+  - `python -m ruff check app tests` -> **All checks passed!**
+  - `python -m mypy app` -> **Success: no issues found in 116 source files**.
+  - Cross-check of the closed PR: #169 `8f28c37` -> **471 passed**, 18
+    architecture tests, ruff and mypy clean. This contradicts the 426 figure
+    recorded under U6; the measured number is 471. Record measured numbers.
+
 - U6 (final), Python 3.13.15 / SQLAlchemy 2.1.10, clean worktree `/tmp/wt-170`
   on `origin/feat/166-decision-audit-provenance`, PR #170 head `8ee12b1`:
   - `uv run --extra dev ruff check app tests` → **All checks passed!**
@@ -372,26 +437,38 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 
 ## THEMIS verdict / APOLLO evidence
 
-- **THEMIS:** none for any SHA on #169 (`01e0770`, `1be48f9`, `77ff879`,
-  `27d371a`, `8f28c37`) or on #170 (`8ee12b1`). Review requested for `8ee12b1`
-  in `#issuecomment-7531180602`. Never reuse a verdict after a new commit; the
-  #169 SHAs are moot now that it is closed.
-- **APOLLO:** none for `8ee12b1`. Verification requested on that SHA in the same
-  comment. ATHENA's local ruff/mypy/pytest run is reproduction evidence, not
-  independent verification.
+- **THEMIS:** none for any SHA. Review was requested for `8ee12b1` in
+  `#issuecomment-7531180602`; the head has since moved to `19b5dd5`, so a fresh
+  request is needed once the retry work lands. Never reuse a verdict after a new
+  commit. The #169 SHAs are moot: that PR is closed.
+- **APOLLO:** none for any SHA. Verification was requested on `8ee12b1` in the
+  same comment and never happened. ATHENA's local ruff/mypy/pytest runs are
+  reproduction evidence, not independent verification.
+- **Nothing was dispatched (U7).** The conversation API is unreachable from this
+  sandbox and no APOLLO/THEMIS automation is configured. Any statement that
+  reviewers were "dispatched" is unsubstantiated; ignore it.
 - **ATHENA self-assessment (not a substitute for review):** at `8ee12b1` the
   #166 criteria map to code as follows. `DecisionAuditRecord` + `AuditWriteResult`
   DTOs; `DecisionAuditPort` with `append`/`get_by_id`/`list_for_squadron`/
   `delete_recorded_before` and no update; adapter idempotent on `audit_id` and
   squadron-scoped in SQL; migration v3 ledgered once; `AUDIT_READ` on the GET,
-  `AUDIT_RETENTION` on the admin-only expiry; 22 stored columns inspected one by
+  `squadron:manage` on `purge_before` (no route, no caller); 22 stored columns
+  inspected one by
   one — no question text, raw context values, prompts, secrets, permissions, or
   principal identifiers; the failure path returns the original decision with
   `audit.persisted=false`.
 
 ## Known blockers
 
-- None for Issue #166.
+- **No independent reviewer is reachable from this sandbox.** Only the
+  automation service answers (`http://localhost:18001/api/automation/v1`);
+  `:8001` refuses connections and `:18001/api/conversations` returns 404, so no
+  agent-server conversation can be started here. No APOLLO or THEMIS automation
+  exists either. Review must be dispatched elsewhere or performed by the owner.
+- **Bounded retry not implemented** on #170 — recorded on the PR as a known gap.
+- **Cadence collision:** ATHENA, ICS and Orynth all poll every 30 minutes; one
+  ATHENA run already failed after 32 minutes. Use a per-run worktree path and
+  keep the unit inside the budget.
 - **Environment gotcha:** this workspace is a **shallow/grafted** clone (`git log`
   shows one commit; `git merge-base` between `main` and old branches fails).
   Do not attempt to rebase the checkpoint branch onto `main`; it shares no
@@ -402,10 +479,13 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 
 ## Next eligible backlog item
 
-- **Issue #166** — implementation complete at PR #170 head `8ee12b1`; waiting on
-  APOLLO verification and THEMIS review of that exact SHA. No further code work
-  unless a finding lands. The strict-mode switch is the next bounded unit if the
-  owner wants it inside #166 rather than in a follow-up.
+- **Issue #166** — implementation on PR #170, head `19b5dd5`. One known gap:
+  `DecisionAuditService.record` appends once with **no bounded retry**, although
+  the recorded design gate requires one bounded retry with a stable identifier.
+  The adapter already dedupes on `audit_id`, so the retry is safe to add. That is
+  the next bounded unit; after it, obtain real APOLLO + THEMIS evidence.
+- No independent review exists for any SHA, and nothing was dispatched (see
+  "THEMIS verdict / APOLLO evidence").
 - While #170 waits: do not build downstream work against its unmerged interfaces.
   Safe independent work is stale-PR triage (cleanup debt) and dependency
   reconciliation of the remaining open backlog.
@@ -415,9 +495,18 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 ## Exact next safe action
 
 1. `git fetch origin`; confirm `origin/main` is still
-   `dd46db92c26701689228da192007fe7d8ede4806`; confirm PR #170 head is still
-   `8ee12b1dec68772aa5ca878ac568e71b77b0f246`; confirm #169 is still closed.
-2. Read the latest THEMIS/APOLLO output for `8ee12b1` (PR #170 comments).
+   `dd46db92c26701689228da192007fe7d8ede4806`; confirm #170 head is still
+   `19b5dd5e4202422e005ab61b093bf58b99273c3e`; confirm #169 is still closed. If
+   the head moved again, re-read the body and re-verify before acting.
+2. Implement the bounded retry in `DecisionAuditService.record`: build
+   `audit_id` and `recorded_at` **once**, attempt the append, retry a
+   `PersistenceError` once with the same `audit_id`, then return
+   `persistence_unavailable`. Test the transient-failure-then-success path: one
+   stored record, `persisted=True`. Re-run pytest + architecture + ruff + mypy.
+3. Obtain real independent evidence: APOLLO verification and THEMIS review of
+   the resulting SHA, dispatched from an environment that can reach the agent
+   server, or performed by the owner. Never substitute ATHENA's own checks.
+4. Read the latest THEMIS/APOLLO output for the current head (PR #170 comments).
    - No verdict yet → request nothing twice; check whether a review is already
      pending before asking again.
    - `APPROVE` / `APPROVE_WITH_NOTES` → record the verdict and reviewed SHA in

@@ -13,7 +13,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## Current checkpoint
 
-- **Timestamp:** 2026-12-08T21:12Z (run `4df23b75`, unit U7)
+- **Timestamp:** 2026-12-08T21:28Z (run `15fd9faa`, unit U7b)
 - **main SHA at start:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged
   since U6)
 - **Active branch:** `feat/166-decision-audit-provenance`, head
@@ -28,8 +28,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   "`AUDIT_RETENTION`-gated expiry" / `DELETE /api/jev/decisions/audit/retention`.
   No such permission and no such route exist. The PR body was corrected; do not
   repeat the claim.
-  APOLLO + THEMIS requested on `8ee12b1` and still outstanding; nothing has been
-  dispatched successfully and no verdict exists.
+  **APOLLO: PASS at `19b5dd5`** (U7b, independent clone; 474 tests, 19
+  architecture tests, ruff/mypy clean, runtime probes; recorded on the PR as
+  `#issuecomment-7531461572`). **THEMIS: still running** at the end of U7b —
+  conversation `2e55468e-63d6-452a-b889-da939b8bae60`, no verdict yet.
 - **Closed:** #169 (`athena/issue-166-decision-audit-contract`, head `8f28c37`)
   — **closed unmerged at 2026-12-08T21:01:59Z** as superseded by #170. Its one
   unique asset (the migration fixture test asserting ledger `[1,2,3]`) was
@@ -136,6 +138,7 @@ Merge is the owner's call; ATHENA never merges.
 | U4 | 2026-12-08T20:55Z | #166 slice 3 landed on PR #169 head `1be48f9`: table, mapper, squadron-scoped append-only repository, 10 adapter tests. Full suite + ruff + mypy green locally. | #166 slices 4–7: migration entry, service wiring, scoped retrieval, docs |
 | U5 | 2026-12-08T20:09Z | #166 slice 4 landed on PR #169 head `77ff879`: forward-only migration version 3 (`decision_audit_records`, checkfirst) + 3 fixture tests (row survival, idempotency, pre-existing table). 453 tests / ruff / mypy green; CI green in 49 s. | #166 slices 5–7: `DecisionService` wiring, `audit:read` scoped retrieval, ADR/docs |
 | U6 | 2026-12-08T20:59Z | Reconciled GitHub before continuing: **#169 was closed unmerged at 21:01:59Z, superseded by #170**. Verified #170 at `8ee12b1` (24 files, non-draft, CLEAN), reproduced its checks in a clean worktree (474 tests, 19 architecture tests, ruff, mypy 116 files), corrected two stale details in its body, and posted one SHA-bound APOLLO + THEMIS request. Checkpoint rewritten from #169 to #170. | Read APOLLO/THEMIS output for `8ee12b1` on #170; do not re-request while pending |
+| U7b | 2026-12-08T21:28Z | Dispatched and collected **APOLLO PASS at `19b5dd5`** (474 tests, 19 architecture, ruff/mypy clean, runtime probes) via an independent local conversation; posted the evidence on #170 and corrected the body (test counts 20/13, evidence SHA). Corrected U7's "nothing was dispatched" claim — the conversation API is reachable on `:8000` from this sandbox. THEMIS still running at unit end. Checkpoint reconciliation lost the earlier `/tmp/athena-ckpt` worktree (deleted mid-run); worked from a per-run clone. | Read THEMIS `2e55468e` for a verdict on `19b5dd5`; then either report merge readiness or implement the bounded retry + findings |
 | U7 | 2026-12-08T21:12Z | Re-verified `main` = `dd46db9`; #169 still closed; #170 still open, head moved `8ee12b1` -> `19b5dd5` (docs-only). Re-ran the full suite, architecture tests, ruff and mypy at `8ee12b1` in a clean worktree: 474 / 19 / clean / clean. **Corrected a false claim in the #170 body** (`DELETE .../audit/retention` behind `AUDIT_RETENTION` — neither exists) and added a "Known gaps" section: retention has no route or caller, and the service appends once with **no bounded retry** although the recorded design gate asks for one. Audited the coordinator's own plumbing: run `15fd9faa` FAILED at 21:02:58Z and left an uncommitted, self-contradicting checkpoint in the shared `/tmp/athena-ckpt` worktree (discard it); no conversation API is reachable from this sandbox, so no reviewer could have been dispatched. | Implement the bounded retry with a stable `audit_id`, then obtain real independent APOLLO + THEMIS evidence |
 
 ## Scheduling configuration (verified)
@@ -437,16 +440,25 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 
 ## THEMIS verdict / APOLLO evidence
 
-- **THEMIS:** none for any SHA. Review was requested for `8ee12b1` in
-  `#issuecomment-7531180602`; the head has since moved to `19b5dd5`, so a fresh
-  request is needed once the retry work lands. Never reuse a verdict after a new
-  commit. The #169 SHAs are moot: that PR is closed.
-- **APOLLO:** none for any SHA. Verification was requested on `8ee12b1` in the
-  same comment and never happened. ATHENA's local ruff/mypy/pytest runs are
-  reproduction evidence, not independent verification.
-- **Nothing was dispatched (U7).** The conversation API is unreachable from this
-  sandbox and no APOLLO/THEMIS automation is configured. Any statement that
-  reviewers were "dispatched" is unsubstantiated; ignore it.
+- **APOLLO: PASS at `19b5dd5` (U7b).** Independent clone
+  (`~/workspace/delegated/apollo-20261208-140739`), conversation
+  `23d06a5b-7a98-4c6d-8019-122c65c51dc6`, finished 21:12:09Z. 474 passed,
+  19 architecture tests, ruff clean, mypy clean (116 files), per-file counts
+  20/13/8/4, no mocks in the new tests, and runtime probes (provider error ->
+  1 row, timeout -> 1 row, no provider -> 0 rows, question/principal absent
+  from the DB, audit outage leaves the decision unchanged, retention route
+  -> 404). Every #166 criterion VERIFIED except "THEMIS recorded".
+  Evidence posted on the PR as `#issuecomment-7531461572`.
+- **THEMIS: no verdict yet.** Conversation
+  `2e55468e-63d6-452a-b889-da939b8bae60`, still `running` at 21:28Z, reviewing
+  `19b5dd5` in its own clone (`~/workspace/delegated/themis-20261208-140739`).
+  Never reuse a verdict after a new commit.
+- **Correction to the U7 note below.** U7 recorded "nothing was dispatched; the
+  conversation API is unreachable". That was true of *that* run's sandbox only.
+  From U7b's sandbox the agent server answers on `http://localhost:8000`
+  (`:8001` and `:18001/api/conversations` do not), and both reviews were
+  dispatched there and are evidenced by conversation records and event logs.
+  Check reachability per sandbox; do not assume either state.
 - **ATHENA self-assessment (not a substitute for review):** at `8ee12b1` the
   #166 criteria map to code as follows. `DecisionAuditRecord` + `AuditWriteResult`
   DTOs; `DecisionAuditPort` with `append`/`get_by_id`/`list_for_squadron`/
@@ -460,11 +472,11 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 
 ## Known blockers
 
-- **No independent reviewer is reachable from this sandbox.** Only the
-  automation service answers (`http://localhost:18001/api/automation/v1`);
-  `:8001` refuses connections and `:18001/api/conversations` returns 404, so no
-  agent-server conversation can be started here. No APOLLO or THEMIS automation
-  exists either. Review must be dispatched elsewhere or performed by the owner.
+- **Agent-server reachability varies by sandbox.** U7 saw only
+  `http://localhost:18001/api/automation/v1`; U7b reached the conversation API on
+  `http://localhost:8000` (with `X-Session-API-Key` from
+  `~/.openhands/agent-canvas/api-key.txt`) and `:18001/api/conversations`
+  returned 404. Probe both before concluding review is impossible.
 - **Bounded retry not implemented** on #170 — recorded on the PR as a known gap.
 - **Cadence collision:** ATHENA, ICS and Orynth all poll every 30 minutes; one
   ATHENA run already failed after 32 minutes. Use a per-run worktree path and
@@ -484,8 +496,8 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
   the recorded design gate requires one bounded retry with a stable identifier.
   The adapter already dedupes on `audit_id`, so the retry is safe to add. That is
   the next bounded unit; after it, obtain real APOLLO + THEMIS evidence.
-- No independent review exists for any SHA, and nothing was dispatched (see
-  "THEMIS verdict / APOLLO evidence").
+- APOLLO PASS exists for `19b5dd5`; THEMIS is outstanding. Do not change the
+  head while THEMIS runs — any new commit voids the review.
 - While #170 waits: do not build downstream work against its unmerged interfaces.
   Safe independent work is stale-PR triage (cleanup debt) and dependency
   reconciliation of the remaining open backlog.

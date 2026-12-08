@@ -15,7 +15,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **Timestamp:** 2026-12-08T17:36Z (run `1da262c2-3c19-4988-935b-0d29baa89ddd`)
 - **main SHA at start:** `dd46db92c26701689228da192007fe7d8ede4806`
 - **Active branch:** `athena/checkpoint-init`
-- **Active PR:** checkpoint bootstrap PR (docs only)
+- **Active PR:** #168 (docs-only checkpoint bootstrap) — awaiting owner merge;
+  ATHENA does not merge.
+- **GitHub state recorded:** design gate posted on Issue #166
+  (comment `7525439551`).
 - **Current issue / task ID:** #166 — Persist advisory decision provenance in an append-only audit record
 - **Coordinator:** ATHENA (skill: `.agents/skills/athena-coordination/SKILL.md`)
 

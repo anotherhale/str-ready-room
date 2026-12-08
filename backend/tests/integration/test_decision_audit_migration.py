@@ -1,0 +1,108 @@
+"""Fixture tests for the forward-only decision-audit migration (version 3).
+
+AGENTS.md requires every schema step to ship with a fixture test that asserts
+row-for-row survival plus idempotency.  These tests run the real migration
+runner against SQLite (or PostgreSQL through ``READY_ROOM_TEST_DATABASE_URL``).
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import create_engine, inspect, text
+
+from app.adapters.persistence.sqlalchemy.migrations import run_additive_migrations
+from app.adapters.persistence.sqlalchemy.models import DecisionAuditRow
+
+
+def _ledger_versions(engine) -> list[int]:
+    with engine.begin() as connection:
+        rows = connection.execute(
+            text("SELECT version FROM schema_migrations ORDER BY version")
+        ).all()
+    return [row[0] for row in rows]
+
+
+def _audit_row(audit_id: str, squadron_id: str) -> dict[str, object]:
+    return {
+        "audit_id": audit_id,
+        "squadron_id": squadron_id,
+        "recorded_at": datetime(2026, 3, 10, 13, 0, 0),
+        "decision_type": "intent_routing",
+        "context_hash": "a" * 64,
+        "context_schema_version": "1",
+        "classification_ceiling": "INTERNAL",
+        "provider": "fake",
+        "provider_version": "1",
+        "contract_version": "1",
+        "confidence": 0.5,
+        "threshold": 0.5,
+        "policy_version": "1",
+        "timeout_seconds": 20.0,
+        "outcome": "DECIDED",
+        "abstention_reason": None,
+        "latency_ms": 1.0,
+        "correlation_id": "corr-1",
+        "excluded_fields": None,
+        "over_cap_fields": None,
+        "withheld_fields": None,
+        "resource_refs": None,
+    }
+
+
+def test_version_three_creates_the_audit_table_and_is_idempotent(database_url) -> None:
+    engine = create_engine(database_url)
+
+    first = run_additive_migrations(engine)
+    assert "table decision_audit_records" in first
+    assert _ledger_versions(engine) == [1, 2, 3]
+    assert "decision_audit_records" in inspect(engine).get_table_names()
+
+    second = run_additive_migrations(engine)
+    assert second == []
+    assert _ledger_versions(engine) == [1, 2, 3]
+
+
+def test_existing_rows_survive_the_migration(database_url) -> None:
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text("CREATE TABLE tasks (id VARCHAR(36) PRIMARY KEY, owner_id VARCHAR(64) NOT NULL)")
+        )
+        connection.execute(
+            text("INSERT INTO tasks (id, owner_id) VALUES ('task-1', 'operator-1')")
+        )
+
+    run_additive_migrations(engine)
+
+    with engine.begin() as connection:
+        rows = connection.execute(text("SELECT id, owner_id FROM tasks")).all()
+    assert rows == [("task-1", "operator-1")]
+
+
+def test_preexisting_audit_table_is_adopted_without_losing_rows(database_url) -> None:
+    engine = create_engine(database_url)
+    DecisionAuditRow.__table__.create(engine, checkfirst=True)
+    with engine.begin() as connection:
+        connection.execute(DecisionAuditRow.__table__.insert().values(**_audit_row("audit-1", "sq-1")))
+
+    run_additive_migrations(engine)
+
+    assert _ledger_versions(engine) == [1, 2, 3]
+    with engine.begin() as connection:
+        rows = connection.execute(
+            text("SELECT audit_id, squadron_id FROM decision_audit_records")
+        ).all()
+    assert rows == [("audit-1", "sq-1")]
+
+
+def test_migration_ledger_records_each_step_once(database_url) -> None:
+    engine = create_engine(database_url)
+    run_additive_migrations(engine)
+    run_additive_migrations(engine)
+
+    with engine.begin() as connection:
+        rows = connection.execute(
+            text("SELECT version, description FROM schema_migrations ORDER BY version")
+        ).all()
+    assert [row[0] for row in rows] == [1, 2, 3]
+    assert rows[2][1] == "Create the append-only decision audit record table"

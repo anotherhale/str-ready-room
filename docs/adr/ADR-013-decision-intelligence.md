@@ -166,6 +166,39 @@ survive restarts, and remain queryable without becoming an authority input.
 Until it lands, provenance is auditable per response but not retained by the
 application.
 
+#### Addendum — the store as built (Issue #166)
+
+The follow-up has landed, and the shapes it committed to are these.
+
+- **Record.** `DecisionAuditRecord` is a frozen domain dataclass: decision id,
+  squadron id, recorded-at instant, decision type, context hash and schema
+  version, classification ceiling, provider and contract versions, confidence,
+  threshold and policy version, timeout, outcome, abstention reason,
+  correlation id, latency, and the *names and reasons* of withheld or capped
+  context fields. It has no field for raw context, prompt text, secrets,
+  credentials, or a principal.
+- **Port.** `DecisionAuditPort` offers `append`, squadron-scoped `list` and
+  `count`, and `delete_recorded_before` for retention. There is no update path,
+  and `append` is idempotent on `decision_id`.
+- **Adapter and schema.** `SqlAlchemyDecisionAuditRepository` over
+  `decision_audit_records`, with `squadron_id`-leading indexes, added by the
+  forward-only migration version 3 (create-if-absent; no row is rewritten).
+- **Write path.** `DecisionAuditService` records after the evaluation is
+  finalised, resolving the squadron from the authenticated principal, with one
+  bounded retry that reuses the same `decision_id`. A failure never raises into
+  the decision path and never changes the outcome.
+- **Honest status.** The routing result reports `audit_status` as `persisted`,
+  `failed`, or `skipped_disabled`, with `audit_record_id` on success and a
+  bounded `audit_error` code on failure. Strict mode
+  (`READY_ROOM_DECISION_AUDIT_REQUIRED=true`) downgrades a failed write to an
+  `audit_unavailable` abstention rather than returning an unaudited decision.
+- **Read path.** `GET /api/jev/decisions/audit` requires `audit:read`
+  (administrator-only), filters by the principal's squadron in SQL, and pages
+  with bounded `limit`/`offset`. A record outside the caller's squadron is not
+  found.
+- **Not built.** No scheduler invokes retention yet, and the audit store is
+  still not an input to any decision, permission, or workflow.
+
 ## Consequences
 
 - ASK GOOSE can answer and propose with decisioning disabled; the routing field

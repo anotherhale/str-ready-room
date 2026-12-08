@@ -253,11 +253,17 @@ here. Keep this file current when a durable invariant or boundary changes.
   ASK GOOSE answers normally with it disabled, unconfigured, or failing. The
   first (and only) use case is advisory intent routing, which never selects a
   tool, query, filter, identity, or proposal type.
-- **Durable decision audit is not built yet.** Provenance is returned per
-  decision but not persisted. The audit contract (immutable record, append-only
-  port, failure semantics) landed under Issue #166; the persistence adapter,
-  migration, use-case wiring, and retrieval are outstanding. Do not describe
-  decisioning as durably audited until the adapter lands.
+- **Durable decision audit records evidence, never authority.** Issue #166
+  landed the immutable `DecisionAuditRecord`, the application-owned
+  `DecisionAuditPort`, a squadron-scoped append-only SQLAlchemy repository
+  (migration version 3), use-case wiring, and `GET /api/jev/decisions/audit`
+  behind `audit:read`. A write happens after evaluation, never raises into the
+  decision path, is idempotent on `decision_id`, and reports `persisted`,
+  `failed`, or `skipped_disabled` — the API never claims durable auditing when
+  persistence failed. Strict mode
+  (`READY_ROOM_DECISION_AUDIT_REQUIRED=true`) turns a failed write into an
+  `audit_unavailable` abstention, never into an allow. Retention has a port
+  method but no scheduler caller yet.
 - **TypeSafe JEV is blocked, not assumed.** No adapter exists; the authoritative
   contract is unverified. `typesafe`/`typesafe_jev`/`systemone` are configuration
   errors. Do not invent an OpenAI-compatible endpoint for it.

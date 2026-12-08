@@ -20,7 +20,11 @@ deferred.
 | Application | `app/application/dto/decisioning.py` | `DecisionPolicy`, `DecisionEvaluation`, `DecisionProvenance` |
 | Application | `app/application/services/decision_service.py` | Disabled/unsupported handling, provider call, validation, confidence gate, timing |
 | Application | `app/application/services/jev_decisions.py` | First use case: authorized intent routing + deterministic fallback |
+| Application | `app/application/services/decision_audit.py` | Audit write after evaluation, scoped read, failure status |
+| Domain | `app/domain/decisioning/audit.py` | Immutable `DecisionAuditRecord`, append-only invariants |
+| Application | `app/application/ports/decision_audit.py` | `DecisionAuditPort` (append, scoped list/count, retention) |
 | Infrastructure | `app/decisioning/providers/{base,fake,registry}.py` | Deterministic offline adapter and registry |
+| Infrastructure | `app/adapters/persistence/sqlalchemy/repositories.py` | `SqlAlchemyDecisionAuditRepository` over `decision_audit_records` |
 
 The decision core does not import authorization, persistence, FastAPI,
 SQLAlchemy, or any vendor SDK. `tests/architecture/test_decisioning_boundaries.py`
@@ -129,11 +133,12 @@ filtered by `squadron_id` resolved from the authenticated principal, never from
 a request field, and require `audit:read`. A record outside the caller's
 squadron is not found; it never confirms existence.
 
-**Status.** The domain record, application port, provenance mapping, and
-adversarial tests are implemented. The SQLAlchemy adapter, forward-only
-migration, use-case wiring, and API retrieval are the remaining work on
-Issue #166; until they land, provenance is still returned per decision but not
-retained by the application.
+**Status.** Issue #166 is implemented end to end: immutable record, port,
+squadron-scoped append-only SQLAlchemy repository, forward-only migration
+(version 3, `decision_audit_records`), use-case wiring with the failure
+semantics above, and `GET /api/jev/decisions/audit` behind `audit:read` with
+bounded paging. What remains is the retention maintenance caller (the port
+method exists, no scheduler invokes it) and independent review.
 
 ## Limitations
 
@@ -143,9 +148,9 @@ retained by the application.
 - The `fake` provider is deterministic and useful for tests and local demos; it
   is not an analyser and its confidence is a fixed input.
 - There is no evaluation harness or calibration data yet.
-- Provenance is returned per decision but is **not persisted** yet. A durable,
-  append-only decision audit store is tracked separately in
-  [Issue #166](https://github.com/anotherhale/str-ready-room/issues/166).
+- Provenance is returned per decision **and** retained durably when the audit
+  store is enabled (Issue #166). Retention has no scheduler caller yet, so
+  records accumulate until one is added.
 - TypeSafe JEV is **not implemented**. The authoritative service contract,
   authentication, and integration mechanism are unverified. Do not invent an
   OpenAI-compatible endpoint for it.

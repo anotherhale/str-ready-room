@@ -141,7 +141,8 @@ deferred.
    completeness) — contracts support them; only intent routing is wired and
    validated first.
 5. **Durable decision audit table** — provenance is recorded on the decision
-   result and API response; a migration/audit store is a later, separate change.
+   result and API response; a migration/audit store is tracked separately in
+   [Issue #166](https://github.com/anotherhale/str-ready-room/issues/166).
 6. **Frontend decision UI** — `/ask` returns routing provenance; displaying it
    is a small follow-up once the backend contract is reviewed.
 7. **Automatic proposal generation from decisions** — decisions remain advisory;
@@ -172,8 +173,11 @@ untouched):
 - An over-cap question is **withheld** (`OVER_CAP`), not silently truncated; the
   fake provider abstains when the approved state is empty, and the deterministic
   fallback still routes the question.
-- Verification: `417 passed` backend; `41 passed` frontend; frontend build
-  succeeded.
+- Verification after reconciliation: `421 passed` backend; `41 passed` frontend;
+  frontend build succeeded; repository-wide `ruff` and `mypy` clean.
+- PR #164 (`ai-dev`) was reconciled with `main`, its mypy/ruff failures were
+  fixed, and its CI is green. PR #165 remains the dependent decision-intelligence
+  change and does not rewrite #164.
 - TypeSafe JEV remains **blocked**: no authoritative contract was available, so
   no adapter was written. `typesafe`/`typesafe_jev`/`systemone` remain explicit
   configuration errors.
@@ -183,12 +187,16 @@ untouched):
 The implementation was re-inspected against the directive after the first
 commit. Findings and follow-up changes:
 
-- **Deadline gap closed.** The first cut bounded the decision's *shape* but not
-  its *time*. `DecisionRequest` now carries `timeout_seconds` (default 20 s,
-  bounded to 120 s), the adapter contract requires it to be honoured for
-  connection/read time, and `DecisionService` independently discards a late
-  answer as `PROVIDER_ERROR`. A bad setting fails at startup
-  (`READY_ROOM_DECISION_TIMEOUT_SECONDS`).
+- **Caller wait is now bounded, not just the answer.** `DecisionRequest` carries
+  `timeout_seconds` (default 20 s, bounded to 120 s). `DecisionService` invokes
+  `decide` in a daemon worker and waits at most that deadline, so a blocking
+  provider cannot hang the request; a worker that outlives the deadline cannot
+  change the completed evaluation and is discarded as `PROVIDER_ERROR`. In-flight
+  calls are capped at four so a hanging provider cannot spawn unbounded workers.
+  The adapter contract still requires the deadline for connection/read time, and
+  adapters must be thread-safe. A bad setting fails at startup
+  (`READY_ROOM_DECISION_TIMEOUT_SECONDS`). Tests cover a blocking provider, a
+  late worker, capacity exhaustion, and the invalid-limit case.
 - **Authority boundary is structural, not conventional.** Added architecture
   tests asserting the decision contract has no authority-shaped field, the port
   is one method wide (`decide`, `name`, `version`), and the decision core never
@@ -197,11 +205,13 @@ commit. Findings and follow-up changes:
   above-ceiling value is absent from the approved state and from the hash, and is
   named only in the exclusion list.
 - **No new dependencies.** The decisioning core remains stdlib-only.
-- **Lint/type status.** All decisioning modules and tests pass `ruff` and
-  `mypy`. Repository-wide `ruff`/`mypy` still report pre-existing issues in
-  PR #164 files (`ai/providers/fake.py`, `demo_squadron_seed.py`,
-  `jev_context.py`, `jev_conversation.py`, `repositories.py`); this branch does
-  not add to them and deliberately does not clean them up in the decisioning PR.
-- **Deferred, unchanged:** durable decision audit table, additional use cases,
-  frontend surfacing, and the TypeSafe JEV adapter. TypeSafe remains **blocked**
-  on an authoritative, tested service contract.
+- **Lint/type status is clean repository-wide.** The pre-existing mypy and ruff
+  failures were fixed on PR #164 before this branch merged it; decisioning adds
+  no suppressions and no new lint/type debt. `ruff check app tests` and
+  `mypy app` pass on the reconciled branch.
+- **Durable audit remains deferred.** Provenance is returned on each decision but
+  is not persisted; [Issue #166](https://github.com/anotherhale/str-ready-room/issues/166)
+  owns the append-only audit store and its retention/query rules.
+- **Deferred, unchanged:** additional use cases, frontend surfacing, and the
+  TypeSafe JEV adapter. TypeSafe remains **blocked** on an authoritative, tested
+  service contract.

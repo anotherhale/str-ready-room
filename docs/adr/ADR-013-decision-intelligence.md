@@ -89,10 +89,14 @@ starting point, not evidence. Every result records the threshold and
 `policy_version` used. Production thresholds require evaluation evidence.
 
 A decision is also time-bounded. `DecisionRequest.timeout_seconds` (default 20 s,
-bounded to 120 s) is the adapter's deadline, and `DecisionService` independently
-discards an answer that arrives after it as `PROVIDER_ERROR`. A slow provider
-therefore cannot become a stale decision; the adapter must still bound its own
-connection and read time, and the service's deadline check is defense in depth.
+bounded to 120 s) is the adapter's deadline. `DecisionService` enforces it for
+the caller: `decide` runs in a daemon worker and the service waits at most that
+deadline, so a blocking provider cannot hang the request. A worker that outlives
+the deadline can never change the completed evaluation; its answer is discarded
+as `PROVIDER_ERROR`. Concurrency is capped (four in-flight calls by default) so a
+hanging provider cannot spawn unbounded workers. The adapter must still bound its
+own connection and read time; this is defense in depth. Adapters may be invoked
+from a worker thread and must be thread-safe.
 
 ### 5. Context is minimized before transmission
 
@@ -148,6 +152,17 @@ belongs in `app/decisioning/providers/`, must honour
 `DecisionRequest.timeout_seconds` for connection and read time, must map
 timeouts and transport errors to `PROVIDER_ERROR`, and must pass conformance and
 live tests before this ADR's Phase 4 is marked complete.
+
+### 9. Durable decision audit is a follow-up (Issue #166)
+
+Provenance is currently returned on the decision result and API response; it is
+not persisted. A durable, append-only decision audit store is deliberately
+separate work tracked in
+[Issue #166](https://github.com/anotherhale/str-ready-room/issues/166). It must
+record the same bounded provenance (never raw context, secrets, or a principal),
+survive restarts, and remain queryable without becoming an authority input.
+Until it lands, provenance is auditable per response but not retained by the
+application.
 
 ## Consequences
 

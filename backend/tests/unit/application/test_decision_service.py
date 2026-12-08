@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
+
+import pytest
 
 from app.application.dto.decisioning import DecisionPolicy
 from app.application.services.decision_service import DecisionService
@@ -104,6 +108,27 @@ class _InvalidNameProvider(FakeDecisionProvider):
     @property
     def name(self) -> str:
         return "Invalid Name\n"
+
+
+class _BlockingProvider:
+    name = "blocking"
+    version = "1.0"
+
+    def __init__(self) -> None:
+        self.release = threading.Event()
+        self.finished = threading.Event()
+
+    def decide(self, request: DecisionRequest) -> Decision:
+        try:
+            self.release.wait(2.0)
+            return Decision(
+                kind=request.kind,
+                outcome=DecisionOutcome.DECIDED,
+                confidence=0.9,
+                choice="a",
+            )
+        finally:
+            self.finished.set()
 
 
 class _UncalledProvider:
@@ -291,6 +316,59 @@ def test_late_valid_answer_is_rejected_as_provider_error() -> None:
     assert not evaluation.is_decided
     assert evaluation.abstention_reason is AbstentionReason.PROVIDER_ERROR
     assert evaluation.latency_ms == 2000.0
+
+
+def test_blocking_provider_is_cut_off_at_the_deadline() -> None:
+    provider = _BlockingProvider()
+    service = DecisionService(provider, enabled=True, policy=DecisionPolicy())
+
+    started = time.monotonic()
+    evaluation = service.evaluate(_request(timeout_seconds=0.05))
+    elapsed = time.monotonic() - started
+    provider.release.set()
+
+    assert elapsed < 1.0
+    assert evaluation.abstention_reason is AbstentionReason.PROVIDER_ERROR
+
+
+def test_a_late_worker_cannot_change_a_completed_evaluation() -> None:
+    provider = _BlockingProvider()
+    service = DecisionService(provider, enabled=True, policy=DecisionPolicy())
+
+    evaluation = service.evaluate(_request(timeout_seconds=0.05))
+    assert evaluation.abstention_reason is AbstentionReason.PROVIDER_ERROR
+
+    provider.release.set()
+    assert provider.finished.wait(1.0)
+    assert evaluation.abstention_reason is AbstentionReason.PROVIDER_ERROR
+    assert evaluation.decision.outcome is DecisionOutcome.ABSTAINED
+
+
+def test_hanging_provider_exhausts_its_bounded_slots() -> None:
+    provider = _BlockingProvider()
+    service = DecisionService(
+        provider,
+        enabled=True,
+        policy=DecisionPolicy(),
+        max_concurrent_calls=1,
+    )
+
+    first = service.evaluate(_request(timeout_seconds=0.05))
+    second = service.evaluate(_request(timeout_seconds=0.05))
+    provider.release.set()
+
+    assert first.abstention_reason is AbstentionReason.PROVIDER_ERROR
+    assert second.abstention_reason is AbstentionReason.PROVIDER_ERROR
+
+
+def test_concurrency_limit_must_be_positive() -> None:
+    with pytest.raises(ValidationError):
+        DecisionService(
+            FakeDecisionProvider(),
+            enabled=True,
+            policy=DecisionPolicy(),
+            max_concurrent_calls=0,
+        )
 
 
 def test_status_reports_disabled_and_unconfigured_states() -> None:

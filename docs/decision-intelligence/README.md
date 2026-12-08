@@ -73,9 +73,13 @@ values are never hashed or recorded. `RESTRICTED` cannot be a ceiling.
 
 Every `DecisionRequest` carries `timeout_seconds`. An adapter must bound its own
 connection and read time to that deadline. Independently, `DecisionService`
-discards an answer that arrives after it as `PROVIDER_ERROR`, so a provider that
-ignores the deadline cannot turn a slow response into a stale decision. The
-deadline used is recorded in provenance as `timeout_seconds`.
+enforces the deadline for the caller: `decide` runs in a daemon worker and the
+service waits at most the configured deadline, so a blocking provider cannot hang
+the request. A worker that outlives the deadline cannot change the completed
+evaluation; its answer is discarded as `PROVIDER_ERROR`. Concurrency is capped
+(four in-flight calls by default) so a hanging provider cannot spawn unbounded
+workers. The deadline used is recorded in provenance as `timeout_seconds`.
+Adapters may be invoked from a worker thread and must be thread-safe.
 
 ## Limitations
 
@@ -85,6 +89,9 @@ deadline used is recorded in provenance as `timeout_seconds`.
 - The `fake` provider is deterministic and useful for tests and local demos; it
   is not an analyser and its confidence is a fixed input.
 - There is no evaluation harness or calibration data yet.
+- Provenance is returned per decision but is **not persisted** yet. A durable,
+  append-only decision audit store is tracked separately in
+  [Issue #166](https://github.com/anotherhale/str-ready-room/issues/166).
 - TypeSafe JEV is **not implemented**. The authoritative service contract,
   authentication, and integration mechanism are unverified. Do not invent an
   OpenAI-compatible endpoint for it.

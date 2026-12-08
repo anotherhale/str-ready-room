@@ -13,16 +13,20 @@ same rules apply to every provider:
    against the question that produced it; a failure is downgraded to an
    abstention.
 4. **Confidence below the application's threshold is an abstention.**
-5. **A late answer is an abstention.** The request carries a deadline; an answer
-   that arrives after it is stale, so it is discarded as ``PROVIDER_ERROR`` even
-   if it is otherwise valid. The adapter is expected to bound its own I/O, but
-   the service does not rely on that.
+5. **The caller's wait is bounded.** The provider runs in a daemon worker and
+   the service waits at most ``request.timeout_seconds``. A late answer is stale
+   and is discarded as ``PROVIDER_ERROR`` even if it is otherwise valid; a
+   worker that outlives the deadline can never change the returned evaluation.
+   Concurrency is capped so a hanging provider cannot spawn unbounded workers.
+   Adapters must still bound their own I/O; this is defense in depth.
 
 The service carries no authorization or persistence dependency.  It can only
 return advice; enforcement stays with the deterministic application paths.
 """
 from __future__ import annotations
 
+import queue
+import threading
 import time
 from collections.abc import Callable
 
@@ -46,6 +50,8 @@ from ..ports.decisioning import DecisionProvider
 #: Recorded when a provider cannot name itself in an identifier-shaped way.
 UNIDENTIFIED_PROVIDER = "unidentified"
 UNKNOWN_PROVIDER_VERSION = "unknown"
+#: A hanging provider may leave at most this many daemon workers behind.
+MAX_CONCURRENT_PROVIDER_CALLS = 4
 
 
 def _safe_provider_name(provider: DecisionProvider | None) -> str:
@@ -84,11 +90,15 @@ class DecisionService:
         enabled: bool,
         policy: DecisionPolicy,
         timer: Callable[[], float] = time.perf_counter,
+        max_concurrent_calls: int = MAX_CONCURRENT_PROVIDER_CALLS,
     ) -> None:
+        if max_concurrent_calls < 1:
+            raise ValidationError("max_concurrent_calls must be at least 1")
         self._provider = provider
         self._enabled = enabled
         self._policy = policy
         self._timer = timer
+        self._slots = threading.BoundedSemaphore(max_concurrent_calls)
 
     @property
     def provider_name(self) -> str:
@@ -131,25 +141,28 @@ class DecisionService:
         )
 
     def evaluate(self, request: DecisionRequest) -> DecisionEvaluation:
-        provider_name = _safe_provider_name(self._provider)
-        provider_version = _safe_provider_version(self._provider)
+        provider = self._provider
 
         if not self._enabled:
             return self._evaluation(
                 request,
                 Decision.abstain(request.kind, AbstentionReason.DISABLED),
                 latency_ms=0.0,
-                provider_name=provider_name,
-                provider_version=provider_version,
+                provider_name="none",
+                provider_version="none",
             )
-        if self._provider is None:
+        if provider is None:
             return self._evaluation(
                 request,
                 Decision.abstain(request.kind, AbstentionReason.DISABLED),
                 latency_ms=0.0,
-                provider_name=provider_name,
-                provider_version=provider_version,
+                provider_name="none",
+                provider_version="none",
             )
+
+        provider_name = _safe_provider_name(provider)
+        provider_version = _safe_provider_version(provider)
+
         if not self._policy.is_supported(request.kind):
             return self._evaluation(
                 request,
@@ -161,7 +174,7 @@ class DecisionService:
 
         started = self._timer()
         try:
-            raw = self._provider.decide(request)
+            raw = self._invoke(provider, request)
         except ValidationError:
             return self._evaluation(
                 request,
@@ -231,6 +244,34 @@ class DecisionService:
             provider_version=provider_version,
         )
 
+    def _invoke(self, provider: DecisionProvider, request: DecisionRequest) -> Decision:
+        if not self._slots.acquire(blocking=False):
+            raise TimeoutError("decision provider capacity is exhausted")
+
+        outcome: queue.Queue[Decision | BaseException] = queue.Queue(maxsize=1)
+
+        def run() -> None:
+            try:
+                outcome.put(provider.decide(request))
+            except BaseException as exc:  # noqa: BLE001 - transported to the caller
+                outcome.put(exc)
+            finally:
+                self._slots.release()
+
+        worker = threading.Thread(target=run, name="decision-provider", daemon=True)
+        try:
+            worker.start()
+        except BaseException:
+            self._slots.release()
+            raise
+        try:
+            result = outcome.get(timeout=request.timeout_seconds)
+        except queue.Empty as exc:
+            raise TimeoutError("decision provider exceeded its deadline") from exc
+        if isinstance(result, BaseException):
+            raise result
+        return result
+
     def _evaluation(
         self,
         request: DecisionRequest,
@@ -264,4 +305,9 @@ class DecisionService:
         return round((self._timer() - started) * 1000, 2)
 
 
-__all__ = ["DecisionService", "UNIDENTIFIED_PROVIDER", "UNKNOWN_PROVIDER_VERSION"]
+__all__ = [
+    "DecisionService",
+    "MAX_CONCURRENT_PROVIDER_CALLS",
+    "UNIDENTIFIED_PROVIDER",
+    "UNKNOWN_PROVIDER_VERSION",
+]

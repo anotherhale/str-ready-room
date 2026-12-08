@@ -231,9 +231,13 @@ here. Keep this file current when a durable invariant or boundary changes.
 - **The application owns acceptance.** The provider reports uncalibrated
   confidence; `DecisionPolicy` owns per-kind thresholds and a policy version.
   Every decision records the threshold and policy version used.
-- **A decision is time-bounded.** `DecisionRequest.timeout_seconds` (default
-  20 s, max 120 s) is the adapter's deadline; `DecisionService` discards a late
-  answer as `PROVIDER_ERROR`, so a slow provider cannot become a stale decision.
+- **A decision bounds the caller's wait.** `DecisionRequest.timeout_seconds`
+  (default 20 s, max 120 s) is the adapter's deadline. `DecisionService` invokes
+  `decide` in a daemon worker and waits at most that deadline; a worker that
+  outlives it cannot change the completed evaluation and is discarded as
+  `PROVIDER_ERROR`. In-flight calls are capped, and adapters may run off the
+  caller thread, so they must be thread-safe. A slow provider can never become a
+  stale decision or hang the request.
 - **Context is minimized before transmission.** `ContextEnvelope` withholds
   fields above the classification ceiling and over the value cap, names them
   with reasons, and hashes only permitted fields. **A hash is not
@@ -244,6 +248,9 @@ here. Keep this file current when a durable invariant or boundary changes.
   ASK GOOSE answers normally with it disabled, unconfigured, or failing. The
   first (and only) use case is advisory intent routing, which never selects a
   tool, query, filter, identity, or proposal type.
+- **Durable decision audit is not built yet.** Provenance is returned per
+  decision but not persisted; the append-only audit store is tracked separately
+  in Issue #166. Do not describe decisioning as durably audited until it lands.
 - **TypeSafe JEV is blocked, not assumed.** No adapter exists; the authoritative
   contract is unverified. `typesafe`/`typesafe_jev`/`systemone` are configuration
   errors. Do not invent an OpenAI-compatible endpoint for it.

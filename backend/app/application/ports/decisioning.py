@@ -13,9 +13,12 @@ because a third-party client can always fail in a way its adapter did not
 anticipate.
 
 The request carries ``timeout_seconds``.  An adapter must bound its own
-connection and read time to that deadline; the service additionally discards an
-answer that arrives late, so a provider that ignores the deadline cannot turn a
-slow response into a stale decision.
+connection and read time to that deadline; the service additionally enforces the
+deadline by invoking ``decide`` in a daemon worker and discarding an answer that
+arrives late, so a provider that ignores the deadline cannot turn a slow
+response into a stale decision.  Adapters may therefore be called from a worker
+thread and must be thread-safe; they must not depend on caller thread-local
+state.
 """
 from __future__ import annotations
 

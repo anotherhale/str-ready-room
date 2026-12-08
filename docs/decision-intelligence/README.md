@@ -81,6 +81,49 @@ evaluation; its answer is discarded as `PROVIDER_ERROR`. Concurrency is capped
 workers. The deadline used is recorded in provenance as `timeout_seconds`.
 Adapters may be invoked from a worker thread and must be thread-safe.
 
+## Durable decision audit (Issue #166)
+
+The audit store is evidence, not authority. It records the same bounded
+provenance the API returns and has nowhere to put raw context, prompt text,
+secrets, credentials, or a principal. A decision is never re-run, changed, or
+authorized from an audit record.
+
+**Append-only contract.** `DecisionAuditRecord` is frozen and has no mutator.
+The `DecisionAuditPort` exposes `append`, scoped `list`/`count`, and
+`delete_recorded_before` only. Retention removes whole records older than a
+configured window; it never rewrites one. `append` is idempotent on
+`decision_id`, so a retried write returns the stored record instead of creating
+a duplicate.
+
+**Audit-write failure semantics** (design gate, decided before implementation):
+
+- A provider response is not a completed application evaluation, and neither is
+  an evaluation whose audit record failed to persist.
+- Audit persistence happens **after** the evaluation is finalised. Its failure
+  never changes the decision, the abstention reason, task state, or authority.
+- The decision response reports `audit_state`: `persisted`, `failed`, or
+  `unavailable`. A failed or unavailable write is never reported as persisted,
+  and a record is never silently dropped.
+- The response still returns the in-band provenance, so the caller can explain
+  the decision even when the durable write failed.
+- `failed` is retryable by appending the same `decision_id`; the adapter
+  deduplicates. There is no in-process retry queue in this release.
+- `unavailable` covers a disabled or unconfigured store. ASK GOOSE keeps
+  answering, exactly as it does when decisioning itself is disabled.
+- A failed audit write is logged as a structured `decision_audit_write_failed`
+  event. It is an operational signal, not an authorization or workflow gate.
+
+**Tenant scope.** Records carry `squadron_id` and `recorded_at`. Reads are
+filtered by `squadron_id` resolved from the authenticated principal, never from
+a request field, and require `audit:read`. A record outside the caller's
+squadron is not found; it never confirms existence.
+
+**Status.** The domain record, application port, provenance mapping, and
+adversarial tests are implemented. The SQLAlchemy adapter, forward-only
+migration, use-case wiring, and API retrieval are the remaining work on
+Issue #166; until they land, provenance is still returned per decision but not
+retained by the application.
+
 ## Limitations
 
 - Only one decision use case is wired: intent routing. Work classification,

@@ -254,8 +254,10 @@ here. Keep this file current when a durable invariant or boundary changes.
   first (and only) use case is advisory intent routing, which never selects a
   tool, query, filter, identity, or proposal type.
 - **Durable decision audit is not built yet.** Provenance is returned per
-  decision but not persisted; the append-only audit store is tracked separately
-  in Issue #166. Do not describe decisioning as durably audited until it lands.
+  decision but not persisted. The audit contract (immutable record, append-only
+  port, failure semantics) landed under Issue #166; the persistence adapter,
+  migration, use-case wiring, and retrieval are outstanding. Do not describe
+  decisioning as durably audited until the adapter lands.
 - **TypeSafe JEV is blocked, not assumed.** No adapter exists; the authoritative
   contract is unverified. `typesafe`/`typesafe_jev`/`systemone` are configuration
   errors. Do not invent an OpenAI-compatible endpoint for it.

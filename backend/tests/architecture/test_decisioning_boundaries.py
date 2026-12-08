@@ -56,7 +56,7 @@ def _iter_modules(*parts: str):
 
 
 def test_decisioning_domain_is_pure_stdlib() -> None:
-    allowed = ("hashlib", "json", "re", "dataclasses", "enum", "typing", "__future__")
+    allowed = ("hashlib", "json", "re", "dataclasses", "datetime", "enum", "math", "typing", "__future__")
     offenders = []
     for path in _iter_modules("domain", "decisioning"):
         for module in _imported_modules(path):
@@ -193,3 +193,26 @@ def test_decision_core_does_not_import_the_conversational_port() -> None:
             if "ports.ai" in module or module == "ai":
                 offenders.append(f"{relative} imports {module}")
     assert not offenders, offenders
+
+
+def test_decision_audit_port_is_append_only() -> None:
+    """An adapter must not be able to rewrite history in place."""
+    from app.application.ports.decision_audit import DecisionAuditPort
+
+    members = {name for name in dir(DecisionAuditPort) if not name.startswith("_")}
+
+    assert members == {"append", "list", "count", "delete_recorded_before"}
+
+
+def test_decision_audit_port_cannot_reach_infrastructure() -> None:
+    port = APP / "application" / "ports" / "decision_audit.py"
+    unexpected = {
+        module
+        for module in _imported_modules(port)
+        if not any(
+            module == prefix or module.startswith(prefix + ".")
+            for prefix in ("...domain.decisioning.audit", "datetime", "typing", "__future__")
+        )
+    }
+
+    assert not unexpected, f"audit port has unexpected imports: {sorted(unexpected)}"

@@ -53,6 +53,16 @@ The following are invariants:
   only Jev. A deployment that needs fail-closed auditing needs an explicit
   operator policy; it is not assumed here.
 
+### When no record is written
+
+Every completed evaluation is recorded, including an abstention caused by a
+provider error, a timeout, malformed output, low confidence, insufficient
+context, or an explicit refusal. Exactly one case produces no record: the
+decision feature is disabled or no provider is configured
+(`provider_name == "none"`). No evaluation happened in that case — the
+deterministic fallback answered the question — so there is nothing to record.
+The store therefore contains evaluations, not requests.
+
 ### Idempotency
 
 `append` is keyed by `audit_id`. Appending the same record twice returns the

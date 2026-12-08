@@ -100,6 +100,7 @@ def test_intent_endpoint_returns_provenance_and_deterministic_fallback(client):
     provenance = body["provenance"]
     assert provenance["policy_version"] == "1.0"
     assert provenance["threshold"] == 0.5
+    assert provenance["timeout_seconds"] == 20.0
     assert provenance["contract_version"] == "1.0"
     assert provenance["context_schema_version"] == "1.0"
     assert provenance["classification_ceiling"] == "internal"

@@ -81,9 +81,18 @@ The provider reports `confidence` in `[0, 1]`; the application owns the
 threshold. `DecisionPolicy` resolves a threshold per `DecisionKind`, with a
 configurable default (`READY_ROOM_DECISION_MIN_CONFIDENCE`) and per-kind
 overrides (`READY_ROOM_DECISION_THRESHOLDS`, JSON keyed by decision kind).
+`supported_kinds` is deny-by-default: it contains only `INTENT_ROUTING` until a
+new use case deliberately opts its kind in, so defining a contract kind does not
+silently enable it.
 Provider confidence is treated as **uncalibrated**: the shipped default is a
 starting point, not evidence. Every result records the threshold and
 `policy_version` used. Production thresholds require evaluation evidence.
+
+A decision is also time-bounded. `DecisionRequest.timeout_seconds` (default 20 s,
+bounded to 120 s) is the adapter's deadline, and `DecisionService` independently
+discards an answer that arrives after it as `PROVIDER_ERROR`. A slow provider
+therefore cannot become a stale decision; the adapter must still bound its own
+connection and read time, and the service's deadline check is defense in depth.
 
 ### 5. Context is minimized before transmission
 
@@ -109,8 +118,9 @@ by the field cap; a question over the cap is withheld and named, not truncated.
 
 `DecisionProvenance` records: decision type, context hash, schema and ceiling,
 provider and version, contract version, confidence, threshold, policy version,
-outcome, abstention reason, latency, correlation id, excluded and over-cap field
-names with their withholding reasons, and application resource references. It
+deadline, outcome, abstention reason, latency, correlation id, excluded and
+over-cap field names with their withholding reasons, and application resource
+references. It
 never records field values, message text, secrets, or a principal.
 
 ### 7. First use case: intent routing
@@ -134,8 +144,10 @@ integration mechanism have not been verified; inventing an OpenAI-compatible
 chat endpoint would violate the governing principle. `typesafe`,
 `typesafe_jev`, and `systemone` are explicit configuration errors with a message
 that the contract is unverified. When access and documentation exist, the adapter
-belongs in `app/decisioning/providers/` and must pass conformance and live tests
-before this ADR's Phase 4 is marked complete.
+belongs in `app/decisioning/providers/`, must honour
+`DecisionRequest.timeout_seconds` for connection and read time, must map
+timeouts and transport errors to `PROVIDER_ERROR`, and must pass conformance and
+live tests before this ADR's Phase 4 is marked complete.
 
 ## Consequences
 

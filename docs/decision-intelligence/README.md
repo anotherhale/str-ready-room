@@ -38,10 +38,15 @@ separately and is unaffected.
 | `READY_ROOM_DECISION_POLICY_VERSION` | `1.0` | Recorded on every decision. Bump when thresholds or acceptance rules change. |
 | `READY_ROOM_DECISION_MIN_CONFIDENCE` | `0.5` | Default acceptance threshold. A provider result below it abstains with `LOW_CONFIDENCE`. |
 | `READY_ROOM_DECISION_THRESHOLDS` | `{}` | JSON object keyed by decision kind, e.g. `{"intent_routing": 0.7}`. Overrides the default per kind. |
+| `READY_ROOM_DECISION_TIMEOUT_SECONDS` | `20` | Per-request deadline, bounded to `0 < t ≤ 120`. A bad value fails at startup. |
 
 Provider confidence is **uncalibrated**. Do not treat the default threshold as
 evidence of quality; establish per-kind thresholds with an evaluation set before
 claiming production readiness.
+
+`DecisionPolicy.supported_kinds` is deny-by-default and contains only
+`intent_routing`. Defining a new `DecisionKind` does not enable it; the use case
+must opt its kind into the policy.
 
 ## API
 
@@ -64,6 +69,14 @@ context, task rows, or documents. A question over the cap is withheld and named
 (`OVER_CAP`), not truncated. Withheld fields are named with a reason; their
 values are never hashed or recorded. `RESTRICTED` cannot be a ceiling.
 
+## Deadlines
+
+Every `DecisionRequest` carries `timeout_seconds`. An adapter must bound its own
+connection and read time to that deadline. Independently, `DecisionService`
+discards an answer that arrives after it as `PROVIDER_ERROR`, so a provider that
+ignores the deadline cannot turn a slow response into a stale decision. The
+deadline used is recorded in provenance as `timeout_seconds`.
+
 ## Limitations
 
 - Only one decision use case is wired: intent routing. Work classification,
@@ -82,7 +95,9 @@ values are never hashed or recorded. `RESTRICTED` cannot be a ceiling.
 cd backend && python -m pytest -q
 ```
 
-New coverage: domain contracts and envelope, decision service failure/abstention
-paths, fake adapter and registry, architecture/security boundaries, and an
-end-to-end API test proving ASK GOOSE still answers when decisioning is disabled,
-unconfigured, or failing.
+New coverage: domain contracts and envelope (including deadline bounds), decision
+service failure/abstention and late-answer paths, a recording provider proving
+above-ceiling context never reaches the wire, fake adapter and registry,
+architecture/security boundaries (including a structural check that the decision
+contract has no authority field), and an end-to-end API test proving ASK GOOSE
+still answers when decisioning is disabled, unconfigured, or failing.

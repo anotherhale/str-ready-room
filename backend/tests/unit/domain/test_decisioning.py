@@ -10,6 +10,8 @@ from app.domain.decisioning.context import (
     WithholdingReason,
 )
 from app.domain.decisioning.decision import (
+    DEFAULT_TIMEOUT_SECONDS,
+    MAX_TIMEOUT_SECONDS,
     AbstentionReason,
     Decision,
     DecisionKind,
@@ -183,3 +185,26 @@ def test_from_context_records_envelope_metadata() -> None:
     assert request.context_schema_version == "1.0"
     assert request.classification_ceiling == "internal"
     assert request.contract_version == "1.0"
+
+
+def test_timeout_defaults_and_can_be_set_per_request() -> None:
+    envelope = ContextEnvelope.from_candidates([("question", DataClassification.INTERNAL, "which?")])
+
+    assert _request().timeout_seconds == DEFAULT_TIMEOUT_SECONDS
+    request = DecisionRequest.from_context(
+        DecisionKind.INTENT_ROUTING, envelope, candidates=("a",), timeout_seconds=2.5
+    )
+    assert request.timeout_seconds == 2.5
+
+
+def test_timeout_is_bounded() -> None:
+    envelope = ContextEnvelope.from_candidates([("question", DataClassification.INTERNAL, "which?")])
+
+    for bad in (0, -1, MAX_TIMEOUT_SECONDS + 1, True):
+        with pytest.raises(ValidationError, match="timeout_seconds"):
+            DecisionRequest(
+                kind=DecisionKind.INTENT_ROUTING,
+                context_hash=envelope.context_hash,
+                candidates=("a",),
+                timeout_seconds=bad,  # type: ignore[arg-type]
+            )

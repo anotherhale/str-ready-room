@@ -306,6 +306,7 @@ export interface JevDecisionProvenance {
   confidence: number;
   threshold: number;
   policy_version: string;
+  timeout_seconds: number;
   outcome: string;
   abstention_reason: string | null;
   latency_ms: number;

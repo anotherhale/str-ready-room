@@ -15,6 +15,7 @@ from .context import (
 )
 from .decision import (
     DECISION_CONTRACT_VERSION,
+    DEFAULT_TIMEOUT_SECONDS,
     MAX_CANDIDATE_LENGTH,
     MAX_CANDIDATES,
     MAX_CORRELATION_LENGTH,
@@ -23,6 +24,7 @@ from .decision import (
     MAX_RATIONALE_LENGTH,
     MAX_RESOURCE_REF_LENGTH,
     MAX_RESOURCE_REFS,
+    MAX_TIMEOUT_SECONDS,
     AbstentionReason,
     Decision,
     DecisionKind,
@@ -37,6 +39,7 @@ __all__ = [
     "CONTEXT_SCHEMA_VERSION",
     "DECISION_CONTRACT_VERSION",
     "DEFAULT_CEILING",
+    "DEFAULT_TIMEOUT_SECONDS",
     "MAX_APPROVED_STATE_LENGTH",
     "MAX_CANDIDATES",
     "MAX_CANDIDATE_LENGTH",
@@ -48,6 +51,7 @@ __all__ = [
     "MAX_RATIONALE_LENGTH",
     "MAX_RESOURCE_REFS",
     "MAX_RESOURCE_REF_LENGTH",
+    "MAX_TIMEOUT_SECONDS",
     "AbstentionReason",
     "ApprovedState",
     "ContextEnvelope",

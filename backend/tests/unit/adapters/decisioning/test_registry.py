@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError as PydanticValidationError
 
 from app.config import Settings
 from app.decisioning.providers.fake import FakeDecisionProvider
@@ -28,3 +29,12 @@ def test_registry_rejects_unknown_provider() -> None:
 def test_unverified_typesafe_is_a_configuration_error_not_an_adapter(name: str) -> None:
     with pytest.raises(ValueError, match="contract has not been verified"):
         build_decision_provider(Settings(decision_provider=name))
+
+
+def test_decision_timeout_is_bounded_at_startup() -> None:
+    assert Settings().decision_timeout_seconds == 20.0
+
+    with pytest.raises(PydanticValidationError):
+        Settings(decision_timeout_seconds=0)
+    with pytest.raises(PydanticValidationError):
+        Settings(decision_timeout_seconds=121)

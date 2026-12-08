@@ -172,8 +172,36 @@ untouched):
 - An over-cap question is **withheld** (`OVER_CAP`), not silently truncated; the
   fake provider abstains when the approved state is empty, and the deterministic
   fallback still routes the question.
-- Verification: `404 passed` backend; `41 passed` frontend; frontend build
-  succeeded. See the PR description for the exact commands.
+- Verification: `417 passed` backend; `41 passed` frontend; frontend build
+  succeeded.
 - TypeSafe JEV remains **blocked**: no authoritative contract was available, so
   no adapter was written. `typesafe`/`typesafe_jev`/`systemone` remain explicit
   configuration errors.
+
+## 8. Audit addendum
+
+The implementation was re-inspected against the directive after the first
+commit. Findings and follow-up changes:
+
+- **Deadline gap closed.** The first cut bounded the decision's *shape* but not
+  its *time*. `DecisionRequest` now carries `timeout_seconds` (default 20 s,
+  bounded to 120 s), the adapter contract requires it to be honoured for
+  connection/read time, and `DecisionService` independently discards a late
+  answer as `PROVIDER_ERROR`. A bad setting fails at startup
+  (`READY_ROOM_DECISION_TIMEOUT_SECONDS`).
+- **Authority boundary is structural, not conventional.** Added architecture
+  tests asserting the decision contract has no authority-shaped field, the port
+  is one method wide (`decide`, `name`, `version`), and the decision core never
+  imports the conversational port.
+- **Context minimisation is tested at the wire.** A recording provider proves an
+  above-ceiling value is absent from the approved state and from the hash, and is
+  named only in the exclusion list.
+- **No new dependencies.** The decisioning core remains stdlib-only.
+- **Lint/type status.** All decisioning modules and tests pass `ruff` and
+  `mypy`. Repository-wide `ruff`/`mypy` still report pre-existing issues in
+  PR #164 files (`ai/providers/fake.py`, `demo_squadron_seed.py`,
+  `jev_context.py`, `jev_conversation.py`, `repositories.py`); this branch does
+  not add to them and deliberately does not clean them up in the decisioning PR.
+- **Deferred, unchanged:** durable decision audit table, additional use cases,
+  frontend surfacing, and the TypeSafe JEV adapter. TypeSafe remains **blocked**
+  on an authoritative, tested service contract.

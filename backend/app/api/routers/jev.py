@@ -33,6 +33,7 @@ def _provenance_response(provenance: DecisionProvenance) -> JevDecisionProvenanc
         confidence=provenance.confidence,
         threshold=provenance.threshold,
         policy_version=provenance.policy_version,
+        timeout_seconds=provenance.timeout_seconds,
         outcome=provenance.outcome,
         abstention_reason=provenance.abstention_reason,
         latency_ms=provenance.latency_ms,

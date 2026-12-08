@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     decision_provider: str = "fake"
     decision_policy_version: str = "1.0"
     decision_min_confidence: float = 0.5
+    #: Bounded to the domain contract's maximum (MAX_TIMEOUT_SECONDS); a bad
+    #: value fails at startup rather than on the first question.
+    decision_timeout_seconds: float = Field(default=20.0, gt=0, le=120.0)
     decision_thresholds: dict[str, float] = Field(default_factory=dict)
 
     # --- calendar integration (enabled by default; opt out with "none") ---

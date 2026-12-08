@@ -16,7 +16,11 @@ from __future__ import annotations
 
 from ...domain.authorization.permissions import Permission
 from ...domain.decisioning.context import ContextEnvelope, DataClassification
-from ...domain.decisioning.decision import DecisionKind, DecisionRequest
+from ...domain.decisioning.decision import (
+    DEFAULT_TIMEOUT_SECONDS,
+    DecisionKind,
+    DecisionRequest,
+)
 from ...domain.shared.errors import AuthorizationError, ValidationError
 from ..dto.decisioning import DecisionEvaluation
 from ..dto.jev import IntentRouting
@@ -65,10 +69,13 @@ class JevDecisionService:
         decisions: DecisionService,
         authorizer: AuthorizationPort,
         ids: IdGenerator,
+        *,
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     ) -> None:
         self._decisions = decisions
         self._authorizer = authorizer
         self._ids = ids
+        self._timeout_seconds = timeout_seconds
 
     @property
     def decisions(self) -> DecisionService:
@@ -95,6 +102,7 @@ class JevDecisionService:
             envelope,
             candidates=INTENT_CANDIDATES,
             correlation_id=self._ids.new_id(),
+            timeout_seconds=self._timeout_seconds,
         )
         evaluation = self._decisions.evaluate(request)
         return self._routing(cleaned, evaluation)

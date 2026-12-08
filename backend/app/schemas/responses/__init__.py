@@ -311,6 +311,7 @@ class JevDecisionProvenanceResponse(BaseModel):
     confidence: float
     threshold: float
     policy_version: str
+    timeout_seconds: float
     outcome: str
     abstention_reason: str | None
     latency_ms: float

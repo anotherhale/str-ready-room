@@ -89,7 +89,12 @@ def build_container(settings: Settings | None = None) -> Container:
         enabled=settings.decision_enabled,
         policy=_build_decision_policy(settings),
     )
-    jev_decision_service = JevDecisionService(decision_service, authorizer, ids)
+    jev_decision_service = JevDecisionService(
+        decision_service,
+        authorizer,
+        ids,
+        timeout_seconds=settings.decision_timeout_seconds,
+    )
 
     calendar_provider = build_calendar_provider(settings)
     mailbox_provider = build_mailbox_provider(settings)

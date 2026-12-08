@@ -8,6 +8,7 @@ from app.application.services.decision_service import DecisionService
 from app.decisioning.providers.fake import FakeDecisionProvider
 from app.domain.decisioning.context import ContextEnvelope, DataClassification
 from app.domain.decisioning.decision import (
+    DEFAULT_TIMEOUT_SECONDS,
     AbstentionReason,
     Decision,
     DecisionKind,
@@ -24,12 +25,37 @@ def _envelope(*, secret: bool = False) -> ContextEnvelope:
     return ContextEnvelope.from_candidates(candidates)
 
 
-def _request(*, kind: DecisionKind = DecisionKind.INTENT_ROUTING, secret: bool = False) -> DecisionRequest:
+def _request(
+    *,
+    kind: DecisionKind = DecisionKind.INTENT_ROUTING,
+    secret: bool = False,
+    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+) -> DecisionRequest:
     return DecisionRequest.from_context(
         kind,
         _envelope(secret=secret),
         candidates=("a", "b") if kind.is_choice else (),
+        timeout_seconds=timeout_seconds,
     )
+
+
+class _RecordingProvider:
+    """Captures the request exactly as the provider would receive it."""
+
+    name = "recording"
+    version = "1.0"
+
+    def __init__(self) -> None:
+        self.seen: DecisionRequest | None = None
+
+    def decide(self, request: DecisionRequest) -> Decision:
+        self.seen = request
+        return Decision(
+            kind=request.kind,
+            outcome=DecisionOutcome.DECIDED,
+            confidence=0.9,
+            choice="a",
+        )
 
 
 class _RaisingProvider:
@@ -124,14 +150,15 @@ def test_disabled_never_calls_the_provider() -> None:
 
 def test_unsupported_kind_abstains_without_calling_the_provider() -> None:
     provider = _UncalledProvider()
-    policy = DecisionPolicy(supported_kinds=frozenset({DecisionKind.INTENT_ROUTING}))
 
-    evaluation = _service(provider, policy=policy).evaluate(
-        _request(kind=DecisionKind.RELEVANCE)
-    )
+    evaluation = _service(provider).evaluate(_request(kind=DecisionKind.RELEVANCE))
 
     assert evaluation.abstention_reason is AbstentionReason.UNSUPPORTED_DECISION
     assert provider.calls == 0
+
+
+def test_only_the_wired_use_case_is_supported_by_default() -> None:
+    assert DecisionPolicy().supported_kinds == frozenset({DecisionKind.INTENT_ROUTING})
 
 
 def test_provider_exception_becomes_provider_error() -> None:
@@ -180,7 +207,8 @@ def test_an_unusable_provider_name_is_recorded_as_unidentified() -> None:
 
 def test_thresholds_are_per_decision_kind() -> None:
     policy = DecisionPolicy(
-        thresholds={DecisionKind.INTENT_ROUTING: 0.95, DecisionKind.RELEVANCE: 0.4}
+        thresholds={DecisionKind.INTENT_ROUTING: 0.95, DecisionKind.RELEVANCE: 0.4},
+        supported_kinds=frozenset({DecisionKind.INTENT_ROUTING, DecisionKind.RELEVANCE}),
     )
     provider = FakeDecisionProvider(confidence=0.5)
 
@@ -204,6 +232,7 @@ def test_provenance_never_contains_withheld_context_values() -> None:
     assert evaluation.provenance().withheld_fields[0].name == "note"
     assert evaluation.provenance().withheld_fields[0].reason.value == "above_ceiling"
     assert evaluation.provenance().decision_type == "intent_routing"
+    assert evaluation.provenance().timeout_seconds == DEFAULT_TIMEOUT_SECONDS
 
 
 def test_latency_is_recorded() -> None:
@@ -218,6 +247,50 @@ def test_latency_is_recorded() -> None:
     evaluation = service.evaluate(_request())
 
     assert evaluation.latency_ms == 250.0
+
+
+def test_above_ceiling_context_never_reaches_the_provider() -> None:
+    provider = _RecordingProvider()
+
+    evaluation = _service(provider).evaluate(_request(secret=True))
+
+    assert provider.seen is not None
+    assert provider.seen.state == "question: which intent?"
+    assert "codeword-blue" not in provider.seen.state
+    assert provider.seen.context_hash.digest == _request(secret=False).context_hash.digest
+    assert "note" in provider.seen.excluded_context_fields
+    assert evaluation.is_decided
+
+
+def test_answer_within_the_deadline_is_accepted() -> None:
+    ticks = iter([0.0, 0.5])
+    service = DecisionService(
+        FakeDecisionProvider(confidence=0.9),
+        enabled=True,
+        policy=DecisionPolicy(),
+        timer=lambda: next(ticks),
+    )
+
+    evaluation = service.evaluate(_request(timeout_seconds=1.0))
+
+    assert evaluation.is_decided
+    assert evaluation.latency_ms == 500.0
+
+
+def test_late_valid_answer_is_rejected_as_provider_error() -> None:
+    ticks = iter([0.0, 2.0])
+    service = DecisionService(
+        FakeDecisionProvider(confidence=0.9),
+        enabled=True,
+        policy=DecisionPolicy(),
+        timer=lambda: next(ticks),
+    )
+
+    evaluation = service.evaluate(_request(timeout_seconds=1.0))
+
+    assert not evaluation.is_decided
+    assert evaluation.abstention_reason is AbstentionReason.PROVIDER_ERROR
+    assert evaluation.latency_ms == 2000.0
 
 
 def test_status_reports_disabled_and_unconfigured_states() -> None:

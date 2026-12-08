@@ -13,6 +13,10 @@ same rules apply to every provider:
    against the question that produced it; a failure is downgraded to an
    abstention.
 4. **Confidence below the application's threshold is an abstention.**
+5. **A late answer is an abstention.** The request carries a deadline; an answer
+   that arrives after it is stale, so it is discarded as ``PROVIDER_ERROR`` even
+   if it is otherwise valid. The adapter is expected to bound its own I/O, but
+   the service does not rely on that.
 
 The service carries no authorization or persistence dependency.  It can only
 return advice; enforcement stays with the deterministic application paths.
@@ -196,6 +200,15 @@ class DecisionService:
                 provider_version=provider_version,
             )
 
+        if latency_ms > request.timeout_seconds * 1000:
+            return self._evaluation(
+                request,
+                Decision.abstain(request.kind, AbstentionReason.PROVIDER_ERROR),
+                latency_ms=latency_ms,
+                provider_name=provider_name,
+                provider_version=provider_version,
+            )
+
         threshold = self._policy.threshold_for(request.kind)
         if raw.outcome is DecisionOutcome.DECIDED and raw.confidence < threshold:
             return self._evaluation(
@@ -240,6 +253,7 @@ class DecisionService:
             latency_ms=latency_ms,
             threshold=self._policy.threshold_for(request.kind),
             policy_version=self._policy.policy_version,
+            timeout_seconds=request.timeout_seconds,
             excluded_context_fields=request.excluded_context_fields,
             over_cap_context_fields=request.over_cap_context_fields,
             withheld_context_fields=request.withheld_fields,

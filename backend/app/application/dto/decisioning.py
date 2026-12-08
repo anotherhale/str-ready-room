@@ -33,7 +33,11 @@ class DecisionPolicy:
     thresholds: Mapping[DecisionKind, float] = field(default_factory=dict)
     default_threshold: float = DEFAULT_MIN_CONFIDENCE
     policy_version: str = DEFAULT_POLICY_VERSION
-    supported_kinds: frozenset[DecisionKind] = field(default_factory=lambda: frozenset(DecisionKind))
+    #: Deny-by-default: a decision kind must be opted in by policy.  Only the
+    #: wired use case is enabled until a new one is deliberately added.
+    supported_kinds: frozenset[DecisionKind] = field(
+        default_factory=lambda: frozenset({DecisionKind.INTENT_ROUTING})
+    )
 
     def __post_init__(self) -> None:
         if not isinstance(self.policy_version, str) or not self.policy_version.strip():
@@ -81,6 +85,7 @@ class DecisionProvenance:
     confidence: float
     threshold: float
     policy_version: str
+    timeout_seconds: float
     outcome: str
     abstention_reason: str | None
     latency_ms: float
@@ -102,6 +107,7 @@ class DecisionProvenance:
             "confidence": self.confidence,
             "threshold": self.threshold,
             "policy_version": self.policy_version,
+            "timeout_seconds": self.timeout_seconds,
             "outcome": self.outcome,
             "abstention_reason": self.abstention_reason,
             "latency_ms": self.latency_ms,
@@ -132,6 +138,7 @@ class DecisionEvaluation:
     latency_ms: float
     threshold: float
     policy_version: str
+    timeout_seconds: float
     excluded_context_fields: tuple[str, ...] = ()
     over_cap_context_fields: tuple[str, ...] = ()
     withheld_context_fields: tuple[WithheldField, ...] = ()
@@ -169,6 +176,7 @@ class DecisionEvaluation:
             confidence=self.confidence,
             threshold=self.threshold,
             policy_version=self.policy_version,
+            timeout_seconds=self.timeout_seconds,
             outcome=self.decision.outcome.value,
             abstention_reason=(
                 self.abstention_reason.value if self.abstention_reason is not None else None

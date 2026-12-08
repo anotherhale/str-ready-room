@@ -11,6 +11,11 @@ not raise for a business condition: a provider that cannot answer returns an
 abstention.  The application service still guards against a raised exception,
 because a third-party client can always fail in a way its adapter did not
 anticipate.
+
+The request carries ``timeout_seconds``.  An adapter must bound its own
+connection and read time to that deadline; the service additionally discards an
+answer that arrives late, so a provider that ignores the deadline cannot turn a
+slow response into a stale decision.
 """
 from __future__ import annotations
 

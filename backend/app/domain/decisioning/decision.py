@@ -39,6 +39,12 @@ MAX_PROVIDER_VERSION_LENGTH = 40
 MAX_RESOURCE_REFS = 20
 MAX_RESOURCE_REF_LENGTH = 160
 
+#: A decision is a bounded advisory, so it has a deadline as well as a shape.
+#: Adapters must honour this; the service also discards a late answer so a slow
+#: provider cannot turn into a stale decision.
+DEFAULT_TIMEOUT_SECONDS = 20.0
+MAX_TIMEOUT_SECONDS = 120.0
+
 _PROVIDER_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*$")
 _PROVIDER_VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]*$")
 
@@ -156,6 +162,7 @@ class DecisionRequest:
     resource_refs: tuple[str, ...] = ()
     context_schema_version: str = CONTEXT_SCHEMA_VERSION
     classification_ceiling: str = DEFAULT_CEILING.value
+    timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
 
     contract_version: ClassVar[str] = DECISION_CONTRACT_VERSION
 
@@ -195,6 +202,15 @@ class DecisionRequest:
         if self.correlation_id is not None and len(self.correlation_id) > MAX_CORRELATION_LENGTH:
             raise ValidationError(
                 f"correlation_id may be at most {MAX_CORRELATION_LENGTH} characters"
+            )
+
+        if isinstance(self.timeout_seconds, bool) or not isinstance(
+            self.timeout_seconds, (int, float)
+        ):
+            raise ValidationError("timeout_seconds must be a number")
+        if not 0.0 < float(self.timeout_seconds) <= MAX_TIMEOUT_SECONDS:
+            raise ValidationError(
+                f"timeout_seconds must be greater than 0 and at most {MAX_TIMEOUT_SECONDS}"
             )
 
         stray = set(self.over_cap_context_fields) - set(self.excluded_context_fields)
@@ -250,6 +266,7 @@ class DecisionRequest:
         candidates: tuple[str, ...] = (),
         correlation_id: str | None = None,
         resource_refs: tuple[str, ...] = (),
+        timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
     ) -> DecisionRequest:
         """Build a request from a classified envelope.
 
@@ -271,6 +288,7 @@ class DecisionRequest:
             resource_refs=resource_refs,
             context_schema_version=envelope.schema_version,
             classification_ceiling=envelope.ceiling.value,
+            timeout_seconds=timeout_seconds,
         )
 
 
@@ -357,6 +375,8 @@ def validate_against(request: DecisionRequest, decision: Decision) -> None:
 
 __all__ = [
     "DECISION_CONTRACT_VERSION",
+    "DEFAULT_TIMEOUT_SECONDS",
+    "MAX_TIMEOUT_SECONDS",
     "MAX_CANDIDATES",
     "MAX_CANDIDATE_LENGTH",
     "MAX_CORRELATION_LENGTH",

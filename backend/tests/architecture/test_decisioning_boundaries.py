@@ -152,3 +152,44 @@ def test_decisioning_has_no_sqlalchemy_import() -> None:
         if "sqlalchemy" in _imported_modules(APP / relative):
             offenders.append(relative)
     assert not offenders, offenders
+
+
+def test_decision_contract_has_no_authority_fields() -> None:
+    """The contract has nowhere to hold a grant, a principal, or a connection."""
+    from app.domain.decisioning.decision import Decision, DecisionRequest
+
+    forbidden = {
+        "actor",
+        "authorization",
+        "connection",
+        "database",
+        "permission",
+        "permissions",
+        "principal",
+        "principal_id",
+        "repository",
+        "session",
+        "token",
+        "user_id",
+    }
+
+    assert not forbidden & set(DecisionRequest.__dataclass_fields__)
+    assert not forbidden & set(Decision.__dataclass_fields__)
+
+
+def test_decision_port_is_one_method_wide() -> None:
+    """An adapter must not be able to grow an escape hatch."""
+    from app.application.ports.decisioning import DecisionProvider
+
+    members = {name for name in dir(DecisionProvider) if not name.startswith("_")}
+
+    assert members == {"decide", "name", "version"}
+
+
+def test_decision_core_does_not_import_the_conversational_port() -> None:
+    offenders = []
+    for relative in CORE_MODULES:
+        for module in _imported_modules(APP / relative):
+            if "ports.ai" in module or module == "ai":
+                offenders.append(f"{relative} imports {module}")
+    assert not offenders, offenders

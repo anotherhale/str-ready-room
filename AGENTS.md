@@ -231,6 +231,9 @@ here. Keep this file current when a durable invariant or boundary changes.
 - **The application owns acceptance.** The provider reports uncalibrated
   confidence; `DecisionPolicy` owns per-kind thresholds and a policy version.
   Every decision records the threshold and policy version used.
+- **A decision is time-bounded.** `DecisionRequest.timeout_seconds` (default
+  20 s, max 120 s) is the adapter's deadline; `DecisionService` discards a late
+  answer as `PROVIDER_ERROR`, so a slow provider cannot become a stale decision.
 - **Context is minimized before transmission.** `ContextEnvelope` withholds
   fields above the classification ceiling and over the value cap, names them
   with reasons, and hashes only permitted fields. **A hash is not

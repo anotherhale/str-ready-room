@@ -5,14 +5,15 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely.
+1. Read this checkpoint completely. It may live only on the open checkpoint PR
+   branch, not on `main` — check both before doing anything else.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
 ## Current checkpoint
 
-- **Timestamp:** 2026-12-08T19:43Z (run `4110d22a-0647-405c-8c01-9722f6d056ac`)
+- **Timestamp:** 2026-12-08T20:05Z (run `5c228c2b-2547-4d2c-a523-91d97b591e02`, unit U3)
 - **main SHA at start:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged
   since the previous checkpoint)
 - **Active branch:** `athena/issue-166-decision-audit-contract`, head `01e0770`
@@ -30,6 +31,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 |---|---|---|---|
 | U1 | 2026-12-08T17:36Z | PR #167 verified merged; automation configured; #166 design gate recorded | start #166 contract slice |
 | U2 | 2026-12-08T19:43Z | #166 contract slice implemented, tested, committed, pushed; PR #169 opened draft | slices 3–7 of #166 |
+| U3 | 2026-12-08T20:05Z | **Duplicate work detected and reverted.** See "U3 reconciliation" below. | #166 persistence adapter on PR #169's branch |
 
 ## Scheduling configuration (verified)
 
@@ -147,6 +149,36 @@ storage fault change a judgment or a permission.
    failure semantics (injected failing port), architecture boundary checks.
 8. Docs: ADR-013 addendum + `docs/decision-intelligence/README.md` lifecycle.
 
+## U3 reconciliation — duplicate work, detected and reverted
+
+U3 started by reading only the workspace prompt, which did not name the
+in-flight branch. It built a **second, parallel** implementation of slices 1–2
+(its own `application/ports/audit.py`, its own `DecisionAuditRecord` shape, a
+`decision_audit_records` table it had not yet added) and pushed it as
+`feat/166-decision-audit-persistence` (`1ab73b3`).
+
+That was wrong: U2's work already existed on `athena/issue-166-decision-audit-contract`
+(PR #169, CI green). Two record shapes for one issue is precisely the duplicate
+source of truth this coordinator must prevent.
+
+Correction taken in U3:
+
+- Read the checkpoint **first** (it existed on `athena/checkpoint-init`, not on
+  `main` — that is why the first pass missed it). Lesson recorded: a run must
+  read `docs/ATHENA-CHECKPOINT.md` from **both** `main` and the open checkpoint
+  PR branch before writing code.
+- Deleted the duplicate branch locally and on `origin` (never merged, no PR,
+  authored in this run, so deletion is safe). No competing PR was opened.
+- Discarded the duplicate files. PR #169's contract is strictly better: it
+  validates `decision_type`/`outcome`/abstention consistency, enforces 64-hex
+  context hashes, and rejects `RESTRICTED` ceilings. U3's `DECISION-AUDIT.md`
+  and its ADR-013/AGENTS.md rewrites would have created a second documentation
+  source of truth and described a store that does not exist yet; both were dropped.
+- Verified on U3's checkout of `main` (`dd46db9`): `455 passed` — U3's branch
+  files were never merged, so `main` is untouched.
+
+No issue or PR was closed, relabelled, or re-scoped by the error.
+
 ## Completed work
 
 - U1: verified PR #167 prerequisite (merged; contents confirmed); reconciled
@@ -241,10 +273,16 @@ storage fault change a judgment or a permission.
 
 ## Environment assumptions
 
-- Workspace:
-  `/Users/andrewhale/.openhands/agent-canvas/workspaces/automation-runs/4110d22a-0647-405c-8c01-9722f6d056ac/str-ready-room`
-- Backend venv: `backend/.venv` (Python 3.12). `gh` is authenticated through
-  `GITHUB_TOKEN`; the git remote carries the token in its URL.
+- Workspaces are **per-run**: every scheduled run gets a fresh clone under
+  `.../automation-runs/<run-id>/str-ready-room`. U3's was
+  `.../automation-runs/5c228c2b-2547-4d2c-a523-91d97b591e02/str-ready-room`;
+  U2's was `.../automation-runs/4110d22a-.../str-ready-room`. Never hard-code
+  one; locate the repo from the current working directory.
+- `backend/uv.lock` appears untracked after `uv run` and is **not** part of any
+  change set. Leave it untracked; do not commit it.
+- Backend venv: `backend/.venv` (Python 3.12), driven with
+  `uv run --extra dev`. `gh` is authenticated through `GITHUB_TOKEN`; the git
+  remote carries the token in its URL.
 - `/tmp` files (`pr-166-body.md`, `issue-166-comment.md`) are scratch only;
   nothing durable lives there.
 

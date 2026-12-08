@@ -13,7 +13,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## Current checkpoint
 
-- **Timestamp:** 2026-12-08T21:28Z (run `15fd9faa`, unit U7b)
+- **Timestamp:** 2026-12-08T21:38Z (run `15fd9faa`, unit U7c)
 - **main SHA at start:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged
   since U6)
 - **Active branch:** `feat/166-decision-audit-provenance`, head
@@ -28,10 +28,12 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   "`AUDIT_RETENTION`-gated expiry" / `DELETE /api/jev/decisions/audit/retention`.
   No such permission and no such route exist. The PR body was corrected; do not
   repeat the claim.
-  **APOLLO: PASS at `19b5dd5`** (U7b, independent clone; 474 tests, 19
-  architecture tests, ruff/mypy clean, runtime probes; recorded on the PR as
-  `#issuecomment-7531461572`). **THEMIS: still running** at the end of U7b —
-  conversation `2e55468e-63d6-452a-b889-da939b8bae60`, no verdict yet.
+  **APOLLO: PASS at `19b5dd5`** (`#issuecomment-7531461572`).
+  **THEMIS: `REJECT` at `19b5dd5`** (`#issuecomment-7531810347`): 2 blocking
+  (fail-closed/strict mode not implemented; no bounded retry), 2 major
+  (retention not logged or operable; chosen intent/score not persisted),
+  8 minor. The review is attached to the PR verbatim. **#170 is not
+  merge-ready.**
 - **Closed:** #169 (`athena/issue-166-decision-audit-contract`, head `8f28c37`)
   — **closed unmerged at 2026-12-08T21:01:59Z** as superseded by #170. Its one
   unique asset (the migration fixture test asserting ledger `[1,2,3]`) was
@@ -138,6 +140,7 @@ Merge is the owner's call; ATHENA never merges.
 | U4 | 2026-12-08T20:55Z | #166 slice 3 landed on PR #169 head `1be48f9`: table, mapper, squadron-scoped append-only repository, 10 adapter tests. Full suite + ruff + mypy green locally. | #166 slices 4–7: migration entry, service wiring, scoped retrieval, docs |
 | U5 | 2026-12-08T20:09Z | #166 slice 4 landed on PR #169 head `77ff879`: forward-only migration version 3 (`decision_audit_records`, checkfirst) + 3 fixture tests (row survival, idempotency, pre-existing table). 453 tests / ruff / mypy green; CI green in 49 s. | #166 slices 5–7: `DecisionService` wiring, `audit:read` scoped retrieval, ADR/docs |
 | U6 | 2026-12-08T20:59Z | Reconciled GitHub before continuing: **#169 was closed unmerged at 21:01:59Z, superseded by #170**. Verified #170 at `8ee12b1` (24 files, non-draft, CLEAN), reproduced its checks in a clean worktree (474 tests, 19 architecture tests, ruff, mypy 116 files), corrected two stale details in its body, and posted one SHA-bound APOLLO + THEMIS request. Checkpoint rewritten from #169 to #170. | Read APOLLO/THEMIS output for `8ee12b1` on #170; do not re-request while pending |
+| U7c | 2026-12-08T21:38Z | Collected the **THEMIS `REJECT`** verdict at `19b5dd5` (2 blocking, 2 major, 8 minor), attached it to #170 verbatim, updated the PR body checklist, and recorded the escalation. No code changes this unit. | Owner decision on fail-closed auditing; then remediate findings 2-12 and request a fresh THEMIS review |
 | U7b | 2026-12-08T21:28Z | Dispatched and collected **APOLLO PASS at `19b5dd5`** (474 tests, 19 architecture, ruff/mypy clean, runtime probes) via an independent local conversation; posted the evidence on #170 and corrected the body (test counts 20/13, evidence SHA). Corrected U7's "nothing was dispatched" claim — the conversation API is reachable on `:8000` from this sandbox. THEMIS still running at unit end. Checkpoint reconciliation lost the earlier `/tmp/athena-ckpt` worktree (deleted mid-run); worked from a per-run clone. | Read THEMIS `2e55468e` for a verdict on `19b5dd5`; then either report merge readiness or implement the bounded retry + findings |
 | U7 | 2026-12-08T21:12Z | Re-verified `main` = `dd46db9`; #169 still closed; #170 still open, head moved `8ee12b1` -> `19b5dd5` (docs-only). Re-ran the full suite, architecture tests, ruff and mypy at `8ee12b1` in a clean worktree: 474 / 19 / clean / clean. **Corrected a false claim in the #170 body** (`DELETE .../audit/retention` behind `AUDIT_RETENTION` — neither exists) and added a "Known gaps" section: retention has no route or caller, and the service appends once with **no bounded retry** although the recorded design gate asks for one. Audited the coordinator's own plumbing: run `15fd9faa` FAILED at 21:02:58Z and left an uncommitted, self-contradicting checkpoint in the shared `/tmp/athena-ckpt` worktree (discard it); no conversation API is reachable from this sandbox, so no reviewer could have been dispatched. | Implement the bounded retry with a stable `audit_id`, then obtain real independent APOLLO + THEMIS evidence |
 
@@ -449,10 +452,28 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
   from the DB, audit outage leaves the decision unchanged, retention route
   -> 404). Every #166 criterion VERIFIED except "THEMIS recorded".
   Evidence posted on the PR as `#issuecomment-7531461572`.
-- **THEMIS: no verdict yet.** Conversation
-  `2e55468e-63d6-452a-b889-da939b8bae60`, still `running` at 21:28Z, reviewing
-  `19b5dd5` in its own clone (`~/workspace/delegated/themis-20261208-140739`).
-  Never reuse a verdict after a new commit.
+- **THEMIS: `REJECT` at `19b5dd5` (U7c).** Conversation
+  `2e55468e-63d6-452a-b889-da939b8bae60`, finished 21:27:21Z; report
+  `/tmp/themis-review-170-19b5dd5.md`; posted verbatim as
+  `#issuecomment-7531810347`. It independently reproduced APOLLO's probes and
+  confirmed the positive axes (authority boundary, tenant derivation,
+  SQL-filtered reads, no update path, migration, no sensitive data).
+  Blocking findings:
+  1. **Fail-closed / strict mode absent.** The recorded design gate says
+     "fail closed toward abstention", "never an unaudited decision", and names
+     `READY_ROOM_DECISION_AUDIT_REQUIRED=true`. #170 returns the decided
+     evaluation with `audit.persisted=false`. THEMIS also notes the gate text
+     is internally ambiguous, and #169 implemented strict mode and was closed
+     as "superseded", not because the gate deferred it.
+  2. **No bounded retry** (`decision_audit.py:57-87` appends once).
+  Major: retention not logged and has no route/caller/schedule; the record
+  stores `outcome` but not the chosen intent, so provenance is incomplete.
+  Minor: column widths below domain limits (latent PostgreSQL loss);
+  `get_by_id` filters after fetch; `purge_before` accepts a future cutoff;
+  `AGENTS.md` `owner_id` invariant not amended for the audit table; dead
+  `AUDIT_FAILURE_NOT_CONFIGURED`; false model docstring; test gaps; CI Ruff
+  step does not lint the new modules.
+  **Never reuse this verdict after a new commit.**
 - **Correction to the U7 note below.** U7 recorded "nothing was dispatched; the
   conversation API is unreachable". That was true of *that* run's sandbox only.
   From U7b's sandbox the agent server answers on `http://localhost:8000`
@@ -471,6 +492,14 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
   `audit.persisted=false`.
 
 ## Known blockers
+
+- **OWNER DECISION PENDING — fail-closed auditing (THEMIS blocking #1).**
+  Options: (a) implement opt-in `READY_ROOM_DECISION_AUDIT_REQUIRED=true` that
+  downgrades an audit failure to an `audit_unavailable` abstention (what #169
+  did); (b) keep the current honest-surface design and amend the design-gate
+  record + AC #1 in writing; (c) something else the owner prefers. Until the
+  owner answers, #170 cannot be made merge-ready on this finding, and the
+  checkpoint must not claim the gate is satisfied.
 
 - **Agent-server reachability varies by sandbox.** U7 saw only
   `http://localhost:18001/api/automation/v1`; U7b reached the conversation API on
@@ -496,8 +525,18 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
   the recorded design gate requires one bounded retry with a stable identifier.
   The adapter already dedupes on `audit_id`, so the retry is safe to add. That is
   the next bounded unit; after it, obtain real APOLLO + THEMIS evidence.
-- APOLLO PASS exists for `19b5dd5`; THEMIS is outstanding. Do not change the
-  head while THEMIS runs — any new commit voids the review.
+- **Remediate THEMIS findings 2-12 on #170** (bounded retry with a stable
+  `audit_id` and `recorded_at`; retention logging + a maintenance path;
+  persist `choice`/`score`; widen columns; SQL-filter `get_by_id`; reject a
+  future cutoff; amend the `AGENTS.md` invariant; wire or remove
+  `AUDIT_FAILURE_NOT_CONFIGURED`; fix the docstring; add the named tests; fix
+  the CI Ruff step). Any change requires a **fresh THEMIS review** on the new
+  SHA.
+- **Owner decision required before finding 1 can be implemented** (see
+  "Known blockers"): strict/fail-closed auditing is a policy change the
+  design-gate document itself reserves for owner approval, and #169's
+  implementation of it was closed as superseded. Do not implement it
+  unilaterally; ask, and record the answer here.
 - While #170 waits: do not build downstream work against its unmerged interfaces.
   Safe independent work is stale-PR triage (cleanup debt) and dependency
   reconciliation of the remaining open backlog.

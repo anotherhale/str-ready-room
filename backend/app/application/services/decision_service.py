@@ -99,14 +99,19 @@ class DecisionService:
         self._policy = policy
         self._timer = timer
         self._slots = threading.BoundedSemaphore(max_concurrent_calls)
+        #: Provider identity is cheap metadata, read once at construction.  A
+        #: hanging or raising property is a configuration failure, not a
+        #: per-request stall.
+        self._provider_name = _safe_provider_name(provider)
+        self._provider_version = _safe_provider_version(provider)
 
     @property
     def provider_name(self) -> str:
-        return _safe_provider_name(self._provider)
+        return self._provider_name
 
     @property
     def provider_version(self) -> str:
-        return _safe_provider_version(self._provider)
+        return self._provider_version
 
     @property
     def enabled(self) -> bool:
@@ -160,8 +165,8 @@ class DecisionService:
                 provider_version="none",
             )
 
-        provider_name = _safe_provider_name(provider)
-        provider_version = _safe_provider_version(provider)
+        provider_name = self._provider_name
+        provider_version = self._provider_version
 
         if not self._policy.is_supported(request.kind):
             return self._evaluation(

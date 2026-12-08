@@ -8,15 +8,14 @@ leak through counts or citations.
 from __future__ import annotations
 
 from collections import Counter
-from datetime import datetime, timedelta
+from datetime import timedelta
 
-from ...domain.shared.clock import Clock
 from ...domain.settings.entities import OperatorSettings
+from ...domain.shared.clock import Clock
 from ...domain.tasks.entities import Task
 from ...domain.tasks.enums import TaskStatus, Urgency
 from ...domain.tasks.urgency import compute_urgency, days_until_due
 from ..dto.jev import ContextItem, JevContext
-from ..ports.identity import AuthorizationPort
 from ..ports.persistence import DatabaseFactoryPort, TaskQuery
 
 OPEN_TASK_CAP = 30

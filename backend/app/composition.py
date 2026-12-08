@@ -10,11 +10,11 @@ from dataclasses import dataclass
 from .adapters.authorization.registry import build_authorizer
 from .adapters.identity.registry import build_auth_provider
 from .adapters.ids import UuidIdGenerator
-from .ai.providers.registry import build_jev_provider
 from .adapters.persistence.registry import build_database_factory
+from .ai.providers.registry import build_jev_provider
+from .application.ports.ai import JevProvider
 from .application.ports.clock import Clock, IdGenerator
 from .application.ports.identity import AuthorizationPort, AuthProvider
-from .application.ports.ai import JevProvider
 from .application.ports.mail import MailSender
 from .application.ports.persistence import DatabaseFactoryPort
 from .application.services.briefing_service import BriefingService

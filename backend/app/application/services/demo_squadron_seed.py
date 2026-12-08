@@ -15,7 +15,6 @@ from ...domain.squadron.enums import MembershipStatus, SquadronRole
 from ...domain.squadron.teams import DutyPosition, DutyPositionAssignment, Team, TeamMembership
 from ...domain.tasks.entities import RecurrenceRule, Task
 from ...domain.tasks.enums import EndType, Frequency, Priority, TaskScope
-from ...domain.tasks.recurrence import plan_next
 from ...domain.tasks.value_objects import Assignee
 from ..ports.clock import IdGenerator
 from ..ports.persistence import DatabasePort
@@ -78,10 +77,10 @@ def seed_roster(uow: DatabasePort, principal, now: datetime) -> None:  # noqa: A
         (POS_LOG_CHIEF, "Logistics Chief", TEAM_LOG),
         (POS_SAFETY_OFFICER, "Safety Officer", TEAM_OPS),
     )
-    for position_id, name, team_id in positions:
+    for duty_position_id, name, team_id in positions:
         uow.squadron.save_duty_position(
             DutyPosition.create(
-                id=position_id,
+                id=duty_position_id,
                 squadron_id=SQUADRON_ID,
                 name=name,
                 team_id=team_id,
@@ -457,7 +456,15 @@ def seed_squadron_tasks(
 
     # -- recent completed history -------------------------------------
     completed = (
-        ("Update detachment leave plan for the coming month", "Personnel", "administrative", "hollywood", 2.0, 1, TEAM_ADMIN),
+        (
+            "Update detachment leave plan for the coming month",
+            "Personnel",
+            "administrative",
+            "hollywood",
+            2.0,
+            1,
+            TEAM_ADMIN,
+        ),
         ("File monthly flying-hour report", "Flight Administration", "administrative", "bob", 1.5, 4, TEAM_ADMIN),
         ("Complete tow bar inspection", "Maintenance", "mission", "slider", 2.0, 6, TEAM_MX),
         ("Reconcile supply requisitions", "Logistics", "mission_support", "phoenix", 1.5, 9, TEAM_LOG),

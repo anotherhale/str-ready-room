@@ -8,7 +8,7 @@ handle; it only sees text.
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from typing import Literal, cast
 
 from ...domain.authorization.permissions import Permission
 from ...domain.shared.clock import Clock
@@ -183,7 +183,12 @@ class JevConversationService:
             role = turn.get("role")
             content = (turn.get("content") or "").strip()
             if role in {"user", "assistant"} and content:
-                messages.append(ChatMessage(role=role, content=content[:MAX_HISTORY_CHARS]))
+                messages.append(
+                    ChatMessage(
+                        role=cast(Literal["user", "assistant"], role),
+                        content=content[:MAX_HISTORY_CHARS],
+                    )
+                )
         messages.append(
             ChatMessage(
                 role="user",

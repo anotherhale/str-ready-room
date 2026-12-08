@@ -10,11 +10,11 @@ from dataclasses import dataclass
 from .adapters.authorization.registry import build_authorizer
 from .adapters.identity.registry import build_auth_provider
 from .adapters.ids import UuidIdGenerator
-from .ai.providers.registry import build_jev_provider
 from .adapters.persistence.registry import build_database_factory
+from .ai.providers.registry import build_jev_provider
+from .application.ports.ai import JevProvider
 from .application.ports.clock import Clock, IdGenerator
 from .application.ports.identity import AuthorizationPort, AuthProvider
-from .application.ports.ai import JevProvider
 from .application.ports.mail import MailSender
 from .application.ports.persistence import DatabaseFactoryPort
 from .application.services.briefing_service import BriefingService
@@ -24,6 +24,9 @@ from .application.services.dashboard_service import DashboardService
 from .application.services.demo_service import DemoService
 from .application.services.email_service import EmailService
 from .application.services.integration_seed_service import IntegrationSeedService
+from .application.services.jev_context import JevContextAssembler
+from .application.services.jev_conversation import JevConversationService
+from .application.services.jev_proposals import JevProposalService
 from .application.services.recurrence_service import RecurrenceService
 from .application.services.settings_service import SettingsService
 from .application.services.task_service import TaskService
@@ -56,6 +59,8 @@ class Container:
     calendar: CalendarService
     email: EmailService
     integration_seed: IntegrationSeedService
+    jev: JevConversationService
+    jev_proposals: JevProposalService
     #: Optional integrations; ``None`` when disabled in configuration.
     calendar_provider: CalendarProvider | None = None
     mailbox_provider: MailboxProvider | None = None
@@ -116,6 +121,10 @@ def build_container(settings: Settings | None = None) -> Container:
         calendar=calendar_service,
         email=email_service,
         integration_seed=integration_seed,
+        jev=JevConversationService(
+            JevContextAssembler(database, clock), jev_provider, authorizer, clock
+        ),
+        jev_proposals=JevProposalService(database, authorizer, clock, ids),
         calendar_provider=calendar_provider,
         mailbox_provider=mailbox_provider,
     )

@@ -5,6 +5,8 @@ thin.  Enum columns are stored as their string values and rebuilt on load.
 """
 from __future__ import annotations
 
+import json
+
 from ....calendar.entities import CalendarEventRecord
 from ....domain.settings.entities import Category, OperatorSettings
 from ....domain.squadron.entities import Membership, Squadron
@@ -16,7 +18,8 @@ from ....domain.squadron.teams import (
     TeamMembership,
 )
 from ....domain.tasks.entities import RecurrenceRule, Task
-from ....domain.tasks.enums import EndType, Frequency, Priority, TaskStatus
+from ....domain.tasks.enums import AssigneeKind, EndType, Frequency, Priority, TaskScope, TaskStatus
+from ....domain.tasks.value_objects import Assignee
 from ....mailbox.entities import EmailSource
 from .models import (
     CalendarEventRow,
@@ -39,6 +42,7 @@ def task_to_row(task: Task) -> TaskRow:
     return TaskRow(
         id=task.id,
         owner_id=task.owner_id,
+        squadron_id=task.squadron_id,
         title=task.title,
         description=task.description,
         category=task.category,
@@ -51,27 +55,43 @@ def task_to_row(task: Task) -> TaskRow:
         recurrence_rule_id=task.recurrence_rule_id,
         series_id=task.series_id,
         occurrence_number=task.occurrence_number,
+        scope=task.scope.value,
+        assignee_kind=task.assignee.kind.value if task.assignee else None,
+        assignee_id=task.assignee.id if task.assignee else None,
+        collaborator_ids=json.dumps(task.collaborator_ids),
+        watcher_ids=json.dumps(task.watcher_ids),
+        team_id=task.team_id,
+        work_type=task.work_type,
+        effort_hours=task.effort_hours,
     )
 
 
 def apply_task_to_row(task: Task, row: TaskRow) -> None:
-    row.title = task.title
-    row.description = task.description
-    row.category = task.category
-    row.status = task.status.value
-    row.priority = task.priority.value
-    row.due_date = task.due_date
-    row.updated_at = task.updated_at
-    row.completed_at = task.completed_at
-    row.recurrence_rule_id = task.recurrence_rule_id
-    row.series_id = task.series_id
-    row.occurrence_number = task.occurrence_number
+    # Copy every mapped field.  A hand-written subset silently drops newly
+    # added columns on update (AGENTS.md: demo_arrival_seq regression).
+    mapped = task_to_row(task)
+    for column in TaskRow.__table__.columns:
+        setattr(row, column.name, getattr(mapped, column.name))
+
+
+def _ids_from_json(value: str | None) -> list[str]:
+    if not value:
+        return []
+    try:
+        parsed = json.loads(value)
+    except (TypeError, ValueError):
+        return []
+    return [str(item) for item in parsed] if isinstance(parsed, list) else []
 
 
 def row_to_task(row: TaskRow) -> Task:
+    assignee = None
+    if row.assignee_kind and row.assignee_id:
+        assignee = Assignee(AssigneeKind(row.assignee_kind), row.assignee_id)
     return Task(
         id=row.id,
         owner_id=row.owner_id,
+        squadron_id=row.squadron_id,
         title=row.title,
         description=row.description,
         category=row.category,
@@ -84,6 +104,13 @@ def row_to_task(row: TaskRow) -> Task:
         recurrence_rule_id=row.recurrence_rule_id,
         series_id=row.series_id,
         occurrence_number=row.occurrence_number,
+        scope=TaskScope(row.scope or "personal"),
+        assignee=assignee,
+        collaborator_ids=_ids_from_json(row.collaborator_ids),
+        watcher_ids=_ids_from_json(row.watcher_ids),
+        team_id=row.team_id,
+        work_type=row.work_type or "mission_support",
+        effort_hours=row.effort_hours,
     )
 
 

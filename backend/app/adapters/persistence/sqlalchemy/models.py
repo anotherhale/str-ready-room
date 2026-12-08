@@ -12,6 +12,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Index,
     Integer,
@@ -46,6 +47,14 @@ class TaskRow(Base):
     )
     series_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     occurrence_number: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    scope: Mapped[str] = mapped_column(String(16), nullable=False, default="personal")
+    assignee_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    assignee_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    collaborator_ids: Mapped[str | None] = mapped_column(Text, nullable=True)
+    watcher_ids: Mapped[str | None] = mapped_column(Text, nullable=True)
+    team_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    work_type: Mapped[str] = mapped_column(String(24), nullable=False, default="mission_support")
+    effort_hours: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     __table_args__ = (
         Index("ix_tasks_squadron_owner_status", "squadron_id", "owner_id", "status"),

@@ -60,6 +60,14 @@ class Task:
     assignee: Assignee | None = None
     collaborator_ids: list[str] = field(default_factory=list)
     watcher_ids: list[str] = field(default_factory=list)
+    team_id: str | None = None
+    #: Coarse work classification used by ASK GOOSE analyses.  ``administrative``
+    #: and ``mission_support`` are the non-mission categories; ``mission`` is
+    #: flying/operational work.  Stored so an answer never guesses from a title.
+    work_type: str = "mission_support"
+    #: Optional planning estimate in hours.  This is *not* measured time; the
+    #: conversation layer must label it as an estimate.
+    effort_hours: float | None = None
     _events: list[DomainEvent] = field(default_factory=list, repr=False, compare=False)
 
     # -- lifecycle -----------------------------------------------------
@@ -360,6 +368,9 @@ class Task:
         assignee: Assignee | None = None,
         collaborator_ids: list[str] | None = None,
         watcher_ids: list[str] | None = None,
+        team_id: str | None = None,
+        work_type: str = "mission_support",
+        effort_hours: float | None = None,
     ) -> Task:
         task = cls(
             id=id,
@@ -379,6 +390,9 @@ class Task:
             assignee=assignee,
             collaborator_ids=list(collaborator_ids or []),
             watcher_ids=list(watcher_ids or []),
+            team_id=team_id,
+            work_type=work_type,
+            effort_hours=effort_hours,
         )
         task._events.append(TaskCreated(task_id=id))
         return task

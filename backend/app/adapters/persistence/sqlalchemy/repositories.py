@@ -15,6 +15,10 @@ from sqlalchemy.orm import Session
 from ....application.ports.persistence import PersistenceError, TaskQuery
 from ....calendar.entities import CalendarEventRecord
 from ....domain.settings.entities import Category, OperatorSettings
+from ....domain.squadron.entities import Membership, Squadron
+from ....domain.squadron.enums import MembershipStatus
+from ....domain.squadron.roster import RosterDutyPosition, RosterMember, RosterTeam, SquadronRoster
+from ....domain.squadron.teams import DutyPosition, DutyPositionAssignment, Team, TeamMembership
 from ....domain.tasks.entities import RecurrenceRule, Task
 from ....domain.tasks.enums import TaskStatus
 from ....domain.tasks.value_objects import category_key
@@ -26,7 +30,10 @@ from .mappers import (
     apply_task_to_row,
     calendar_event_to_row,
     category_to_row,
+    duty_position_assignment_to_row,
+    duty_position_to_row,
     email_source_to_row,
+    membership_to_row,
     row_to_calendar_event,
     row_to_category,
     row_to_email_source,
@@ -35,15 +42,24 @@ from .mappers import (
     row_to_task,
     rule_to_row,
     settings_to_row,
+    squadron_to_row,
     task_to_row,
+    team_membership_to_row,
+    team_to_row,
 )
 from .models import (
     CalendarEventRow,
     CategoryRow,
+    DutyPositionAssignmentRow,
+    DutyPositionRow,
     EmailSourceRow,
+    MembershipRow,
     RecurrenceRuleRow,
     SettingsRow,
+    SquadronRow,
     TaskRow,
+    TeamMembershipRow,
+    TeamRow,
 )
 
 
@@ -400,3 +416,172 @@ class SqlAlchemyEmailSourceRepository:
     def count(self, owner_id: str) -> int:
         stmt = select(func.count()).select_from(EmailSourceRow).where(EmailSourceRow.owner_id == owner_id)
         return int(self._session.execute(stmt).scalar_one())
+
+
+def _display_name(user_id: str) -> str:
+    return user_id.replace("_", " ").replace("-", " ").title()
+
+
+class SqlAlchemySquadronRepository:
+    """Roster projection and seed writes for the single squadron."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def get_roster(self, user_id: str) -> SquadronRoster | None:
+        membership = self._session.execute(
+            select(MembershipRow).where(
+                MembershipRow.user_id == user_id,
+                MembershipRow.status == MembershipStatus.ACTIVE.value,
+            )
+        ).scalars().first()
+        if membership is None:
+            return None
+        squadron_id = membership.squadron_id
+        squadron = self._session.get(SquadronRow, squadron_id)
+        if squadron is None:
+            return None
+
+        memberships = self._session.execute(
+            select(MembershipRow).where(
+                MembershipRow.squadron_id == squadron_id,
+                MembershipRow.status == MembershipStatus.ACTIVE.value,
+            )
+        ).scalars().all()
+        teams = self._session.execute(
+            select(TeamRow).where(TeamRow.squadron_id == squadron_id).order_by(TeamRow.name.asc())
+        ).scalars().all()
+        team_memberships = self._session.execute(
+            select(TeamMembershipRow).where(
+                TeamMembershipRow.squadron_id == squadron_id,
+                TeamMembershipRow.ended_at.is_(None),
+            )
+        ).scalars().all()
+        positions = self._session.execute(
+            select(DutyPositionRow)
+            .where(DutyPositionRow.squadron_id == squadron_id)
+            .order_by(DutyPositionRow.name.asc())
+        ).scalars().all()
+        assignments = self._session.execute(
+            select(DutyPositionAssignmentRow).where(
+                DutyPositionAssignmentRow.squadron_id == squadron_id,
+                DutyPositionAssignmentRow.ended_at.is_(None),
+            )
+        ).scalars().all()
+
+        teams_by_user: dict[str, list[str]] = {}
+        members_by_team: dict[str, list[str]] = {}
+        for team_membership in team_memberships:
+            teams_by_user.setdefault(team_membership.user_id, []).append(team_membership.team_id)
+            members_by_team.setdefault(team_membership.team_id, []).append(team_membership.user_id)
+        positions_by_user: dict[str, list[str]] = {}
+        holder_by_position: dict[str, str] = {}
+        for assignment in assignments:
+            positions_by_user.setdefault(assignment.user_id, []).append(assignment.duty_position_id)
+            holder_by_position[assignment.duty_position_id] = assignment.user_id
+
+        roster_members = tuple(
+            RosterMember(
+                user_id=row.user_id,
+                display_name=_display_name(row.user_id),
+                role=row.role,
+                team_ids=tuple(sorted(teams_by_user.get(row.user_id, []))),
+                duty_position_ids=tuple(sorted(positions_by_user.get(row.user_id, []))),
+            )
+            for row in sorted(memberships, key=lambda r: r.user_id)
+        )
+        roster_teams = tuple(
+            RosterTeam(
+                id=row.id,
+                name=row.name,
+                member_ids=tuple(sorted(members_by_team.get(row.id, []))),
+            )
+            for row in teams
+        )
+        roster_positions = tuple(
+            RosterDutyPosition(
+                id=row.id,
+                name=row.name,
+                team_id=row.team_id,
+                holder_id=holder_by_position.get(row.id),
+            )
+            for row in positions
+        )
+        return SquadronRoster(
+            squadron_id=squadron.id,
+            squadron_name=squadron.name,
+            members=roster_members,
+            teams=roster_teams,
+            duty_positions=roster_positions,
+        )
+
+    def save_squadron(self, squadron: Squadron) -> Squadron:
+        try:
+            self._session.merge(squadron_to_row(squadron))
+            self._session.flush()
+        except SQLAlchemyError as exc:
+            raise PersistenceError(f"failed to save squadron: {exc}") from exc
+        return squadron
+
+    def save_membership(self, membership: Membership) -> Membership:
+        try:
+            self._session.merge(membership_to_row(membership))
+            self._session.flush()
+        except SQLAlchemyError as exc:
+            raise PersistenceError(f"failed to save membership: {exc}") from exc
+        return membership
+
+    def save_team(self, team: Team) -> Team:
+        try:
+            self._session.merge(team_to_row(team))
+            self._session.flush()
+        except SQLAlchemyError as exc:
+            raise PersistenceError(f"failed to save team: {exc}") from exc
+        return team
+
+    def save_team_membership(self, membership: TeamMembership, *, squadron_id: str) -> TeamMembership:
+        try:
+            self._session.merge(team_membership_to_row(membership, squadron_id=squadron_id))
+            self._session.flush()
+        except SQLAlchemyError as exc:
+            raise PersistenceError(f"failed to save team membership: {exc}") from exc
+        return membership
+
+    def save_duty_position(self, position: DutyPosition) -> DutyPosition:
+        try:
+            self._session.merge(duty_position_to_row(position))
+            self._session.flush()
+        except SQLAlchemyError as exc:
+            raise PersistenceError(f"failed to save duty position: {exc}") from exc
+        return position
+
+    def save_assignment(self, assignment: DutyPositionAssignment, *, squadron_id: str) -> DutyPositionAssignment:
+        try:
+            self._session.merge(duty_position_assignment_to_row(assignment, squadron_id=squadron_id))
+            self._session.flush()
+        except SQLAlchemyError as exc:
+            raise PersistenceError(f"failed to save duty assignment: {exc}") from exc
+        return assignment
+
+    def exists_any(self) -> bool:
+        return self._session.execute(select(func.count()).select_from(SquadronRow)).scalar_one() > 0
+
+    def clear(self) -> int:
+        removed = 0
+        try:
+            for model in (
+                DutyPositionAssignmentRow,
+                DutyPositionRow,
+                TeamMembershipRow,
+                TeamRow,
+                MembershipRow,
+                SquadronRow,
+            ):
+                for row in self._session.execute(select(model)).scalars().all():
+                    self._session.delete(row)
+                    removed += 1
+            self._session.flush()
+        except SQLAlchemyError as exc:
+            raise PersistenceError(f"failed to clear squadron roster: {exc}") from exc
+        return removed
+

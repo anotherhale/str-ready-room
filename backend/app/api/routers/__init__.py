@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from . import calendar, email, operational, settings, system, tasks
+from . import calendar, email, jev, operational, settings, system, tasks
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(system.router)
@@ -15,5 +15,6 @@ api_router.include_router(operational.router)
 api_router.include_router(settings.router)
 api_router.include_router(calendar.router)
 api_router.include_router(email.router)
+api_router.include_router(jev.router)
 
 __all__ = ["api_router"]

@@ -67,6 +67,7 @@ class Permission(str, Enum):
     DELEGATIONS_READ = "delegations:read"
     DELEGATIONS_GRANT = "delegations:grant"
     DELEGATIONS_REVOKE = "delegations:revoke"
+    JEV_READ = "jev:read"
     DEMO_RESET = "demo:reset"
     DEMO_SIMULATE = "demo:simulate"
 

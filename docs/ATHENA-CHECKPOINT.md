@@ -13,31 +13,30 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## Current checkpoint
 
-- **Timestamp:** 2026-12-08T20:55Z (run `604b4e38-6694-4d01-bfce-5df97ff50e95`, unit U4)
+- **Timestamp:** 2026-12-08T20:09Z (run `05226dab-7ca9-4ed7-b9be-4c69eab615bc`, unit U5)
 - **main SHA at start:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged
   since the previous checkpoint)
-- **Active branch:** `athena/issue-166-decision-audit-contract`, head `1be48f9`
-- **Active PR:** #169 (draft, #166 contract **plus persistence adapter** slice) —
-  awaiting APOLLO + THEMIS; ATHENA does not merge.
+- **Active branch:** `athena/issue-166-decision-audit-contract`, head `77ff879`
+- **Active PR:** #169 (draft, #166 slices 1–4: contract, port, adapter,
+  migration) — CI green at `77ff879`; awaiting APOLLO + THEMIS; ATHENA does not
+  merge.
 - **Also open:** #168 (this docs-only checkpoint bootstrap)
 - **GitHub state recorded:** Issue #166 status comment
   (`#issuecomment-7529028877`)
 - **Current issue / task ID:** #166 — Persist advisory decision provenance in an append-only audit record
 - **Coordinator:** ATHENA (skill: `.agents/skills/athena-coordination/SKILL.md`)
 
-## PR #169 readiness decision (U4, owner-visible)
+## PR #169 readiness decision (U5, owner-visible)
 
 **Decision: keep #169 as a draft. Do not mark it ready, do not merge.**
 
-Reason: head `1be48f9` is a working increment, not a complete implementation of
+Reason: head `77ff879` is a working increment, not a complete implementation of
 #166. Still missing on that branch:
 
-1. Forward-only migration entry for `decision_audit_records` (table currently
-   comes from `metadata.create_all`) and its fixture test.
-2. `DecisionService` wiring — `audit_state`, bounded retry, strict-mode
+1. `DecisionService` wiring — `audit_status`, bounded retry, strict-mode
    `audit_unavailable` abstention.
-3. `audit:read` squadron-scoped retrieval path (cross-squadron -> `404`).
-4. ADR-013 addendum.
+2. `audit:read` squadron-scoped retrieval path (cross-squadron -> `404`).
+3. ADR-013 addendum.
 
 Marking it ready would present an incomplete slice as reviewable-for-merge and
 invite a merge that leaves #166 half-specified. THEMIS has not reviewed any SHA
@@ -57,6 +56,7 @@ head SHA.
 | U2 | 2026-12-08T19:43Z | #166 contract slice implemented, tested, committed, pushed; PR #169 opened draft | slices 3–7 of #166 |
 | U3 | 2026-12-08T20:05Z | **Duplicate work detected and reverted.** See "U3 reconciliation" below. | #166 persistence adapter on PR #169's branch |
 | U4 | 2026-12-08T20:55Z | #166 slice 3 landed on PR #169 head `1be48f9`: table, mapper, squadron-scoped append-only repository, 10 adapter tests. Full suite + ruff + mypy green locally. | #166 slices 4–7: migration entry, service wiring, scoped retrieval, docs |
+| U5 | 2026-12-08T20:09Z | #166 slice 4 landed on PR #169 head `77ff879`: forward-only migration version 3 (`decision_audit_records`, checkfirst) + 3 fixture tests (row survival, idempotency, pre-existing table). 453 tests / ruff / mypy green; CI green in 49 s. | #166 slices 5–7: `DecisionService` wiring, `audit:read` scoped retrieval, ADR/docs |
 
 ## Scheduling configuration (verified)
 
@@ -71,11 +71,15 @@ head SHA.
   duplicating it. Two 30-minute coordinators on one repository would race on the
   same branch and violate the no-duplicate-work rule. There is exactly one
   coordinator loop for this repository.
-- **Re-verification note (U2):** the automation service is not reachable from
-  this sandbox (`/api/automation/v1` on the agent server returns 404), so the
-  schedule was **not** re-queried in U2. The configuration above is U1's
-  API-echoed evidence. Do not silently change it; if a run observes a different
-  cadence, record the discrepancy before acting.
+- **Re-verification note (U5):** the automation service was queried from this
+  run at `http://localhost:18001` (port 8001 is unavailable in this sandbox) and
+  echoed `enabled: true`, `state: ACTIVE`, trigger `*/30 * * * *`
+  (`America/Denver`), `timeout: 1800`. **There is exactly one active
+  coordinator.** Run history also shows U4's run (`604b4e38`) hit the outer
+  3600 s run timeout even though its work landed and CI passed, and the 18:30Z
+  run failed transiently with `All connection attempts failed`. Keep each unit
+  bounded: land a small slice early, then checkpoint. Do not change the schedule
+  without an owner decision.
 
 ## Prerequisite verification — PR #167 (COMPLETE)
 
@@ -249,13 +253,40 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
     sensitive columns **and** of a sentinel value in the stored row, schema
     re-init idempotency, port conformance.
 
+- U5 (Issue #166 slice 4, PR #169 head `77ff879`) — forward-only migration:
+  - `backend/app/adapters/persistence/sqlalchemy/migrations.py` — version 3
+    recorded in `schema_migrations`; `TABLE_MIGRATIONS` creates
+    `decision_audit_records` from the mapped table with `checkfirst=True`, so an
+    existing deployment (table already present via `metadata.create_all`, or an
+    older schema without it) is marked migrated without dropping, rewriting, or
+    re-creating a row. Migration loop remains one transaction per version and
+    returns the applied changes.
+  - `backend/tests/integration/test_decision_audit_migration.py` — 3 fixture
+    tests: table + index creation with legacy task row survival, idempotency
+    across repeated runs (ledger = versions 1, 2, 3), and a pre-existing audit
+    table with a row marked migrated and left untouched.
+  - `backend/tests/integration/test_squadron_persistence.py` — ledger count
+    assertion updated from 2 to 3 for the new ordered version.
+
 ## In-progress work
 
-- None mid-flight. PR #169 is a **draft** and covers slices 1–3 of #166.
-  Slices 4–7 are not started.
+- None mid-flight. PR #169 is a **draft** and covers slices 1–4 of #166.
+  Slices 5–7 are not started.
 
 ## Validation evidence
 
+- U5, Python 3.13.15 / SQLAlchemy 2.1.10, `backend/.venv` (created by `uv`),
+  branch head `77ff879`:
+  - `uv run --extra dev ruff check app tests` → **All checks passed!**
+  - `uv run --extra dev python -m pytest -q --junit-xml=/tmp/athena-166-u5.xml`
+    → **453 tests, 0 failures, 0 errors, 0 skipped**.
+  - `uv run --extra dev mypy app` → **Success: no issues found in 116 source
+    files**.
+  - GitHub Actions `Backend tests and quality` on PR #169 head `77ff879`:
+    **pass** (49 s) — independent reproduction on a clean runner.
+  - Targeted run first: `test_decision_audit_migration.py`,
+    `test_squadron_persistence.py`, `test_decision_audit_adapter.py` → 15
+    passed.
 - U4, Python 3.12 / SQLAlchemy 2.1.10, `backend/.venv`, branch head `1be48f9`:
   - `uv run --extra dev ruff check app tests` → **All checks passed!**
   - `uv run --extra dev python -m pytest -q --junitxml=/tmp/junit166-u4.xml` →
@@ -299,9 +330,9 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 
 ## Next eligible backlog item
 
-- **Issue #166** (continues) — slices 4–7: migration entry, `DecisionService`
-  audit wiring with the recorded failure semantics, `audit:read` scoped
-  retrieval, docs. Adapter + tests are done and green.
+- **Issue #166** (continues) — slices 5–7: `DecisionService` audit wiring with
+  the recorded failure semantics, `audit:read` scoped retrieval, ADR/docs.
+  Contract, port, adapter, and migration are done and green.
 - After PR #169 is merge-ready: triage the stale PR pile, then re-rank the
   remaining backlog by dependency → security/correctness → unblock value.
 
@@ -309,26 +340,28 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 
 1. `git fetch origin`; `git checkout athena/issue-166-decision-audit-contract`;
    `git reset --hard origin/athena/issue-166-decision-audit-contract`; confirm
-   head is `1be48f9` (or the recorded newer head) and `gh pr checks 169` is green.
-2. Read `backend/app/adapters/persistence/sqlalchemy/migrations.py` (or wherever
-   the versioned runner lives) and `docs/adr/ADR-013*` before adding anything.
-   The project uses a versioned, forward-only runner — do not invent a second
-   mechanism and do not add Alembic.
-3. Add the migration entry for `decision_audit_records` (new table only; no row
-   rewrite) with a fixture test asserting row-for-row survival plus idempotency.
-   The table is currently created by `metadata.create_all`; the migration entry
-   records it for existing deployments and must be idempotent against a schema
-   that already has it.
-4. Wire `DecisionService`: `audit_status` / `audit_record_id` / `audit_error`,
-   one bounded retry, strict mode → `AUDIT_UNAVAILABLE` abstention, and a test
-   with an injected failing port proving the returned decision is unchanged
-   except for the audit status.
-5. Add the `audit:read`, squadron-scoped retrieval path and its tests
-   (cross-squadron → 404, missing permission → 403).
-6. `cd backend && uv run --extra dev ruff check app tests && uv run --extra dev
-   python -m pytest -q --junitxml=/tmp/junit166.xml && uv run --extra dev mypy
-   app`; record the junit counts. Then push, update PR #169, request APOLLO,
-   then THEMIS on the exact head SHA.
+   head is `77ff879` (or the recorded newer head) and `gh pr checks 169` is green.
+2. Read `docs/decision-intelligence/README.md`, ADR-013, and the existing
+   `DecisionService` on that branch before editing. The design gate in this
+   checkpoint is authoritative: evaluation result is unchanged by audit status;
+   one bounded retry on transient error; strict mode (`READY_ROOM_DECISION_AUDIT_REQUIRED=true`)
+   downgrades to `AUDIT_UNAVAILABLE` abstention; default mode surfaces `FAILED`.
+3. Wire the audit append for **every evaluated decision** (including
+   abstentions), after evaluation is finalized, wrapped so it cannot raise into
+   the decision path. Add `audit_status` / `audit_record_id` / `audit_error` to
+   `DecisionEvaluation` **with defaults** so existing constructions and tests do
+   not break, plus an injected failing `DecisionAuditPort` test proving the
+   returned outcome/provenance are byte-identical apart from audit status, and a
+   strict-mode test proving the result becomes an `AUDIT_UNAVAILABLE` abstention.
+4. Add the `audit:read`, squadron-scoped retrieval path and its tests
+   (cross-squadron → 404, missing permission → 403). If no audit read route is
+   required by #166's acceptance criteria, stop at the scoped repository method
+   and record that reasoning on the issue instead of inventing an endpoint.
+5. `cd backend && uv run --extra dev ruff check app tests && uv run --extra dev
+   python -m pytest -q --junit-xml=/tmp/junit166-u6.xml && uv run --extra dev
+   mypy app`; record the junit counts. Then push, update PR #169, and write the
+   ADR-013 addendum. Request APOLLO once slices 5–7 land, then THEMIS on the
+   exact head SHA.
 
 ## Environment assumptions
 
@@ -338,7 +371,13 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
   U2's was `.../automation-runs/4110d22a-.../str-ready-room`. Never hard-code
   one; locate the repo from the current working directory.
 - `backend/uv.lock` appears untracked after `uv run` and is **not** part of any
-  change set. Leave it untracked; do not commit it.
+  change set. Leave it untracked (and delete it before handing off); do not
+  commit it.
+- **Pager gotcha:** `git show`/`git log` and `gh` page their output in this
+  sandbox and will hang a run. Always `export GIT_PAGER=cat PAGER=cat
+  GH_PAGER=cat` first.
+- **Automation API port:** the agent server is on `:18001` here, not `:8001`;
+  `:8001` is not listening. Use `http://localhost:18001/api/automation/v1`.
 - Backend venv: `backend/.venv` (Python 3.12), driven with
   `uv run --extra dev`. `gh` is authenticated through `GITHUB_TOKEN`; the git
   remote carries the token in its URL.

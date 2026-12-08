@@ -19,13 +19,9 @@ from ...domain.settings.entities import (
 )
 from ...domain.shared.clock import Clock
 from ...domain.shared.errors import AuthorizationError
-from ...domain.squadron.entities import Membership, Squadron
-from ...domain.squadron.enums import MembershipStatus, SquadronRole
-from ...domain.squadron.teams import DutyPosition, DutyPositionAssignment, Team, TeamMembership
 from ...domain.tasks.entities import RecurrenceRule, Task
-from ...domain.tasks.enums import EndType, Frequency, Priority, TaskScope
+from ...domain.tasks.enums import EndType, Frequency
 from ...domain.tasks.recurrence import first_occurrence
-from ...domain.tasks.value_objects import Assignee
 from ..commands import CalendarEventCreateCommand
 from ..dto import DemoArrivalDTO, ResetResultDTO
 from ..ports.clock import IdGenerator

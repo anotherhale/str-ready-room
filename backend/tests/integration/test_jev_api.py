@@ -17,15 +17,15 @@ DEMO_QUESTIONS = (
 
 
 def _settings(tmp_path, **overrides) -> Settings:
-    values = dict(
-        database_url=f"sqlite:///{tmp_path}/jev_test.db",
-        operator_id="maverick",
-        operator_display_name="Maverick",
-        default_timezone="America/New_York",
-        seed_on_startup=True,
-        fixed_now_utc="2026-03-10T13:00:00",
-        jev_provider="fake",
-    )
+    values = {
+        "database_url": f"sqlite:///{tmp_path}/jev_test.db",
+        "operator_id": "maverick",
+        "operator_display_name": "Maverick",
+        "default_timezone": "America/New_York",
+        "seed_on_startup": True,
+        "fixed_now_utc": "2026-03-10T13:00:00",
+        "jev_provider": "fake",
+    }
     values.update(overrides)
     return Settings(**values)
 

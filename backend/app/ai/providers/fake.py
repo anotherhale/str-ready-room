@@ -21,6 +21,11 @@ _URGENCY_ORDER = {"overdue": 0, "due": 1, "watch": 2, "up_next": 3, "normal": 4,
 _ADMIN_WORK_TYPES = {"administrative", "mission_support"}
 
 
+def _urgency_rank(task: dict[str, Any]) -> int:
+    urgency = task.get("urgency")
+    return _URGENCY_ORDER.get(urgency, 9) if isinstance(urgency, str) else 9
+
+
 class FakeJevProvider:
     @property
     def name(self) -> str:
@@ -66,7 +71,8 @@ class FakeJevProvider:
     # -- answer shapes -------------------------------------------------
     def _answer(self, question: str, envelope: dict[str, Any]) -> str:
         q = question.casefold()
-        if any(word in q for word in ("administrative", "mission-critical", "mission critical", "spending", "admin work")):
+        admin_words = ("administrative", "mission-critical", "mission critical", "spending", "admin work")
+        if any(word in q for word in admin_words):
             return self._administrative_load(envelope)
         if any(word in q for word in ("streamline", "top three", "process", "improve", "bottleneck")):
             return self._streamline(envelope)
@@ -150,7 +156,17 @@ class FakeJevProvider:
             overdue = sum(1 for t in tasks if t.get("urgency") == "overdue")
             recurring = sum(1 for t in tasks if t.get("recurrence"))
             effort = sum(t["effort_hours"] for t in tasks if t.get("effort_hours") is not None)
-            scored.append((len(tasks) * 2 + overdue * 3 + recurring, len(tasks), overdue, recurring, effort, category, tasks))
+            scored.append(
+                (
+                    len(tasks) * 2 + overdue * 3 + recurring,
+                    len(tasks),
+                    overdue,
+                    recurring,
+                    effort,
+                    category,
+                    tasks,
+                )
+            )
         scored.sort(key=lambda row: (-row[0], -row[1], row[5]))
         lines = [
             "Basis: open task volume, overdue status, recurrence, and planning effort estimates; "
@@ -189,7 +205,9 @@ class FakeJevProvider:
                 )
             )
         ]
-        candidates.sort(key=lambda t: (_URGENCY_ORDER.get(t.get("urgency"), 9), t.get("due_date") or "9999", t["task_id"]))
+        candidates.sort(
+            key=lambda t: (_urgency_rank(t), t.get("due_date") or "9999", t["task_id"])
+        )
         if not candidates:
             return (
                 "No open task in the authorised context is both owned by you and not already assigned "
@@ -299,7 +317,11 @@ class FakeJevProvider:
     # -- helpers -------------------------------------------------------
     @staticmethod
     def _open_tasks(envelope: dict[str, Any]) -> list[dict[str, Any]]:
-        return [item for item in envelope.get("items", []) if item.get("kind") == "task" and item.get("status") == "open"]
+        return [
+            item
+            for item in envelope.get("items", [])
+            if item.get("kind") == "task" and item.get("status") == "open"
+        ]
 
     @staticmethod
     def _members(envelope: dict[str, Any]) -> list[dict[str, Any]]:

@@ -31,12 +31,17 @@ from ..dto.decision_audit import (
 from ..dto.decisioning import DecisionEvaluation
 from ..ports.clock import Clock, IdGenerator
 from ..ports.identity import AuthorizationPort
-from ..ports.persistence import DatabaseFactoryPort, PersistenceError
+from ..ports.persistence import DatabaseFactoryPort
 
 logger = logging.getLogger("ready_room.decision_audit")
 
 #: Bound on a single audit read.  A caller may ask for fewer, never more.
 MAX_AUDIT_READ_LIMIT = 200
+
+#: One retry with the same immutable record.  The adapter dedupes on
+#: ``audit_id``, so a transient failure (or a concurrent duplicate insert)
+#: cannot create a second row.
+AUDIT_WRITE_ATTEMPTS = 2
 
 
 class DecisionAuditService:
@@ -65,26 +70,36 @@ class DecisionAuditService:
         if evaluation.provider_name == "none":
             return None
 
-        try:
-            with self._database.create() as uow:
-                roster = uow.squadron.get_roster(principal.id)
-                if roster is None:
-                    return self._not_persisted(AUDIT_FAILURE_NO_TENANT, evaluation)
-                record = DecisionAuditRecord.create(
-                    audit_id=self._ids.new_id(),
-                    recorded_at=self._clock.now_utc(),
-                    squadron_id=roster.squadron_id,
-                    provenance=evaluation.provenance(),
-                )
-                stored = uow.decision_audit.append(record)
-                uow.commit()
-                return AuditWriteResult.persisted_record(stored.audit_id)
-        except ValidationError:
-            return self._not_persisted(AUDIT_FAILURE_INVALID_RECORD, evaluation)
-        except PersistenceError:
-            return self._not_persisted(AUDIT_FAILURE_PERSISTENCE, evaluation)
-        except Exception:  # noqa: BLE001 - an audit fault must never escape
-            return self._not_persisted(AUDIT_FAILURE_PERSISTENCE, evaluation)
+        record: DecisionAuditRecord | None = None
+        for attempt in range(1, AUDIT_WRITE_ATTEMPTS + 1):
+            try:
+                with self._database.create() as uow:
+                    if record is None:
+                        roster = uow.squadron.get_roster(principal.id)
+                        if roster is None:
+                            return self._not_persisted(AUDIT_FAILURE_NO_TENANT, evaluation)
+                        # Build once so a retry reuses the same audit_id and
+                        # recorded_at; the adapter compares the full record.
+                        record = DecisionAuditRecord.create(
+                            audit_id=self._ids.new_id(),
+                            recorded_at=self._clock.now_utc(),
+                            squadron_id=roster.squadron_id,
+                            provenance=evaluation.provenance(),
+                        )
+                    stored = uow.decision_audit.append(record)
+                    uow.commit()
+                    return AuditWriteResult.persisted_record(stored.audit_id)
+            except ValidationError:
+                return self._not_persisted(AUDIT_FAILURE_INVALID_RECORD, evaluation)
+            except Exception:  # noqa: BLE001 - an audit fault must never escape
+                if attempt < AUDIT_WRITE_ATTEMPTS:
+                    logger.warning(
+                        "decision audit append failed; retrying once: "
+                        "decision_type=%s correlation_id=%s",
+                        evaluation.request_kind.value,
+                        evaluation.correlation_id,
+                    )
+        return self._not_persisted(AUDIT_FAILURE_PERSISTENCE, evaluation)
 
     def list_recent(
         self,
@@ -129,6 +144,8 @@ class DecisionAuditService:
             raise AuthorizationError(decision.reason, code=decision.code)
         if not isinstance(cutoff, datetime) or cutoff.tzinfo is not None:
             raise ValidationError("cutoff must be a naive UTC datetime")
+        if cutoff > self._clock.now_utc():
+            raise ValidationError("cutoff must not be in the future")
 
         with self._database.create() as uow:
             roster = uow.squadron.get_roster(principal.id)
@@ -138,6 +155,12 @@ class DecisionAuditService:
                 )
             removed = uow.decision_audit.delete_recorded_before(roster.squadron_id, cutoff)
             uow.commit()
+            logger.info(
+                "decision audit retention: squadron=%s removed=%d cutoff=%s",
+                roster.squadron_id,
+                removed,
+                cutoff.isoformat(),
+            )
             return removed
 
     @staticmethod

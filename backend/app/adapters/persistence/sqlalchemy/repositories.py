@@ -620,10 +620,12 @@ class SqlAlchemyDecisionAuditRepository:
         return record
 
     def get_by_id(self, audit_id: str, squadron_id: str) -> DecisionAuditRecord | None:
-        row = self._session.get(DecisionAuditRow, audit_id)
-        if row is None or row.squadron_id != squadron_id:
-            return None
-        return row_to_decision_audit(row)
+        stmt = select(DecisionAuditRow).where(
+            DecisionAuditRow.audit_id == audit_id,
+            DecisionAuditRow.squadron_id == squadron_id,
+        )
+        row = self._session.execute(stmt).scalar_one_or_none()
+        return row_to_decision_audit(row) if row is not None else None
 
     def list_for_squadron(
         self,

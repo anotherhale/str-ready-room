@@ -103,7 +103,10 @@ here. Keep this file current when a durable invariant or boundary changes.
   lets the same suite run against PostgreSQL.
 - **Squadron scope is a data-access boundary, not a route-handler check** (ADR-005).
   Every squadron-scoped table carries `squadron_id` **and** keeps `owner_id`
-  ("whose record" is not "which tenant"). Indexes lead with `squadron_id`, and
+  ("whose record" is not "which tenant"). The documented exception is
+  `decision_audit_records`: it is append-only evidence and deliberately stores
+  no `owner_id` or principal identifier (Issue #166), while still enforcing
+  tenant scope on every read. Indexes lead with `squadron_id`, and
   every repository read takes a `ScopeCriteria` built in one place from the
   resolved principal — never from a request field. Cross-squadron reads return
   `404` (do not confirm existence); an in-squadron scope denial returns `403`.

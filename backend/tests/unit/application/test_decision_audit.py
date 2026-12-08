@@ -8,7 +8,7 @@ silently swallowed; and a skipped write is distinguishable from a stored one.
 from __future__ import annotations
 
 from dataclasses import fields
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -21,7 +21,11 @@ from app.application.dto.decision_audit import (
 )
 from app.application.dto.decisioning import DecisionEvaluation
 from app.application.ports.persistence import PersistenceError
-from app.application.services.decision_audit import MAX_AUDIT_READ_LIMIT, DecisionAuditService
+from app.application.services.decision_audit import (
+    AUDIT_WRITE_ATTEMPTS,
+    MAX_AUDIT_READ_LIMIT,
+    DecisionAuditService,
+)
 from app.domain.authorization.permissions import Permission
 from app.domain.decisioning.decision import (
     AbstentionReason,
@@ -70,19 +74,25 @@ class _AuditRepo:
         existing: DecisionAuditRecord | None = None,
         fail_on: str | None = None,
         removed: int = 0,
+        fail_times: int = 0,
     ):
         self.existing = existing
         self.fail_on = fail_on
         self.removed = removed
+        self.fail_times = fail_times
         self.appended: list[DecisionAuditRecord] = []
+        self.attempts: list[DecisionAuditRecord] = []
         self.list_calls: list[tuple[str, int, str | None]] = []
         self.retention_calls: list[tuple[str, datetime]] = []
 
     def append(self, record: DecisionAuditRecord) -> DecisionAuditRecord:
+        self.attempts.append(record)
         if self.fail_on == "append":
             raise PersistenceError("simulated append failure")
         if self.fail_on == "invalid":
             raise ValidationError("simulated invalid record")
+        if self.fail_times and len(self.attempts) <= self.fail_times:
+            raise PersistenceError("simulated transient append failure")
         if self.existing is not None:
             return self.existing
         self.appended.append(record)
@@ -313,6 +323,30 @@ def test_commit_failure_is_reported_and_does_not_raise() -> None:
     assert result.failure == AUDIT_FAILURE_PERSISTENCE
 
 
+def test_transient_append_failure_is_retried_with_the_same_record() -> None:
+    audit = _AuditRepo(fail_times=1)
+    service, uow, _ = _service(audit=audit)
+
+    result = service.record(_Principal(), _evaluation())
+
+    assert result is not None and result.persisted is True
+    assert len(audit.attempts) == 2
+    assert audit.attempts[0] == audit.attempts[1]
+    assert len(uow.decision_audit.appended) == 1
+
+
+def test_retry_is_bounded_and_reports_persistence_failure() -> None:
+    audit = _AuditRepo(fail_times=AUDIT_WRITE_ATTEMPTS)
+    service, _, _ = _service(audit=audit)
+
+    result = service.record(_Principal(), _evaluation())
+
+    assert result is not None
+    assert result.persisted is False
+    assert result.failure == AUDIT_FAILURE_PERSISTENCE
+    assert len(audit.attempts) == AUDIT_WRITE_ATTEMPTS
+
+
 def test_invalid_record_is_reported_as_invalid_not_persistence() -> None:
     service, _, _ = _service(audit=_AuditRepo(fail_on="invalid"))
 
@@ -427,5 +461,14 @@ def test_purge_rejects_an_aware_cutoff() -> None:
 
     with pytest.raises(ValidationError):
         service.purge_before(_Principal(), datetime(2026, 3, 10, 13, 0, tzinfo=UTC))
+
+    assert uow.decision_audit.retention_calls == []
+
+
+def test_purge_rejects_a_future_cutoff() -> None:
+    service, uow, _ = _service()
+
+    with pytest.raises(ValidationError):
+        service.purge_before(_Principal(), NOW + timedelta(days=1))
 
     assert uow.decision_audit.retention_calls == []

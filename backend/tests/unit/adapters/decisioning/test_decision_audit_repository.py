@@ -17,6 +17,7 @@ from app.adapters.persistence.sqlalchemy.repositories import SqlAlchemyDecisionA
 from app.application.dto.decision_audit import DecisionAuditRecord
 from app.application.dto.decisioning import DecisionProvenance
 from app.application.ports.persistence import PersistenceError
+from app.domain.decisioning.decision import MAX_CORRELATION_LENGTH
 
 NOW = datetime(2026, 3, 10, 13, 0, 0)
 
@@ -153,6 +154,13 @@ def test_get_by_id_never_crosses_the_tenant_boundary(session: Session) -> None:
     session.commit()
 
     assert repository.get_by_id("audit-1", "squadron-2") is None
+
+
+def test_version_columns_can_hold_the_domain_maximums() -> None:
+    columns = DecisionAuditRow.__table__.c
+
+    assert columns.correlation_id.type.length >= MAX_CORRELATION_LENGTH
+    assert columns.policy_version.type.length >= 120
 
 
 def test_list_for_squadron_is_tenant_scoped_newest_first_and_bounded(session: Session) -> None:

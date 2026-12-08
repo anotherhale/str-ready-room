@@ -259,7 +259,7 @@ class DutyPositionAssignmentRow(Base):
 
 
 class DecisionAuditRow(Base):
-    """Append-only decision provenance.  No update or delete path exists."""
+    """Append-only decision provenance.  No update path; the only delete is whole-record retention."""
 
     __tablename__ = "decision_audit_records"
 
@@ -270,19 +270,19 @@ class DecisionAuditRow(Base):
     recorded_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     decision_type: Mapped[str] = mapped_column(String(64), nullable=False)
     context_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    context_schema_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    context_schema_version: Mapped[str] = mapped_column(String(120), nullable=False)
     classification_ceiling: Mapped[str] = mapped_column(String(32), nullable=False)
     provider: Mapped[str] = mapped_column(String(120), nullable=False)
     provider_version: Mapped[str] = mapped_column(String(64), nullable=False)
-    contract_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    contract_version: Mapped[str] = mapped_column(String(120), nullable=False)
     confidence: Mapped[float] = mapped_column(Float, nullable=False)
     threshold: Mapped[float] = mapped_column(Float, nullable=False)
-    policy_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(120), nullable=False)
     timeout_seconds: Mapped[float] = mapped_column(Float, nullable=False)
     outcome: Mapped[str] = mapped_column(String(16), nullable=False)
     abstention_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
     latency_ms: Mapped[float] = mapped_column(Float, nullable=False)
-    correlation_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    correlation_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     excluded_fields: Mapped[str | None] = mapped_column(Text, nullable=True)
     over_cap_fields: Mapped[str | None] = mapped_column(Text, nullable=True)
     withheld_fields: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -55,9 +55,11 @@ The following are invariants:
 
 ### When no record is written
 
-Every completed evaluation is recorded, including an abstention caused by a
-provider error, a timeout, malformed output, low confidence, insufficient
-context, or an explicit refusal. Exactly one case produces no record: the
+Every completed evaluation is submitted for recording, including an abstention
+caused by a provider error, a timeout, malformed output, low confidence,
+insufficient context, or an explicit refusal. A write that cannot be persisted
+is reported as `audit.persisted = false`; it is never silently discarded or
+claimed as durable. Exactly one case produces no record: the
 decision feature is disabled or no provider is configured
 (`provider_name == "none"`). No evaluation happened in that case — the
 deterministic fallback answered the question — so there is nothing to record.
@@ -84,8 +86,9 @@ destructive control and is deliberately narrow:
   membership, and derives the squadron from that membership — never from a
   request field. A duty position can never confer it (`*:manage` is excluded
   from duty capabilities).
-- There is no scheduled retention job and no TTL in this release. An operator
-  triggers a purge explicitly, consistent with ADR-001 Q5 ("retain
+- There is no scheduled retention job and no TTL in this release, and no HTTP
+  route or CLI invokes `purge_before`. An operator triggers a purge explicitly
+  through the application layer, consistent with ADR-001 Q5 ("retain
   indefinitely; deletion is explicit and authorized only"). A scheduled policy
   would be a material change requiring owner approval, and must still delete
   whole records rather than rewrite provenance.

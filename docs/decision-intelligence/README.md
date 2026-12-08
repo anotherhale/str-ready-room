@@ -73,8 +73,10 @@ configured). A failed audit never changes the decision.
 ## Durable audit
 
 Every completed evaluation — accepted decisions, abstentions, and provider
-timeouts/errors — is appended to an immutable, squadron-scoped
-`decision_audit_records` row. The record wraps the already-bounded
+timeouts/errors — is submitted for append to an immutable, squadron-scoped
+`decision_audit_records` row. A write that cannot be persisted is reported as
+`audit.persisted = false`, never claimed as durably audited. The record wraps
+the already-bounded
 `DecisionProvenance`; it stores no question text, raw context value, withheld
 value, secret, permission, or principal id. Tenant scope comes from the
 principal's ACTIVE membership, never a request field, and reads are

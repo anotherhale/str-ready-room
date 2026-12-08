@@ -11,7 +11,7 @@ from typing import cast
 from sqlalchemy import Table, inspect, text
 from sqlalchemy.engine import Connection, Engine
 
-from .models import SchemaMigrationRow
+from .models import DecisionAuditRecordRow, SchemaMigrationRow
 
 VERSION_1_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("calendar_events", "task_id", "VARCHAR(36)"),
@@ -42,7 +42,17 @@ VERSION_2_COLUMNS: tuple[tuple[str, str, str], ...] = (
 MIGRATIONS: tuple[tuple[int, str, tuple[tuple[str, str, str], ...]], ...] = (
     (1, "Add squadron foundation tables and nullable tenant expansion columns", VERSION_1_COLUMNS),
     (2, "Add task scope, assignee, participation, team, and effort columns", VERSION_2_COLUMNS),
+    (3, "Create append-only decision audit records table", ()),
 )
+
+
+# New tables introduced by a migration, keyed by version.  Creation is
+# checkfirst-based so an existing deployment that already has the table (for
+# example via ``Base.metadata.create_all``) is marked migrated without rewriting
+# or dropping a single row.
+TABLE_MIGRATIONS: dict[int, tuple[Table, ...]] = {
+    3: (cast(Table, DecisionAuditRecordRow.__table__),),
+}
 
 
 def _ensure_ledger(engine: Engine) -> None:
@@ -64,11 +74,23 @@ def _apply_columns(connection: Connection, columns: tuple[tuple[str, str, str], 
     return applied
 
 
+def _apply_tables(connection: Connection, tables: tuple[Table, ...]) -> list[str]:
+    existing_tables = set(inspect(connection).get_table_names())
+    applied: list[str] = []
+    for table in tables:
+        if table.name in existing_tables:
+            continue
+        table.create(connection, checkfirst=True)
+        applied.append(f"create {table.name}")
+    return applied
+
+
 def run_additive_migrations(engine: Engine) -> list[str]:
-    """Apply each pending version in one transaction; return added columns.
+    """Apply each pending version in one transaction; return applied changes.
 
     Run before Base.metadata.create_all so existing tables are expanded before
-    SQLAlchemy attempts to create tenant-leading indexes.
+    SQLAlchemy attempts to create tenant-leading indexes, and so a new table is
+    recorded in the ledger even on a deployment whose schema predates it.
     """
     _ensure_ledger(engine)
     changed: list[str] = []
@@ -81,6 +103,7 @@ def run_additive_migrations(engine: Engine) -> list[str]:
             if already_applied:
                 continue
             changed.extend(_apply_columns(connection, columns))
+            changed.extend(_apply_tables(connection, TABLE_MIGRATIONS.get(version, ())))
             connection.execute(
                 cast(Table, SchemaMigrationRow.__table__).insert().values(
                     version=version,

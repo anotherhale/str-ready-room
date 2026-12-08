@@ -69,7 +69,7 @@ def test_legacy_schema_expands_without_losing_owner_data() -> None:
         assert connection.execute(text("SELECT owner_id FROM tasks WHERE id='task-1'")).scalar_one() == "operator-1"
         assert connection.execute(text("SELECT timezone FROM operator_settings WHERE owner_id='operator-1'")).scalar_one() == "America/Denver"
         assert connection.execute(text("SELECT squadron_id FROM tasks WHERE id='task-1'")).scalar_one() is None
-        assert connection.execute(text("SELECT COUNT(*) FROM schema_migrations")).scalar_one() == 2
+        assert connection.execute(text("SELECT COUNT(*) FROM schema_migrations")).scalar_one() == 3
 
 
 def test_squadron_foundation_entities_round_trip_through_mappers() -> None:

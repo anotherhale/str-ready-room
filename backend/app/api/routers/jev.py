@@ -1,18 +1,65 @@
-"""ASK GOOSE endpoints: status and grounded question answering."""
+"""ASK GOOSE endpoints: status, grounded question answering, and decisions."""
 from __future__ import annotations
 
 from fastapi import APIRouter
 
-from ...schemas.requests import JevAskRequest, JevProposalRequest
+from ...application.dto.decisioning import DecisionProvenance
+from ...application.dto.jev import IntentRouting
+from ...schemas.requests import JevAskRequest, JevIntentRequest, JevProposalRequest
 from ...schemas.responses import (
     JevAnswerResponse,
     JevCitationResponse,
+    JevDecisionProvenanceResponse,
+    JevDecisionStatusResponse,
+    JevIntentRoutingResponse,
     JevProposalResponse,
     JevStatusResponse,
+    JevWithheldFieldResponse,
 )
 from ..dependencies import ContainerDep, CurrentPrincipal
 
 router = APIRouter(prefix="/jev", tags=["ask-goose"])
+
+
+def _provenance_response(provenance: DecisionProvenance) -> JevDecisionProvenanceResponse:
+    return JevDecisionProvenanceResponse(
+        decision_type=provenance.decision_type,
+        context_hash=provenance.context_hash,
+        context_schema_version=provenance.context_schema_version,
+        classification_ceiling=provenance.classification_ceiling,
+        provider=provenance.provider,
+        provider_version=provenance.provider_version,
+        contract_version=provenance.contract_version,
+        confidence=provenance.confidence,
+        threshold=provenance.threshold,
+        policy_version=provenance.policy_version,
+        timeout_seconds=provenance.timeout_seconds,
+        outcome=provenance.outcome,
+        abstention_reason=provenance.abstention_reason,
+        latency_ms=provenance.latency_ms,
+        correlation_id=provenance.correlation_id,
+        excluded_fields=list(provenance.excluded_fields),
+        over_cap_fields=list(provenance.over_cap_fields),
+        withheld_fields=[
+            JevWithheldFieldResponse(name=withheld.name, reason=withheld.reason.value)
+            for withheld in provenance.withheld_fields
+        ],
+        resource_refs=list(provenance.resource_refs),
+    )
+
+
+def _routing_response(routing: IntentRouting) -> JevIntentRoutingResponse:
+    return JevIntentRoutingResponse(
+        intent=routing.intent,
+        source=routing.source,
+        confidence=routing.confidence,
+        abstention_reason=routing.abstention_reason,
+        provenance=(
+            _provenance_response(routing.provenance)
+            if routing.provenance is not None
+            else None
+        ),
+    )
 
 
 @router.get("/status", response_model=JevStatusResponse)
@@ -53,7 +100,34 @@ def ask(payload: JevAskRequest, container: ContainerDep, principal: CurrentPrinc
         warnings=list(result.warnings),
         context_summary=result.context_summary,
         detail=result.detail,
+        routing=_routing_response(result.routing) if result.routing is not None else None,
     )
+
+
+@router.get("/decisions/status", response_model=JevDecisionStatusResponse)
+def get_decision_status(
+    container: ContainerDep,
+    principal: CurrentPrincipal,
+) -> JevDecisionStatusResponse:
+    status = container.jev_decisions.status(principal)
+    return JevDecisionStatusResponse(
+        available=status.available,
+        enabled=status.enabled,
+        provider=status.provider,
+        provider_version=status.provider_version,
+        provider_kind=status.provider_kind,
+        detail=status.detail,
+    )
+
+
+@router.post("/decisions/intent", response_model=JevIntentRoutingResponse)
+def route_intent(
+    payload: JevIntentRequest,
+    container: ContainerDep,
+    principal: CurrentPrincipal,
+) -> JevIntentRoutingResponse:
+    routing = container.jev_decisions.route_intent(principal, payload.question)
+    return _routing_response(routing)
 
 
 @router.post("/proposals", response_model=JevProposalResponse)

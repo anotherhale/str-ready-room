@@ -295,6 +295,36 @@ export interface JevCitation {
   task_id: string | null;
 }
 
+export interface JevDecisionProvenance {
+  decision_type: string;
+  context_hash: string;
+  context_schema_version: string;
+  classification_ceiling: string;
+  provider: string;
+  provider_version: string;
+  contract_version: string;
+  confidence: number;
+  threshold: number;
+  policy_version: string;
+  timeout_seconds: number;
+  outcome: string;
+  abstention_reason: string | null;
+  latency_ms: number;
+  correlation_id: string | null;
+  excluded_fields: string[];
+  over_cap_fields: string[];
+  withheld_fields: { name: string; reason: string }[];
+  resource_refs: string[];
+}
+
+export interface JevIntentRouting {
+  intent: string;
+  source: "decision" | "abstained" | "fallback";
+  confidence: number | null;
+  abstention_reason: string | null;
+  provenance: JevDecisionProvenance | null;
+}
+
 export interface JevAnswer {
   available: boolean;
   answer: string;
@@ -314,6 +344,7 @@ export interface JevAnswer {
     basis: string;
   };
   detail: string | null;
+  routing?: JevIntentRouting | null;
 }
 
 export interface JevStatus {

@@ -1,7 +1,10 @@
-"""Provider-neutral Jev AI contract.
+"""Provider-neutral conversational AI contract.
 
-The provider receives bounded messages and catalog-owned tool specifications only.
-It never receives identity, authorization, repositories, or application services.
+This is the **conversational/generative** port: it receives bounded messages and
+catalog-owned tool specifications and returns free-form text.  It is deliberately
+separate from ``application/ports/decisioning.py``, which carries typed,
+bounded judgments.  The provider receives no identity, authorization,
+repositories, or application services.
 """
 from __future__ import annotations
 

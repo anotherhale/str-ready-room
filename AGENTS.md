@@ -204,9 +204,61 @@ here. Keep this file current when a durable invariant or boundary changes.
   `omitted` counts rather than silently truncating. `effort_hours` is a planning
   estimate, not measured time; capacity is inferred from recorded load and is
   presented as a prompt for a conversation, never confirmed availability.
+- **ASK GOOSE task context is owner-scoped today.** `JevContextAssembler` reads
+  tasks by owner, not every ADR-006 visibility scope. This under-discloses
+  shared, team, and squadron tasks; it never over-discloses. Do not describe the
+  bundle as squadron-wide context until the scope-aware read path lands.
 - **Proposals never write.** `POST /api/jev/proposals` returns reviewable,
   non-persisted proposals (`persisted: false`, `requires_approval: true`); a
   human applies the change through the normal workflow.
+
+## Decision intelligence (ADR-013)
+
+- **Conversational and decision intelligence are separate capabilities.**
+  `application/ports/ai.py` (`JevProvider`) returns free text and tool calls;
+  `application/ports/decisioning.py` (`DecisionProvider`) returns a bounded
+  `Decision` or an explicit abstention. Neither port imports the other.
+- **`JevProvider` keeps its name.** The rename to `ConversationProvider` was
+  assessed and deferred as a mechanical, high-churn change; the distinction is
+  documented in the port docstring and ADR-013. `DecisionProvider` is reserved
+  for structured decisioning.
+- **Decision providers are advisory.** They receive no principal, permission,
+  repository, unit of work, or connection string. They never grant authority,
+  execute actions, mutate state, override deterministic rules, approve their own
+  proposals, or establish facts absent from application data. Application-owned
+  validation happens before and after the call; `AuthorizationPort` checks
+  happen before the provider call.
+- **Abstention is first-class.** `DECIDED` or `ABSTAINED` with a reason:
+  `DISABLED`, `PROVIDER_ERROR`, `MALFORMED_OUTPUT`, `LOW_CONFIDENCE`,
+  `INSUFFICIENT_CONTEXT`, `UNSUPPORTED_DECISION`, or `PROVIDER_REFUSED`. A
+  failure or malformed payload never becomes a positive decision; every use case
+  has a deterministic fallback.
+- **The application owns acceptance.** The provider reports uncalibrated
+  confidence; `DecisionPolicy` owns per-kind thresholds and a policy version.
+  Every decision records the threshold and policy version used.
+- **A decision bounds the caller's wait.** `DecisionRequest.timeout_seconds`
+  (default 20 s, max 120 s) is the adapter's deadline. `DecisionService` invokes
+  `decide` in a daemon worker and waits at most that deadline; a worker that
+  outlives it cannot change the completed evaluation and is discarded as
+  `PROVIDER_ERROR`. In-flight calls are capped, and adapters may run off the
+  caller thread, so they must be thread-safe. A slow provider can never become a
+  stale decision or hang the request.
+- **Context is minimized before transmission.** `ContextEnvelope` withholds
+  fields above the classification ceiling and over the value cap, names them
+  with reasons, and hashes only permitted fields. **A hash is not
+  declassification.** `RESTRICTED` can never be a ceiling. The decision path
+  never reuses the conversational context and never sends history or squadron
+  context by default.
+- **Decisioning is off by default.** `READY_ROOM_DECISION_ENABLED=false`;
+  ASK GOOSE answers normally with it disabled, unconfigured, or failing. The
+  first (and only) use case is advisory intent routing, which never selects a
+  tool, query, filter, identity, or proposal type.
+- **Durable decision audit is not built yet.** Provenance is returned per
+  decision but not persisted; the append-only audit store is tracked separately
+  in Issue #166. Do not describe decisioning as durably audited until it lands.
+- **TypeSafe JEV is blocked, not assumed.** No adapter exists; the authoritative
+  contract is unverified. `typesafe`/`typesafe_jev`/`systemone` are configuration
+  errors. Do not invent an OpenAI-compatible endpoint for it.
 
 ## Seed and reset
 

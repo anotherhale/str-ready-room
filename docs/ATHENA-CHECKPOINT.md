@@ -13,12 +13,12 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## Current checkpoint
 
-- **Timestamp:** 2026-12-08T20:05Z (run `5c228c2b-2547-4d2c-a523-91d97b591e02`, unit U3)
+- **Timestamp:** 2026-12-08T20:55Z (run `604b4e38-6694-4d01-bfce-5df97ff50e95`, unit U4)
 - **main SHA at start:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged
   since the previous checkpoint)
-- **Active branch:** `athena/issue-166-decision-audit-contract`, head `01e0770`
-- **Active PR:** #169 (draft, contract slice of #166) — awaiting APOLLO + THEMIS;
-  ATHENA does not merge.
+- **Active branch:** `athena/issue-166-decision-audit-contract`, head `1be48f9`
+- **Active PR:** #169 (draft, #166 contract **plus persistence adapter** slice) —
+  awaiting APOLLO + THEMIS; ATHENA does not merge.
 - **Also open:** #168 (this docs-only checkpoint bootstrap)
 - **GitHub state recorded:** Issue #166 status comment
   (`#issuecomment-7529028877`)
@@ -32,6 +32,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 | U1 | 2026-12-08T17:36Z | PR #167 verified merged; automation configured; #166 design gate recorded | start #166 contract slice |
 | U2 | 2026-12-08T19:43Z | #166 contract slice implemented, tested, committed, pushed; PR #169 opened draft | slices 3–7 of #166 |
 | U3 | 2026-12-08T20:05Z | **Duplicate work detected and reverted.** See "U3 reconciliation" below. | #166 persistence adapter on PR #169's branch |
+| U4 | 2026-12-08T20:55Z | #166 slice 3 landed on PR #169 head `1be48f9`: table, mapper, squadron-scoped append-only repository, 10 adapter tests. Full suite + ruff + mypy green locally. | #166 slices 4–7: migration entry, service wiring, scoped retrieval, docs |
 
 ## Scheduling configuration (verified)
 
@@ -203,13 +204,41 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
     tests incl. a guard that fails if a raw-context/identity field is added.
   - `AGENTS.md` — durable decision-audit invariant/boundary.
 
+- U4 (Issue #166 slice 3, PR #169 head `1be48f9`) — persistence adapter:
+  - `backend/app/adapters/persistence/sqlalchemy/models.py` —
+    `DecisionAuditRecordRow` (`decision_audit_records`), `decision_id` primary
+    key, `squadron_id`-leading index, **no** owner/principal/prompt/context
+    column. Withheld context is stored as field names + reasons only.
+  - `backend/app/adapters/persistence/sqlalchemy/mappers.py` —
+    `decision_audit_to_row` / `row_to_decision_audit`.
+  - `backend/app/adapters/persistence/sqlalchemy/repositories.py` —
+    `SqlAlchemyDecisionAuditRepository` (`append` idempotent on `decision_id`,
+    refuses a cross-squadron reuse of an id, scoped `list`/`count` filtered in
+    SQL, `delete_recorded_before` deleting whole records, naive-UTC cutoff
+    enforced, driver errors translated to `DecisionAuditError`).
+  - `backend/app/application/ports/persistence.py` — `decision_audit` on
+    `DatabasePort`; `database.py` constructs and exposes it.
+  - `backend/tests/integration/test_decision_audit_adapter.py` — 10 tests:
+    full-field round trip, idempotent append, cross-squadron id refusal,
+    per-squadron isolation of reads/counts, newest-first paging, retention
+    confined to one squadron, timezone-aware cutoff rejection, absence of
+    sensitive columns **and** of a sentinel value in the stored row, schema
+    re-init idempotency, port conformance.
+
 ## In-progress work
 
-- None mid-flight. PR #169 is a **draft** and covers slices 1–2 only. Slices
-  3–7 of #166 are not started.
+- None mid-flight. PR #169 is a **draft** and covers slices 1–3 of #166.
+  Slices 4–7 are not started.
 
 ## Validation evidence
 
+- U4, Python 3.12 / SQLAlchemy 2.1.10, `backend/.venv`, branch head `1be48f9`:
+  - `uv run --extra dev ruff check app tests` → **All checks passed!**
+  - `uv run --extra dev python -m pytest -q --junitxml=/tmp/junit166-u4.xml` →
+    **450 tests, 0 failures, 0 errors, 0 skipped** (7.7 s).
+  - `uv run --extra dev mypy app` → **Success: no issues found in 116 source files**.
+  - GitHub Actions `Backend tests and quality` on PR #169 head `1be48f9`:
+    **pass** (58 s). Independent reproduction on a clean runner.
 - U2, Python 3.12 / SQLAlchemy 2.1.10, `backend/.venv`:
   - `ruff check app tests/unit/domain/test_decision_audit.py
     tests/architecture/test_decisioning_boundaries.py` → All checks passed!
@@ -218,18 +247,20 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
   - GitHub Actions `Backend tests and quality` on PR #169 head `01e0770`:
     **pass** (53 s). This is independent reproduction of the suite result on a
     clean runner, not an ATHENA claim.
-- No migration exists yet, so no migration test was run. Do not claim one.
+- No migration entry exists yet (the table is created by `metadata.create_all`,
+  the project's existing pattern for new tables), so no migration test was run.
+  Do not claim one until slice 4 lands.
 - U1: automation PATCH confirmed (`name`, `timeout`, `trigger`, `state` echoed
   by the API). No code changed, so no suite was run in U1.
 
 ## THEMIS verdict / APOLLO evidence
 
-- **THEMIS:** none for `01e0770`. PR #169 is draft and partial; THEMIS review is
-  reserved for the SHA presented as merge-ready. Never reuse a verdict after a
-  new commit.
-- **APOLLO:** none for `01e0770`. Request APOLLO once slices 3–7 land, because
-  the acceptance criteria (persistence, tenancy, idempotency, retention) cannot
-  be verified from the contract alone.
+- **THEMIS:** none for `01e0770` or `1be48f9`. PR #169 is draft and partial;
+  THEMIS review is reserved for the SHA presented as merge-ready. Never reuse a
+  verdict after a new commit.
+- **APOLLO:** none for either SHA. Request APOLLO once slices 4–7 land, because
+  the acceptance criteria (service wiring, tenancy at the read endpoint,
+  failure semantics, retention) cannot be verified from port + adapter alone.
 
 ## Known blockers
 
@@ -244,32 +275,36 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 
 ## Next eligible backlog item
 
-- **Issue #166** (continues) — slices 3–7: adapter + migration, service wiring,
-  scoped retrieval endpoint, adapter tests.
+- **Issue #166** (continues) — slices 4–7: migration entry, `DecisionService`
+  audit wiring with the recorded failure semantics, `audit:read` scoped
+  retrieval, docs. Adapter + tests are done and green.
 - After PR #169 is merge-ready: triage the stale PR pile, then re-rank the
   remaining backlog by dependency → security/correctness → unblock value.
 
 ## Exact next safe action
 
-1. `git fetch origin`; `git checkout main`; `git reset --hard origin/main`;
-   confirm `main` is still `dd46db9` or re-read anything newer.
-2. `git checkout athena/issue-166-decision-audit-contract`; confirm head
-   `01e0770` (or the recorded newer head).
-3. Read the existing migration runner in
-   `backend/app/adapters/persistence/sqlalchemy/` and ADR-013 before adding
-   anything. The project uses a versioned, forward-only runner — do not invent a
-   second mechanism and do not use Alembic unless it is already the convention.
-4. Add `DecisionAuditRow` + append-only repository (`append` dedupes on
-   `decision_id`, `squadron_id`-leading index, scoped list/count, delete-before).
-5. Add the migration (new table only; no row rewrite) with a fixture test
-   asserting survival + idempotency.
-6. Wire `DecisionService`: `audit_status` / `audit_record_id` / `audit_error`,
-   one bounded retry, strict mode → `AUDIT_UNAVAILABLE` abstention.
-7. Add the `audit:read`, squadron-scoped retrieval path and its tests
-   (cross-squadron → 404).
-8. `cd backend && ruff check . && python -m pytest -q` (record the junit
-   counts). Then push, update PR #169, request APOLLO, then THEMIS on the exact
-   head SHA.
+1. `git fetch origin`; `git checkout athena/issue-166-decision-audit-contract`;
+   `git reset --hard origin/athena/issue-166-decision-audit-contract`; confirm
+   head is `1be48f9` (or the recorded newer head) and `gh pr checks 169` is green.
+2. Read `backend/app/adapters/persistence/sqlalchemy/migrations.py` (or wherever
+   the versioned runner lives) and `docs/adr/ADR-013*` before adding anything.
+   The project uses a versioned, forward-only runner — do not invent a second
+   mechanism and do not add Alembic.
+3. Add the migration entry for `decision_audit_records` (new table only; no row
+   rewrite) with a fixture test asserting row-for-row survival plus idempotency.
+   The table is currently created by `metadata.create_all`; the migration entry
+   records it for existing deployments and must be idempotent against a schema
+   that already has it.
+4. Wire `DecisionService`: `audit_status` / `audit_record_id` / `audit_error`,
+   one bounded retry, strict mode → `AUDIT_UNAVAILABLE` abstention, and a test
+   with an injected failing port proving the returned decision is unchanged
+   except for the audit status.
+5. Add the `audit:read`, squadron-scoped retrieval path and its tests
+   (cross-squadron → 404, missing permission → 403).
+6. `cd backend && uv run --extra dev ruff check app tests && uv run --extra dev
+   python -m pytest -q --junitxml=/tmp/junit166.xml && uv run --extra dev mypy
+   app`; record the junit counts. Then push, update PR #169, request APOLLO,
+   then THEMIS on the exact head SHA.
 
 ## Environment assumptions
 
@@ -285,6 +320,16 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
   remote carries the token in its URL.
 - `/tmp` files (`pr-166-body.md`, `issue-166-comment.md`) are scratch only;
   nothing durable lives there.
+- **Branch/stash gotcha (observed in U4):** this clone starts with HEAD on an
+  `athena/issue-166-*` branch, not literally on `main`, even when `git status`
+  prints `## main...origin/main` for equal SHAs. Always run
+  `git rev-parse --abbrev-ref HEAD` before branching, and never `git stash` a
+  checkpoint edit while switching branches — U4 lost its first checkpoint edit
+  to `git stash -u` and had to `git stash pop` it back.
+- `athena/issue-166-decision-audit` points at `main` and is a leftover; it
+  carries one old WIP stash (`stash@{1}`). Neither is referenced by any PR. Do
+  not delete the branch until the owner confirms; the stash is unreferenced
+  scratch and can be ignored.
 
 ## Recovery verification
 

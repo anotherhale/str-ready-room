@@ -7,8 +7,9 @@ errors are translated into the application-owned ``PersistenceError``.
 from __future__ import annotations
 
 from datetime import date, datetime, time
+from typing import cast
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import CursorResult, delete, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -651,4 +652,4 @@ class SqlAlchemyDecisionAuditRepository:
             )
         except SQLAlchemyError as exc:
             raise PersistenceError(f"failed to apply decision audit retention: {exc}") from exc
-        return int(result.rowcount or 0)
+        return int(cast("CursorResult[tuple[()]]", result).rowcount or 0)

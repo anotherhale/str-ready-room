@@ -1,14 +1,18 @@
-"""ASK GOOSE endpoints: status, grounded question answering, and decisions."""
+"""ASK GOOSE endpoints: status, grounded question answering, decisions, audit."""
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from ...application.dto.decisioning import DecisionProvenance
 from ...application.dto.jev import IntentRouting
+from ...application.services.decision_audit import DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT
+from ...domain.decisioning.audit import DecisionAuditRecord
 from ...schemas.requests import JevAskRequest, JevIntentRequest, JevProposalRequest
 from ...schemas.responses import (
     JevAnswerResponse,
     JevCitationResponse,
+    JevDecisionAuditPageResponse,
+    JevDecisionAuditRecordResponse,
     JevDecisionProvenanceResponse,
     JevDecisionStatusResponse,
     JevIntentRoutingResponse,
@@ -59,6 +63,38 @@ def _routing_response(routing: IntentRouting) -> JevIntentRoutingResponse:
             if routing.provenance is not None
             else None
         ),
+        audit_status=routing.audit_status,
+        audit_record_id=routing.audit_record_id,
+        audit_error=routing.audit_error,
+    )
+
+
+def _audit_record_response(record: DecisionAuditRecord) -> JevDecisionAuditRecordResponse:
+    return JevDecisionAuditRecordResponse(
+        decision_id=record.decision_id,
+        recorded_at=record.recorded_at,
+        decision_type=record.decision_type,
+        context_hash=record.context_hash,
+        context_schema_version=record.context_schema_version,
+        classification_ceiling=record.classification_ceiling,
+        provider=record.provider,
+        provider_version=record.provider_version,
+        contract_version=record.contract_version,
+        confidence=record.confidence,
+        threshold=record.threshold,
+        policy_version=record.policy_version,
+        timeout_seconds=record.timeout_seconds,
+        outcome=record.outcome,
+        abstention_reason=record.abstention_reason,
+        correlation_id=record.correlation_id,
+        latency_ms=record.latency_ms,
+        excluded_fields=list(record.excluded_fields),
+        over_cap_fields=list(record.over_cap_fields),
+        withheld_fields=[
+            JevWithheldFieldResponse(name=withheld.name, reason=withheld.reason.value)
+            for withheld in record.withheld_fields
+        ],
+        resource_refs=list(record.resource_refs),
     )
 
 
@@ -128,6 +164,22 @@ def route_intent(
 ) -> JevIntentRoutingResponse:
     routing = container.jev_decisions.route_intent(principal, payload.question)
     return _routing_response(routing)
+
+
+@router.get("/decisions/audit", response_model=JevDecisionAuditPageResponse)
+def list_decision_audit(
+    container: ContainerDep,
+    principal: CurrentPrincipal,
+    limit: int = Query(DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT),
+    offset: int = Query(0, ge=0),
+) -> JevDecisionAuditPageResponse:
+    page = container.decision_audit.list_records(principal, limit=limit, offset=offset)
+    return JevDecisionAuditPageResponse(
+        records=[_audit_record_response(record) for record in page.records],
+        total=page.total,
+        limit=page.limit,
+        offset=page.offset,
+    )
 
 
 @router.post("/proposals", response_model=JevProposalResponse)

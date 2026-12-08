@@ -98,6 +98,10 @@ class IntentRouting:
     ``source`` is ``decision`` when the application accepted a provider answer,
     ``abstained`` when the provider produced no usable opinion (and the
     deterministic fallback was used), or ``fallback`` for a defensive fallback.
+
+    ``audit_status`` reports whether the evaluation's provenance was durably
+    recorded: ``persisted``, ``failed``, or ``skipped_disabled``.  A caller must
+    not read ``persisted`` as a guarantee of truth, only of retention.
     """
 
     intent: str
@@ -105,6 +109,9 @@ class IntentRouting:
     confidence: float | None
     abstention_reason: str | None
     provenance: DecisionProvenance | None = None
+    audit_status: str = "skipped_disabled"
+    audit_record_id: str | None = None
+    audit_error: str | None = None
 
 
 @dataclass(frozen=True)

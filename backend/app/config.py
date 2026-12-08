@@ -70,6 +70,12 @@ class Settings(BaseSettings):
     #: value fails at startup rather than on the first question.
     decision_timeout_seconds: float = Field(default=20.0, gt=0, le=120.0)
     decision_thresholds: dict[str, float] = Field(default_factory=dict)
+    #: Durable decision audit (Issue #166).  Records are append-only evidence and
+    #: never authority.  ``decision_audit_required`` is strict mode: a failed
+    #: write abstains with ``audit_unavailable`` instead of merely reporting
+    #: ``failed``.
+    decision_audit_enabled: bool = True
+    decision_audit_required: bool = False
 
     # --- calendar integration (enabled by default; opt out with "none") ---
     # The demo stack ships Radicale and GreenMail, so both integrations are on

@@ -14,18 +14,23 @@ is checked here, in the use case, before any provider call.
 """
 from __future__ import annotations
 
+from typing import Any
+
 from ...domain.authorization.permissions import Permission
 from ...domain.decisioning.context import ContextEnvelope, DataClassification
 from ...domain.decisioning.decision import (
     DEFAULT_TIMEOUT_SECONDS,
+    AbstentionReason,
     DecisionKind,
     DecisionRequest,
 )
 from ...domain.shared.errors import AuthorizationError, ValidationError
+from ..dto.decision_audit import AuditedEvaluation, AuditStatus
 from ..dto.decisioning import DecisionEvaluation, DecisionStatus
 from ..dto.jev import IntentRouting
 from ..ports.clock import IdGenerator
 from ..ports.identity import AuthorizationPort
+from .decision_audit import DecisionAuditService
 from .decision_service import DecisionService
 
 MAX_ROUTING_QUESTION_CHARS = 1_000
@@ -71,11 +76,13 @@ class JevDecisionService:
         ids: IdGenerator,
         *,
         timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
+        audit: DecisionAuditService | None = None,
     ) -> None:
         self._decisions = decisions
         self._authorizer = authorizer
         self._ids = ids
         self._timeout_seconds = timeout_seconds
+        self._audit = audit
 
     @property
     def decisions(self) -> DecisionService:
@@ -112,11 +119,21 @@ class JevDecisionService:
             timeout_seconds=self._timeout_seconds,
         )
         evaluation = self._decisions.evaluate(request)
-        return self._routing(cleaned, evaluation)
+        audited = self._record(evaluation, principal)
+        if audited.status is AuditStatus.FAILED and self._audit is not None and self._audit.required:
+            return self._unaudited(cleaned, audited)
+        return self._routing(cleaned, audited)
+
+    def _record(self, evaluation: DecisionEvaluation, principal) -> AuditedEvaluation:  # noqa: ANN001
+        if self._audit is None:
+            return AuditedEvaluation(evaluation, AuditStatus.SKIPPED_DISABLED)
+        return self._audit.record(evaluation, user_id=principal.id)
 
     @staticmethod
-    def _routing(question: str, evaluation: DecisionEvaluation) -> IntentRouting:
+    def _routing(question: str, audited: AuditedEvaluation) -> IntentRouting:
+        evaluation = audited.evaluation
         provenance = evaluation.provenance()
+        audit = _audit_fields(audited)
         if evaluation.is_decided and evaluation.choice in INTENT_CANDIDATES:
             return IntentRouting(
                 intent=evaluation.choice,
@@ -124,6 +141,7 @@ class JevDecisionService:
                 confidence=evaluation.confidence,
                 abstention_reason=None,
                 provenance=provenance,
+                **audit,
             )
         return IntentRouting(
             intent=fallback_intent(question),
@@ -135,7 +153,28 @@ class JevDecisionService:
                 else None
             ),
             provenance=provenance,
+            **audit,
         )
+
+    @staticmethod
+    def _unaudited(question: str, audited: AuditedEvaluation) -> IntentRouting:
+        """Strict mode: no durable record means no decision, never an allow."""
+        return IntentRouting(
+            intent=fallback_intent(question),
+            source="abstained",
+            confidence=None,
+            abstention_reason=AbstentionReason.AUDIT_UNAVAILABLE.value,
+            provenance=audited.evaluation.provenance(),
+            **_audit_fields(audited),
+        )
+
+
+def _audit_fields(audited: AuditedEvaluation) -> dict[str, Any]:
+    return {
+        "audit_status": audited.status.value,
+        "audit_record_id": audited.audit_record_id,
+        "audit_error": audited.error,
+    }
 
 
 __all__ = [

@@ -330,6 +330,42 @@ class JevIntentRoutingResponse(BaseModel):
     confidence: float | None
     abstention_reason: str | None
     provenance: JevDecisionProvenanceResponse | None
+    audit_status: str = "skipped_disabled"
+    audit_record_id: str | None = None
+    audit_error: str | None = None
+
+
+class JevDecisionAuditRecordResponse(BaseModel):
+    """One durable audit record.  Retention evidence, never authority."""
+
+    decision_id: str
+    recorded_at: datetime
+    decision_type: str
+    context_hash: str
+    context_schema_version: str
+    classification_ceiling: str
+    provider: str
+    provider_version: str
+    contract_version: str
+    confidence: float
+    threshold: float
+    policy_version: str
+    timeout_seconds: float
+    outcome: str
+    abstention_reason: str | None = None
+    correlation_id: str | None = None
+    latency_ms: float
+    excluded_fields: list[str]
+    over_cap_fields: list[str]
+    withheld_fields: list[JevWithheldFieldResponse]
+    resource_refs: list[str]
+
+
+class JevDecisionAuditPageResponse(BaseModel):
+    records: list[JevDecisionAuditRecordResponse]
+    total: int
+    limit: int
+    offset: int
 
 
 class JevDecisionStatusResponse(BaseModel):

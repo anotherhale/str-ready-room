@@ -30,8 +30,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **Also open:** #168 (this docs-only checkpoint bootstrap, non-draft, head
   `22aabdf`)
 - **GitHub state recorded:** Issue #166 status comment
-  (`#issuecomment-7529028877`); #170 verification/review request
-  (`#issuecomment-7531180602`)
+  (`#issuecomment-7531235662`); #170 verification/review request
+  (`#issuecomment-7531180602`). Earlier comments
+  (`#issuecomment-7529028877` on #166, `#issuecomment-7528...` on #169) are
+  superseded history — read the newest.
 - **Current issue / task ID:** #166 — Persist advisory decision provenance in an append-only audit record
 - **Coordinator:** ATHENA (skill: `.agents/skills/athena-coordination/SKILL.md`)
 

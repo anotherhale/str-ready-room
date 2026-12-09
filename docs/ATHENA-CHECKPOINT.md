@@ -7,10 +7,89 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U22 block is current**; every block below it is history.
+   anything else. The **U22b block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U22b — 2026-12-09T04:20Z, run `f09b7823`)
+
+> **Writer note.** Written by run `f09b7823` — the **duplicate WINGMAN
+> automation run** that was already in flight when the canonical ATHENA run
+> (`809d8dde`) disabled WINGMAN at 04:03:17Z. This block is additive: it
+> advances the U22 "exact next safe action" (#157 review) and records the
+> duplicate-run incident. It supersedes nothing in U22. Read this, then U22.
+
+- **Timestamp:** 2026-12-09T04:20Z.
+- **main SHA:** `5cc55c883e3268d94bfaaafbbd9f8216fc7ffdd5` (unchanged).
+- **PR #171 (Issue #157):** `OPEN`, head `e5639b8e9dea44d4d372553dd972574e4028e7d5`,
+  `MERGEABLE`/`CLEAN`. **Now independently reviewed — merge-ready pending owner.**
+
+### What U22b did (Issue #157 — independent APOLLO + THEMIS at `e5639b8`)
+
+Fresh `git clone --depth 1 --branch athena/issue-157-execution-log-index` in
+`/tmp/pr171` (not the implementer's tree). Executed:
+
+- `pytest scripts/wingman/tests -q` -> **35 passed**.
+- `ruff check scripts/wingman` -> **All checks passed**.
+- `PYTHONPATH=scripts WINGMAN_RUN_ID=verify-001 python3 -m wingman.coordination index`
+  -> wrote `RUNS.md` + `EXECUTION_LOG.md`; a second run left `EXECUTION_LOG.md`
+  **unchanged** (`git diff` empty) => idempotent, no volatile timestamp.
+- Archive fidelity: the PR's archive section is **byte-identical** to
+  `main:docs/WINGMAN/EXECUTION_LOG.md` (31883 bytes; programmatic compare True).
+- Scope: only `scripts/wingman/**` + `docs/WINGMAN/**`; no backend/frontend.
+- **APOLLO verdict: PASS** — posted `pull/171#issuecomment-7540008544`.
+- **THEMIS verdict: APPROVE_WITH_NOTES** at `e5639b8` — posted
+  `pull/171#issuecomment-7540008927`. No CRITICAL/HIGH. Three non-blocking LOW
+  notes: (1) docs advertise the bare `index` command but `main()` builds
+  `Coordinator` unconditionally, so it needs `WINGMAN_RUN_ID` + `GITHUB_TOKEN`
+  even for `index`; (2) "create-only" per-run logs are a convention, not a code
+  guard; (3) lexical run-id ordering assumes chronological run ids.
+- Issue #157 updated with the evidence and "stays open until merged"
+  (`#issuecomment-7540011499`). **Do not merge; owner merges.**
+
+### Duplicate-coordinator incident (ARGUS/owner)
+
+Two runs were resident at 04:00–04:12Z: canonical ATHENA `d08f2cc2` / run
+`809d8dde`, and duplicate WINGMAN `62f80fd6` / run `f09b7823` (this run).
+Overlap produced a **duplicate follow-up issue**: this run opened #172 at
+04:05:42Z; the canonical run opened #173 at 04:07:19Z. Resolution:
+
+- Canonical run closed #172 at 04:09:48Z (`NOT_PLANNED`). Confirmed deduped.
+- This run copied #172's detailed acceptance criteria onto **#173**
+  (`#issuecomment-7540032977`) so nothing was lost. **#173 is canonical.**
+- WINGMAN automation is `INACTIVE` (disabled 04:03:17Z). ATHENA `d08f2cc2`
+  remains the single intended coordinator. Cause of the re-enable (U17/U22
+  noted WINGMAN disabled then active again) is still unproven.
+- **Recommendation (unimplemented):** a single-writer lease in this checkpoint
+  (`run_id`, `started_at`, `expires_at`) so a run that finds a live lease logs
+  "skipped" and exits. Do not implement while another run is active.
+
+### Next eligible backlog item / exact next safe action
+
+- **Next eligible:** none unblocked beyond PR #171 pending merge. Re-check
+  backlog after #171 merges and #157 closes.
+- **Exact next safe action (next scheduled run):**
+  1. Confirm `origin/athena/checkpoint-init` head includes this block and that
+     WINGMAN is still `INACTIVE` (probe `http://127.0.0.1:18001/api/automation/v1`).
+  2. Re-check PR #171: if owner merged it, verify the merge commit tree matches
+     `e5639b8` for the wingman paths, then close Issue #157 with evidence.
+     If head moved, discard the `e5639b8` THEMIS verdict and re-review.
+  3. If #171 is still open, do not re-review the same SHA. Use the unit for
+     backlog dependency reconciliation (see U22) or stale-PR triage; verify a
+     PR is abandoned before touching it.
+  4. Never merge; report readiness to the owner.
+
+### Workspace / environment assumptions (U22b)
+
+- Workspace: `automation-runs/f09b7823-abba-4dfb-abf9-be74ae738477/str-ready-room`
+  (grafted clone; `origin/main` = `5cc55c8`).
+- PR #171 clone: `/tmp/pr171` (disposable). Checkpoint worktree: `/tmp/ckpt`.
+- Automation API: `http://127.0.0.1:18001/api/automation/v1` (200 with the
+  session key); `:8001` down; `:8000` also answers.
+- Multi-line temp files: write with the file editor; a `cat > file <<EOF`
+  heredoc has hung this shell.
+
 
 ## Current checkpoint (U22 — 2026-12-09T04:12Z, scheduled ATHENA run)
 

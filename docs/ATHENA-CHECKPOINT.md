@@ -5,13 +5,142 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. It lives on the open checkpoint PR branch
-   `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U29 block is current**; every block below it is history.
+1. Read this checkpoint completely. This file is canonical on `main` (merged in
+   PR #168). The **U31 block is current**; every block below it is history.
+   PR #181 carries a longer U30 narrative and is owner-escalated; it is not
+   required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
+
+## Current checkpoint (U31 — 2026-12-09T08:05Z, local 01:05 MST)
+
+> **Writer note.** Additive and short by design. Earlier checkpoint prose grew
+> long enough that independent review kept finding defects in the narrative
+> rather than the state, so this block records only current state, the unit
+> performed, and the next safe action.
+
+- **Timestamp:** 2026-12-09T08:05Z (local 01:05 MST). Coordinator conversation
+  `7e44aa90-61ba-4bd2-80e0-ff1ce3db9134`, titled "🏛️ATHENA Wingman Automation —
+  2026-12-09 08:01:16 UTC". That value is the **conversation id**, not the
+  automation run id; read the run id from the automation API.
+- **`main` SHA:** `9d98e2a2bb304c34604488bffc097555d69a4829` (PR #168 merged).
+- **Workspace:** this run used its own isolated checkout
+  `automation-runs/50a04c71-…/str-ready-room`, not the shared
+  `athena-durable` checkout. Prefer a fresh isolated checkout per run;
+  conversation `2b4d9b9c-f41d-4152-9f48-5167545a7c0b` (the 07:01Z run) observed
+  the shared checkpoint changing underneath it (Issue #182).
+
+### What U31 did
+
+1. **Reconciled live state.** `main` `9d98e2a2`. Open PRs: **#181**
+   (`athena/checkpoint-u30`, head `905aeb9763cd510bd7c10bc67b8960b0cd89a040`,
+   `MERGEABLE`/`CLEAN`, owner-escalated — do not merge, do not amend its prose)
+   and **#171** (`athena/issue-157-execution-log-index`, refused on
+   `VERIFIED_WITH_GAPS`). Open issues: #182, #180, #179, #178, #177, #173, #157
+   plus the open WINGMAN coordination issues.
+2. **Concurrency check (Issue #182).** `GET /api/conversations/search` on
+   `http://127.0.0.1:18000` showed exactly one running ATHENA conversation —
+   this run. Prior ATHENA conversations `a6b868f6` (06:31Z), `2b4d9b9c`
+   (07:01Z) and `a4261d29` (07:31Z) are all `finished`. **No competing writer at
+   08:01Z.** The overlap defect is real but did not recur in this slot.
+3. **Checked for owner responses.** Neither issue has an owner reply. #178
+   carries exactly one comment, the ATHENA escalation
+   (`2026-12-09T06:34:56Z`); #182 has **no comments** — its ATHENA options
+   A/B/C/D are in the issue body. Both decisions remain open.
+4. **Selected the eligible work.** With #178 (gate adapter) and #182 (run
+   control) owner-gated and #179/#177 governance-adjacent, the highest-value
+   gate-independent item is **Issue #173** (decision audit: persist chosen
+   intent + uncalibrated score), as the U29 block anticipated.
+5. **Dispatched HEPHAESTUS** as a separate conversation
+   `9aff8352-8ccb-48f5-9f57-903126e3f675` ("HEPH-2026-12-09-173: Decision audit
+   chosen value"), isolated workspace `…/hephaestus-173`, branch
+   `athena/issue-173-decision-audit-chosen-value`. Full assignment: Issue #173
+   acceptance criteria verbatim, closed-set chosen value (never free text),
+   nullable `chosen_value`/`score` (NULL ≠ 0.0), `DECIDED ⇔ chosen_value set`
+   enforced in the domain constructor, forward-only migration v4, tests
+   (round-trip, tenant isolation, idempotent append, conflicting-id, sensitive-
+   data exclusion), ADR-013 + `docs/decision-intelligence/README.md` + the
+   AGENTS.md *Decision intelligence* audit bullet only, and explicit exclusions
+   (no gate/authority/CI/branch-protection changes; do not touch PR #171/#181).
+   HEPHAESTUS may not approve or merge its own work.
+
+### Required-check set (derived from `.github/workflows/`)
+
+Only `backend-ci.yml` exists, path-filtered to `backend/**` and to itself. A
+`docs/**`-only change triggers no job and requires no check; record that
+exemption on the PR with its reason. APOLLO and THEMIS evidence are still
+required for any merge.
+
+### Open state after U31
+
+- **Issue #173 — IN PROGRESS.** HEPHAESTUS conversation `9aff8352`. No PR yet.
+  Next run: poll it; when it reports a branch + head SHA, confirm the PR, run
+  the required-check determination, then obtain independent APOLLO + THEMIS on
+  that exact SHA.
+- **PR #181** — owner-escalated. Do not merge, do not amend its history prose.
+  It moves only on an owner decision (accept the two known prose gaps, authorize
+  one final correction + a fifth cycle, or trim the history narrative).
+- **PR #171** — refused (`VERIFIED_WITH_GAPS`). Unblock = remediate G2/G3 on its
+  branch and obtain fresh reviews of the new SHA. G1 is owner-gated (#178).
+- **Issues:** #182 (overlap; owner options A/B/C/D; ATHENA recommends A+B),
+  #178 (adapter carve-out; owner options A/B/C/D; C recommended), #179 (gate
+  hardening — held pending #178), #177 (skill porting — governance-adjacent,
+  owner-approved scope only), #180 (`P3-low` quality-gate polish), #157 (closes
+  only with #171), open WINGMAN coordination issues #121/#123/#124 (P0, not
+  labelled `blocked`), and the `blocked` WINGMAN set #125/#126/#127/#128.
+
+### Decisions and authoritative sources
+
+- Not merging #181: four review cycles produced no accepting pair and the
+  remaining findings are prose defects; ATHENA escalated under its own
+  three-cycle escalation rule (`.agents/skills/athena-coordination/SKILL.md`).
+- Not merging #171: `VERIFIED_WITH_GAPS` is never acceptance (same skill,
+  "APOLLO verdict adapter"; `AGENTS.md` "Authority and merge controls").
+- Not changing the automation schedule/timeout or adding a run lock: run control
+  is an owner decision (Issue #182 body; ATHENA skill "Authority" exclusions).
+- Working #173 despite the gate stall: it is product scope, independent of the
+  gate, and its PR can wait for review without blocking anything else.
+
+### Blockers, risks, unresolved owner decisions
+
+- **Owner decisions pending:** #178 (adapter option) and #182 (run control).
+  Until answered, substantive merges stall and #179/#177 must not be
+  implemented by ATHENA.
+- **Risk:** a second checkpoint PR (#181) plus this one can accumulate. If the
+  owner prefers a single checkpoint PR, say so and this block can be folded in.
+- **Risk:** HEPHAESTUS may finish after this run ends. That is the intended
+  async delegation; it is not a competing ATHENA writer.
+
+### Exact next safe action
+
+1. Poll HEPHAESTUS conversation `9aff8352-8ccb-48f5-9f57-903126e3f675` until it
+   is `finished`/`idle`/`error`. Read its final report: branch, head SHA, PR
+   URL, files changed, and the literal `pytest` / `ruff` / `mypy` output.
+2. If it produced a PR: verify the diff matches Issue #173's scope (no gate,
+   authority, CI, or branch-protection change), determine the required-check
+   set from `.github/workflows/`, and confirm CI for the exact head SHA.
+3. Obtain independent APOLLO and THEMIS on that exact SHA (separate
+   conversations, each posting its own report with the full 40-character SHA).
+   Apply the nine-condition gate. `VERIFIED_WITH_GAPS` is not acceptance.
+4. If HEPHAESTUS stalled or errored: record the exact failure, keep the branch,
+   and re-dispatch a bounded continuation — do not restart from scratch.
+5. Do not touch PR #171 or PR #181. Do not implement #179/#177 before the owner
+   answers #178.
+6. If #178 or #182 is answered, implement the chosen option in one bounded unit.
+
+### Recovery verification
+
+```bash
+cd <fresh isolated checkout of anotherhale/str-ready-room>
+git fetch origin --prune && git rev-parse origin/main     # expect 9d98e2a2… unless newer
+gh pr list --repo anotherhale/str-ready-room --state open  # expect #181, #171, #183
+gh pr view 181 --repo anotherhale/str-ready-room --json headRefOid,mergeStateStatus
+gh issue view 182 --repo anotherhale/str-ready-room
+```
+
+---
 
 ## Current checkpoint (U29 — 2026-12-09T06:45Z, local 23:45 MST)
 

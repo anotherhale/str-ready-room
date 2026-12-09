@@ -11,7 +11,128 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
-### ADDENDUM (U12 writer, 01:27Z) — this block's head is superseded
+## Current checkpoint (U13 — 2026-12-09T01:55Z, scheduled ATHENA run)
+
+> **Writer note.** Written by the scheduled ATHENA automation run started
+> 2026-12-09T01:4xZ. The U12 block below is retained unmodified as history.
+> Read this block, then U12 only for background, then stop.
+
+- **Timestamp:** 2026-12-09T01:55Z, unit U13.
+- **main SHA:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged; PR #167
+  merged, Pantheon skills present on `main`).
+- **Active branch / PR:** `feat/166-decision-audit-provenance` → **PR #170**,
+  head **`9bc6e4050a15f6c631b09f791c6f86f78689b2b5`** (non-draft). Base `main`
+  confirmed ancestor. Every APOLLO/THEMIS artifact naming `19b5dd5`, `8ee12b1`,
+  `e96cf575`, `a5ef268`, or `5c219c0` is **void** for this SHA.
+- **Current issue / task:** Issue #166 (durable decision provenance), unit U13.
+- **Checkpoint PR:** #168 (this file), branch `athena/checkpoint-init`.
+
+### What U13 did
+
+1. `9bc6e40` `chore(166): report only created tables, cover reset survival, drop unused lockfile`
+   - `run_additive_migrations` now lists a table in `changed` only when it
+     actually created it. An adopted pre-existing audit table is still ledgered
+     but no longer reported as created (THEMIS migration-truthfulness minor).
+   - `test_reset_preserves_audit_evidence` added: `POST /api/demo/reset` must not
+     delete audit evidence (closes the "no demo-reset survival test" minor).
+   - Rebased over the concurrent run's `5c219c0` push; the `uv.lock` removal was
+     already there, so the rebase dropped that half of the commit. No force-push.
+2. Ran the migration suite against a **real PostgreSQL** server (throwaway local
+   instance, probe script outside the repo). This partly closes THEMIS M3.
+3. Refreshed the PR #170 body to `9bc6e40` (evidence, PostgreSQL results, review
+   status) — it had still cited `5c219c0` / 487 tests.
+4. Posted PR #170 comment `#issuecomment-7537007961` (U13 report).
+5. Dispatched fresh independent reviewers at `9bc6e40`.
+
+### Validation evidence (ATHENA's own execution, NOT independent)
+
+At `9bc6e40`, in `backend/`:
+
+```
+python -m pytest -q                     # 488 passed
+python -m pytest tests/architecture -q  # 19 passed
+python -m ruff check app tests          # All checks passed!
+python -m mypy app                      # Success: no issues found in 116 source files
+```
+
+CI `Backend tests and quality` on `9bc6e40`: **success** (run `48203839395`, job
+`147962639169`).
+
+PostgreSQL probe (not CI; no PG service exists in CI):
+
+```
+LEDGER: [1, 2, 3]
+FRESH_CHANGED_HAS_TABLE: True
+IDEMPOTENT_APPEND_COUNT: 1
+FORBIDDEN_MARKERS: []
+WIDTH_121: rejected as PersistenceError
+WIDTH_120: persisted
+ADOPTED_CHANGED: []
+ADOPTED_LEDGER: [1, 2, 3]
+```
+
+### Review dispatch state (U13)
+
+| Role | Conversation | Status at write time |
+|---|---|---|
+| THEMIS | `cc2e4a93-9e93-424c-bb2c-267841621515` | `running`, tools `terminal,file_editor,task_tracker` |
+| APOLLO | `d79f3482-6788-43c7-8f6b-d7c05122c6db` | `running`, tools `terminal,file_editor,task_tracker` |
+
+Both are instructed to clone `9bc6e40`, run the suites, and post exactly one
+SHA-bound comment on PR #170; neither may modify code, push, or merge. The U12
+dispatches (`86db350d`, `81d65679`) are void — they never produced a verdict and
+the backend was down when they were created.
+
+### Known blockers (unchanged; owner decisions)
+
+1. **B1:** accept best-effort audit policy in writing, or authorize
+   strict/fail-closed mode (`audit_unavailable` abstention).
+2. **B2:** accept the chosen intent/score gap as follow-up, or expand the
+   contract so the winning intent is persisted.
+3. **M1:** accept unbounded retention, or authorize an operational retention path.
+4. **M2:** accept SQLite-only CI, or authorize a PostgreSQL CI job (driver
+   dependency + service container). Note U13 ran PG manually; CI still has none.
+5. Remaining minors: sync append not bounded by `timeout_seconds`; read errors not
+   translated to `PersistenceError`; unsalted `context_hash`; redundant
+   single-column `squadron_id` index; `get_roster().first()` nondeterminism;
+   `get_by_id` has no route.
+
+### Concurrency hazard (important for the next run)
+
+Two ATHENA automation runs were live at the same time against this branch (U12
+and U13). The branch history is linear (`5c219c0` → `9bc6e40`), but a third run
+must **re-read the branch tip before writing** and must never force-push. If two
+runs push concurrently, rebase and re-verify rather than overwrite.
+
+### Exact next safe action
+
+1. Read this block. Then `git fetch` and confirm the branch tip is still
+   `9bc6e40` (or a strict descendant); if it moved, re-derive state before acting.
+2. Collect the THEMIS (`cc2e4a93…`) and APOLLO (`d79f3482…`) results with
+   `GET $AGENT_SERVER_URL/api/conversations/<id>` and their event streams. If
+   either is `error`/`stuck`/`finished` without a verdict, re-dispatch once with
+   the same prompt and record why.
+3. Post each verdict verbatim, SHA-bound, on PR #170. A verdict applies only to
+   the SHA it names; any new commit voids it.
+4. Remediate only findings that are inside implementer authority. Do **not**
+   resolve B1/B2/M1/M2 — those are owner decisions, already escalated on Issue
+   #166 (`#issuecomment` 2026-12-09T00:39Z) and in the PR body.
+5. Cap remediation/re-review at three cycles, then escalate.
+6. Update this checkpoint (new block, do not rewrite U13) and push to
+   `athena/checkpoint-init` before the run ends.
+
+### Environment assumptions to resume
+
+- `AGENT_SERVER_URL` is set in the run environment; the Agent Canvas API key is
+  in `$SESSION_API_KEY`/`$OH_SESSION_API_KEYS_0` or
+  `~/.openhands/agent-canvas/api-key.txt`. Use the header `X-Session-API-Key`.
+- `AUTOMATION_WORKSPACE_RETENTION_SECONDS` is set, so scratch clones under `/tmp`
+  (`/tmp/athena-u12`, `/tmp/athena-ckpt`) are disposable; always re-clone.
+- Git push URL needs the token: `https://${GITHUB_TOKEN}@github.com/...`.
+- Backend commands: `cd backend && python -m pytest -q`, `python -m ruff check app tests`,
+  `python -m mypy app`.
+
+### Addendum from the U12 writer (retained; superseded by the U13 block above)
 
 A concurrent run (U13) pushed **`9bc6e40`** on top of `5c219c0` at 01:25Z and
 reported in PR #170 comment `#issuecomment-7537007961`. That SHA is the
@@ -32,7 +153,7 @@ other run's push, never force-push, and record the new head. Any future run that
 finds a head it did not create must reconcile first and must not re-report a
 verdict for an older SHA.
 
-## Current checkpoint (U12 — 2026-12-09T01:30Z, run `9c81b89e`)
+## Previous checkpoint (U12 — superseded by U13, run `9c81b89e`)
 
 > **Writer note.** Written by run `9c81b89e`. The PREVIOUS block (U11) is retained
 > unmodified below. Read this block, then U11, then stop: everything older is

@@ -21,9 +21,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > checkpoint PR #186 under the nine-condition gate, and post-merge verification.
 > No code changed. Blocks U37–U40 are now on `main`; this block is carried on
 > branch `athena/checkpoint-u41`, and its PR number is in the repository's PR
-> list. Revised in review before merge: the next-action steps no longer offer
-> owner-gated or in-flight work, the #178 note names its full carve-out, and the
-> concurrency record is labelled a local observation.
+> list. Corrections in this block: the next-action steps exclude every
+> owner-gated and in-flight item, the #178 note quotes the issue's carve-out
+> list, and the concurrency record is labelled a local observation.
 
 ### State
 
@@ -69,13 +69,18 @@ pointers, and next actions.
 
 ### Open / escalated
 
-- **#178 (owner ruling):** the owner-approval carve-out covers `.github/workflows/**`,
-  the `AGENTS.md` merge-control text, the merge-gate/authority text of
-  `.agents/skills/athena-coordination/SKILL.md`, the remaining `.agents/skills/**`
-  authority text, and branch protection. Until it is ruled on, none of those
-  surfaces may be edited or merged by ATHENA. It also gates #188 (a
-  gate-enforcement test) and the stale `#168` / `athena/checkpoint-init` pointer
-  cleanup. Unanswered.
+- **#178 (owner ruling):** the owner-approval carve-out covers, verbatim from the
+  issue: the authority, adapter, or merge-gate text of
+  `.agents/skills/athena-coordination/SKILL.md`; the `AGENTS.md` "Authority and
+  merge controls" section;
+  `docs/architecture/AGENT-AND-SKILL-ARCHITECTURE.md` "Conditional PR merge
+  delegation"; `.github/workflows/**`; and branch protection or repository
+  permission settings. Until it is ruled on, none of those surfaces may be
+  edited or merged by ATHENA, and no run may treat any of them as an ungated
+  engineering surface. It also gates #188 (a gate-enforcement test), #177
+  (`.agents/skills/**` porting), #179 (frontend CI, required-check precision,
+  merge-gate text, and three-document exclusion-list parity), and the stale
+  `#168` / `athena/checkpoint-init` pointer cleanup. Unanswered.
 - **#182 (overlapping ATHENA runs):** the 12:31Z slot started three automations
   (see Concurrency). A dedupe or schedule decision is the owner's.
 

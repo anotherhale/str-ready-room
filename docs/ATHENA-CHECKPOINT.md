@@ -83,17 +83,48 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ### Exact next safe action
 
-1. Read PR #206 at `4a9a4ad`: confirm the "Backend tests and quality" run
-   succeeded for that exact SHA, then read the APOLLO and THEMIS comments posted
-   for that SHA. Apply the verdict adapter verbatim; recheck SHA, CI, branch
-   protection, and owner holds immediately before any merge, then verify the
-   merge commit and post-merge CI.
-2. If the pair is not accepting, escalate under the remediation cap: comment the
-   exact finding on PR #206 and open one owner-decision issue; do not re-review
-   an unchanged head.
-3. Do not reopen the #198 loop and do not touch the merge-authority line in
+1. **Do not touch #206** (no commits, no merge, no new review pair) until
+   issue #208 is answered - the three-cycle cap is spent and the head is frozen
+   so the `4a9a4ad` evidence stays valid.
+2. When #208 is answered: `A` -> apply only the two follow-ups both reviewers
+   named (`tee` and the other pure readers into `_MENTION_ONLY`; split quoted
+   `$(...)`/backticks), then a fresh APOLLO + THEMIS pair on the new head, and
+   stop for the owner if either is not accepting. `C` -> close #206 as
+   superseded and open the bounded follow-up under #188. `D` -> leave #206 open
+   and pick the next eligible item.
+3. Next eligible backlog items are otherwise unchanged: #184 is owner-gated
+   (A/B/C/D) and #171 is gate-blocked; neither is dispatchable.
+4. Do not reopen the #198 loop and do not touch the merge-authority line in
    `themis-independent-pr-review/SKILL.md`, `.github/workflows/**`, or branch
    protection.
+
+### Outcome of the same run (22:38Z) - gate closed, escalated
+
+- CI: "Backend tests and quality" **passed** for `4a9a4ad` (58s).
+- **APOLLO `VERIFIED_WITH_GAPS`** for `4a9a4ad` (comment `7568093923`): two LOW,
+  non-blocking gaps - a path argument inside a *quoted* command substitution
+  under a mention-only command still slips (`echo "$(mypy app)"`, identical at
+  `97f2a0e`), and this head newly rejects a genuinely bare `mypy | tee mypy.log`
+  step. The adapter maps it to **not accepted**.
+- **THEMIS `APPROVE_WITH_NOTES`** for `4a9a4ad` (comment `7568153598`): three
+  `[LOW]` findings, each pre-existing or minor (`_MENTION_ONLY` leaves a
+  `find -exec`/`awk system()`/`sed e` bypass, present at all three heads;
+  unmodelled wrapper options are falsely rejected, also pre-existing; one test
+  cannot distinguish "rejected for the path" from "no commands at all"). It did
+  not include the requested "Blocking conditions / required changes" section;
+  ATHENA did not infer "none" from silence.
+- Gate condition 3 unmet, so **PR #206 was not merged**, no fourth cycle was
+  opened, and the head was frozen to keep the evidence valid. The decision was
+  escalated as **issue #208** with three options: (A) one bounded cycle 4
+  limited to the two follow-ups both reviewers named, with a hard stop;
+  (C) close #206 as superseded and return #188 to the backlog; (D) defer.
+  ATHENA's recommendation is A, or C if the owner prefers not to spend another
+  review pair on a LOW-severity drift check.
+- The gate-result comment on #206 is `7568200182`; it quotes both verdicts and
+  links the reports rather than restating them.
+- This checkpoint block is carried by **PR #207** (`athena/checkpoint-u55`),
+  opened before the verdicts landed; the "State" section above records the
+  pre-verdict snapshot and this subsection records the outcome.
 
 ### Workspace assumptions
 

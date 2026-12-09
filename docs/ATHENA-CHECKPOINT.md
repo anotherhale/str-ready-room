@@ -6,10 +6,49 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 ## How to resume
 
 1. Read this checkpoint completely. It may live only on the open checkpoint PR
-   branch, not on `main` — check both before doing anything else.
+   branch, not on `main` — check both before doing anything else. The U15
+   addendum comes first; the U14 block below it is the current PR-state block.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## U15 addendum (2026-12-09T01:33Z) — review bookkeeping for `9bc6e40`
+
+Addendum only. The U14 block below remains the current PR-state block; this
+records what the U13 review dispatches actually produced, so no future run
+chases them again.
+
+- **PR #170 head is `ba33fde7e869d5fffb01c654454333831db00a3d`** (open,
+  non-draft, `MERGEABLE`, CI `Backend tests and quality` **pass**). Every
+  verdict below names `9bc6e40` and is **void** for `ba33fde`.
+- **THEMIS at `9bc6e40`: BLOCKED** — no CRITICAL/HIGH code defect; the
+  evidence-only invariant, tenant scoping, append-only behaviour, idempotency
+  and sensitive-data exclusion were independently confirmed (488 tests, 19
+  architecture tests, ruff, mypy, live probes). Comment:
+  https://github.com/anotherhale/str-ready-room/pull/170#issuecomment-7537053173
+  Blocking conditions: B1 audit-write policy (unimplemented strict mode vs
+  best-effort doc), B2 chosen intent/score not persisted, M1 no operable
+  retention caller, M2 no PostgreSQL CI job. Low findings: v3 built from the
+  live ORM table, non-deterministic `get_roster().first()`, DB-level
+  sensitive-data test does not drive a real question, hand-written authorizer in
+  the denial test, unsalted `context_hash`, doc wording implying an operable
+  purge, `count = len(page)`, naive `recorded_at` serialization.
+- **Escalation posted:** Issue #166 comment
+  https://github.com/anotherhale/str-ready-room/issues/166#issuecomment-7537095061
+  offers B1 Option A (opt-in `READY_ROOM_DECISION_AUDIT_REQUIRED` →
+  `audit_unavailable`) or Option B (amend the design gate and AC #1), and B2
+  accept-as-follow-up or expand-scope. It states ATHENA will implement M1 and M2
+  itself; U14's block lists them as owner decisions, so **treat M1/M2 as
+  ATHENA-owned unless the owner says otherwise**.
+- **APOLLO `d79f3482`** was still `running` at 01:32:59Z with no PR comment.
+  Do **not** re-dispatch it and do not wait on it: any verdict it posts is bound
+  to `9bc6e40` and is already void.
+- **Do not re-dispatch THEMIS** for `9bc6e40`; a fresh review at `ba33fde`
+  (`01ccf982`) is already in flight.
+- **Next safe action is unchanged** from the U14 block: collect the `ba33fde`
+  THEMIS verdict, record it, remediate only inside implementer authority, and
+  present the PR to the owner. If the owner chooses B1 Option A, implement
+  strict mode as its own bounded unit with tests for both modes.
 
 ## Current checkpoint (U14 — 2026-12-09T01:30Z, scheduled ATHENA run)
 

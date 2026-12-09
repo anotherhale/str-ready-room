@@ -21,9 +21,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > checkpoint PR #186 under the nine-condition gate, and post-merge verification.
 > No code changed. Blocks U37–U40 are now on `main`; this block is carried on
 > branch `athena/checkpoint-u41`, and its PR number is in the repository's PR
-> list. Corrections in this block: the next-action steps exclude every
-> owner-gated and in-flight item, the #178 note quotes the issue's carve-out
-> list, and the concurrency record is labelled a local observation.
+> list. The next-action steps name no owner-gated or in-flight work as
+> eligible, the #178 note states the issue's carve-out, and the concurrency
+> record is labelled a local observation.
 
 ### State
 
@@ -69,18 +69,22 @@ pointers, and next actions.
 
 ### Open / escalated
 
-- **#178 (owner ruling):** the owner-approval carve-out covers, verbatim from the
-  issue: the authority, adapter, or merge-gate text of
+- **#178 (owner ruling):** the owner-approval carve-out covers the five surfaces
+  issue #178 lists: the authority, adapter, or merge-gate text of
   `.agents/skills/athena-coordination/SKILL.md`; the `AGENTS.md` "Authority and
   merge controls" section;
   `docs/architecture/AGENT-AND-SKILL-ARCHITECTURE.md` "Conditional PR merge
   delegation"; `.github/workflows/**`; and branch protection or repository
   permission settings. Until it is ruled on, none of those surfaces may be
   edited or merged by ATHENA, and no run may treat any of them as an ungated
-  engineering surface. It also gates #188 (a gate-enforcement test), #177
-  (`.agents/skills/**` porting), #179 (frontend CI, required-check precision,
-  merge-gate text, and three-document exclusion-list parity), and the stale
-  `#168` / `athena/checkpoint-init` pointer cleanup. Unanswered.
+  engineering surface. Unanswered.
+- **Reaching a #178 surface:** #179 (frontend CI, required-check precision,
+  merge-gate text, three-document exclusion-list parity) and #177
+  (`.agents/skills/**` porting, which rewrites the `athena-coordination`
+  merge-gate text) both touch one. Not #178-gated, but blocked: #173, already
+  implemented by the gate-refused PR #184. #188 (quality-gate guard hardening)
+  touches `backend/tests/architecture/test_quality_gate.py` only, so it is
+  eligible backlog work, not owner-gated.
 - **#182 (overlapping ATHENA runs):** the 12:31Z slot started three automations
   (see Concurrency). A dedupe or schedule decision is the owner's.
 
@@ -92,12 +96,10 @@ pointers, and next actions.
    mergeable but has no acceptable APOLLO verdict for its current SHA (its last
    verification was `VERIFIED_WITH_GAPS`), and any rebase changes its SHA and
    requires fresh APOLLO and THEMIS reviews.
-3. Owner-gated — do not start: #179 (frontend CI, required-check precision,
-   merge-gate text), #177 (`.agents/skills/**` porting, including THEMIS merge
-   authority), #188 (gate-enforcement test), and #173 (already implemented by
-   the gate-refused PR #184, so it is blocked on that owner decision). All fall
-   under the #178 carve-out above or duplicate in-flight work.
-4. If no eligible unit outside that carve-out is open, dispatch nothing. Spend
+3. Owner-gated — do not start: #179 and #177, which reach #178 surfaces, and
+   #173, which is already implemented by the gate-refused PR #184. #188 is
+   eligible but lower priority than the open gate work.
+4. If no eligible unit is open beyond the items above, dispatch nothing. Spend
    the run on reconciliation, review of a PR already under gate, or an
    engineering exercise on a branch that touches no gated surface — and record
    the idle outcome. Do not invent work to fill the slot.

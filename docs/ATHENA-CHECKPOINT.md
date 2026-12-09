@@ -38,6 +38,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
     ([report](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7545365343)).
     Findings N1–N6 all LOW/INFO, explicitly non-blocking with no unmet condition.
   - `MERGEABLE` / `CLEAN` / not draft; no owner hold; reviewDecision empty.
+  - The branch forks from `9d98e2a2…`, which is an ancestor of `main`; the PR is
+    3 commits behind `main` (the #183 merge) with no conflict. Not a gate
+    condition, but a rebase or merge from `main` would invalidate both verdicts
+    and must not be done casually.
 - **PR #185** (this checkpoint PR, branch `athena/checkpoint-u32`) now carries
   U32 + U33. Open until merged; **needs fresh APOLLO + THEMIS on its new head**.
 - **PR #181** (owner-escalated U30 narrative) untouched.

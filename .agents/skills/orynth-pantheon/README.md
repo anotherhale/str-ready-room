@@ -28,14 +28,20 @@ ATHENA owns coordination and integrated delivery accountability. Specialists are
 
 ## Architecture fit
 
-- IEC remains normative and runtime-independent.
-- Orynth owns runtime semantics and technology-independent ports.
+These skills are reusable role practices. STR Ready Room's own governance is
+authoritative, and this catalog defers to it:
+
+- **`AGENTS.md` "Project-specific precedence" is the authority** for what applies
+  in this repository. Its ADRs, architecture documents, issues, and approved
+  owner decisions govern.
+- Orynth-specific roadmap phases, runtime semantics, and project assumptions do
+  not apply here unless independently adopted in this repository, and Orynth
+  architecture is not transplanted into STR Ready Room.
 - Provider-specific implementations belong in replaceable adapters.
-- Capability-aware resolution must honor declared guarantees or report incompatibility.
 - Durable state is authoritative; observability is supplemental.
 - Evidence, validation, provenance, recovery, and authority are separate concerns.
-- Reliability is runtime semantics, not a separate pillar.
-- v0.1 is a bounded proving ground. No production deployment, host OS modification, unrestricted autonomy, or Orynth self-evolution is implied.
+- Nothing in this catalog implies production deployment, host OS modification,
+  unrestricted autonomy, or agent self-evolution in this repository.
 
 ## Activation
 

@@ -117,9 +117,12 @@ report; it quoted the verdicts only.
 
 1. Read `AGENTS.md` and `.agents/skills/athena-coordination/SKILL.md` first.
 2. Verify `main` is `492f7da9…` and PR #183 is `MERGED`.
-3. Check HEPH-2026-12-09-173-R1: did conversation
-   `a354399c-0177-41d8-a316-b71000503ddd` push to
-   `athena/issue-173-decision-audit-chosen-value`? Record the new head SHA.
+3. **Poll conversation `a354399c-0177-41d8-a316-b71000503ddd` first** — at U33
+   handoff (08:57Z) HEPH-2026-12-09-173-R1 was still `running` and had issued only
+   its first terminal action. Do **not** dispatch a second implementation
+   conversation on that branch; poll or resume this one. Then confirm whether it
+   pushed to `athena/issue-173-decision-audit-chosen-value` and record the new
+   head SHA.
    - If it did not finish, re-dispatch or finish it; do not start a second
      implementation conversation on the same branch.
    - If it pushed, confirm `Backend tests and quality` passes for the **new**

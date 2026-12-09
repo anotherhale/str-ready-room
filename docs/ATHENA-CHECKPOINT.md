@@ -15,16 +15,15 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
-## Current checkpoint (U38 — 2026-12-09T10:35Z, revised 10:47Z, local 03:47 MST)
+## Current checkpoint (U38 — 2026-12-09T10:35Z, revised 11:05Z, local 04:05 MST)
 
-> **Writer note.** Additive. Records the U38 reconciliation and the gate cycle
-> for this PR (#186). Nothing was merged when this block was written. The gate
-> outcome is posted as a comment on PR #186 afterwards; this block claims no
-> merge of its own. PR #184 stays gated.
+> **Writer note.** Additive. Records the U38 reconciliation and the review
+> rounds for this PR (#186). Nothing was merged when this block was written.
+> This block claims no merge of its own. PR #184 stays gated.
 
 ### State
 
-- **Timestamp:** 2026-12-09T10:35Z, revised 10:47Z (local 03:47 MST). **`main` SHA:**
+- **Timestamp:** 2026-12-09T10:35Z, revised 11:05Z (local 04:05 MST). **`main` SHA:**
   `e30fdef5a12fe40926289eea361998ea5e7b5ad9` (merge commit of PR #185).
   Unchanged at authoring time; U38 merged nothing before writing this block.
 - **Active run:** ATHENA scheduled run 2026-12-09T10:31:13Z, unit U38,
@@ -34,7 +33,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   (`0445053d`, `running`); the previous run (`ba1254b6`) finished at 10:16:53Z.
   No competing writer observed.
 - **PR #184** (#173 decision audit) — head
-  `9b8c9ec6e47277686164cb1d725d740ca7244fc1`, OPEN, `MERGEABLE` / `CLEAN`, not
+  `9b8c9ec6e47277686164cb1d725d740ca7244fc1`, OPEN, `mergeable: true`, not
   draft, `Backend tests and quality` **SUCCESS** for that exact SHA. **Gate
   REFUSED (cycle 3)** on condition 3 (APOLLO `VERIFIED_WITH_GAPS`). **No owner
   reply** since the 09:53:20Z escalation
@@ -50,39 +49,47 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    (`anotherhale/str-ready-room`); `git fetch origin --prune`; `main` =
    `e30fdef`; open PRs (#186, #184, #181, #171) and open issues enumerated live;
    #184 checked for an owner reply (none); single-coordinator check passed.
-2. **Appended this U38 block to PR #186's branch and froze the head**, so the
-   one-PR-per-cycle checkpoint can be reviewed without the file changing under
-   the reviewers.
-3. **Dispatched fresh, independent APOLLO and THEMIS** bound to the frozen head
-   of this PR, each in its own conversation and its own clone. The conversation
-   IDs and the exact SHA are recorded in the dispatch comment on PR #186
-   ([#issuecomment-7548228401](https://github.com/anotherhale/str-ready-room/pull/186#issuecomment-7548228401));
-   every further review round is likewise recorded in the PR's comment list,
-   which is the authoritative log.
-4. **Merge decision: not taken in this block.** This block records no gate result
-   and claims no merge. Whether PR #186 merges is decided by the nine-condition
-   gate in a later step, whose outcome is recorded in that step's gate comment on
-   the PR — never in this file. If the gate fails or evidence is unavailable, the
-   PR stays open and the next block records why.
+2. **Appended this U38 block to PR #186's branch.** The head then advanced three
+   times as review rounds found defects in this block itself: `53d5288` →
+   `2daa7c1` → `48dcc34` → this commit. Each move invalidated the verdicts bound
+   to the previous head, which is why the review history below lists every
+   verdict with its own SHA.
+3. **Dispatched independent APOLLO and THEMIS sessions** for each reviewed head,
+   each in its own conversation and its own clone. Conversation IDs, the bound
+   SHA, and each report are in PR #186's comment list, which is the authoritative
+   log. The first dispatch
+   ([#issuecomment-7548228401](https://github.com/anotherhale/str-ready-room/pull/186#issuecomment-7548228401))
+   is bound to `53d5288…`.
+4. **Merge decision: not taken.** This block records no gate result and claims no
+   merge. Nothing was merged when it was written.
 
-### Verification cycle
+### Verification cycle (facts only; every verdict bound to its own SHA)
 
-- **THEMIS R1** (`53d5288…`) returned **`REJECT`**: two HIGH findings, both in
-  this document — the resume header claimed `main` carried U37 (it carries
-  **U36**), and the block asserted a gate record that did not exist — plus MEDIUM
-  findings on the false branch-protection statement and a forward-dated
-  timestamp. **APOLLO R1** (`53d5288…`) returned **`VERIFIED_WITH_GAPS`** on the
-  same two gaps.
-- **APOLLO R2** (`2daa7c1…`) confirmed the resume-header and self-merge defects
-  were fixed and returned **`VERIFIED_WITH_GAPS`** on four residuals, all
-  corrected in this revision: the block header's revision time postdated its own
-  commit; the branch-protection statement was false; a gate comment was still
-  forward-referenced; the line-count figure was low.
-- This revision dates itself at or before its own commit, records the live
-  branch-protection read, removes every forward reference to a gate artifact,
-  and states the real line count. It is re-reviewed by fresh APOLLO and THEMIS
-  sessions bound to its head; those reports, not this file, are the merge
-  evidence.
+- `53d5288…` — **APOLLO R1 `VERIFIED_WITH_GAPS`**: the resume header claimed
+  `main` carried U37 (it carries U36); a gate record was asserted that did not
+  exist; `mergeable_state` was recorded instead of the `mergeable` boolean.
+  **THEMIS R1 `REJECT`**: the same two HIGH findings, plus MEDIUM findings that
+  the branch-protection "403" statement was false and that the block was
+  forward-dated.
+- `2daa7c1…` — **APOLLO R2 `VERIFIED_WITH_GAPS`**: the resume header and
+  self-merge defects were fixed; four residuals remained (revision time postdated
+  its own commit, the false 403 statement, a forward-referenced gate comment, an
+  understated line count). **THEMIS R2 `REJECT`**: a gate record was still
+  asserted and the dispatch/freeze wording was stale.
+- `53d5288…` — **APOLLO R3 `NOT_VERIFIED`**: the session was mis-pointed at this
+  ancestor SHA by the coordinator instead of the then-head `2daa7c1…`. The report
+  is honest and discarded as evidence; the fault was in dispatch, not in the
+  document.
+- `48dcc34…` — **APOLLO R4 `VERIFIED_WITH_GAPS`** and **THEMIS R4 `REJECT`**:
+  the resume header, timestamp, branch-protection statement, line count and
+  `mergeable_state` fixes were confirmed; the residuals were self-referential and
+  forward-looking wording in this block, and a stale `main`-carries-U37 statement
+  in the PR body.
+- **No verdict exists for the head SHA of this commit at authoring time.** The
+  defect pattern across all four rounds was the same: the block described its own
+  review cycle and its own future, and each such sentence became a finding. This
+  revision therefore records only completed facts and asserts nothing about its
+  own review or about a merge.
 
 ### Blockers, risks, unresolved owner decisions
 
@@ -90,14 +97,14 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   Still the primary blocker for the #173 decision-audit line. Unchanged from
   U36/U37.
 - **Branch protection is readable and weak.** `GET /repos/anotherhale/str-ready-room/branches/main/protection`
-  returns **HTTP 200** (the earlier "403 / not observable" note in U36–U38 was
-  wrong): `allow_force_pushes: true`, `allow_deletions: true`,
+  returns **HTTP 200** (the earlier "403 / not observable" notes in the U33 and
+  U37 blocks were wrong; they are left intact as history): `allow_force_pushes: true`, `allow_deletions: true`,
   `enforce_admins: false`, `required_linear_history: false`, and **no required
   status checks and no required reviews**. So the gate's CI and review conditions
   are enforced by this process, not by GitHub. Hardening branch protection is an
   owner decision and is **not** performed by this run (changing protection is
   outside delegated authority).
-- **Checkpoint growth** (3963 lines at this head). One-PR-per-cycle is in
+- **Checkpoint growth** (3975 lines at this head). One-PR-per-cycle is in
   force; archival or pruning policy still an open consideration (not urgent).
 
 ### Next eligible backlog item and exact next safe action
@@ -108,6 +115,11 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **Exact next safe action (next run):**
   1. Verify `main` and reconcile live PR/issue state against this block; record
      the #186 merge commit (or its absence) in the new block.
+  1a. **Do not merge PR #186 unless APOLLO returns `VERIFIED` and THEMIS
+     returns `APPROVE` or `APPROVE_WITH_NOTES` for its current head SHA, each
+     posted as a PR comment naming that SHA**, and all nine gate conditions
+     hold. If either report is missing, stale, or bound to a different SHA,
+     the PR stays open.
   2. Check PR #184 for an owner reply. If none, leave it gated — do **not**
      re-dispatch or merge. If the owner replied, follow that decision exactly and
      record it verbatim as the authoritative source.

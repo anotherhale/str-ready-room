@@ -24,7 +24,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ### State
 
-- **Timestamp:** 2026-12-09T10:35Z (local 03:35 MST). **`main` SHA:**
+- **Timestamp:** 2026-12-09T10:35Z, revised 10:47Z (local 03:47 MST). **`main` SHA:**
   `e30fdef5a12fe40926289eea361998ea5e7b5ad9` (merge commit of PR #185).
   Unchanged at authoring time; U38 merged nothing before writing this block.
 - **Active run:** ATHENA scheduled run 2026-12-09T10:31:13Z, unit U38,
@@ -55,33 +55,50 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    the reviewers.
 3. **Dispatched fresh, independent APOLLO and THEMIS** bound to the frozen head
    of this PR, each in its own conversation and its own clone. The conversation
-   IDs and the exact SHA are recorded as a comment on PR #186.
-4. **Merge decision (taken after this block was written).** The nine-condition
-   gate is applied to this PR's head and its outcome is posted as a gate comment
-   on PR #186. This block claims no merge: if the gate passed, the merge commit
-   and post-merge state appear in the next block.
+   IDs and the exact SHA are recorded in the dispatch comment on PR #186
+   ([#issuecomment-7548228401](https://github.com/anotherhale/str-ready-room/pull/186#issuecomment-7548228401));
+   every further review round is likewise recorded in the PR's comment list,
+   which is the authoritative log.
+4. **Merge decision: not taken in this block.** This block records no gate result
+   and claims no merge. Whether PR #186 merges is decided by the nine-condition
+   gate in a later step, whose outcome is recorded in that step's gate comment on
+   the PR — never in this file. If the gate fails or evidence is unavailable, the
+   PR stays open and the next block records why.
 
 ### Verification cycle
 
-- **APOLLO R1** reviewed `53d52884317aa018765dedb664a89bc1da7068de` and returned
-  **`VERIFIED_WITH_GAPS`** with two gaps, both in this document:
-  (G1) the resume header claimed `main` carried **U37**, but `main` carries
-  **U36** — U37 and U38 both arrive with this PR; (G2) the block forward-referenced
-  a gate comment that did not yet exist. Both are corrected in this revision and
-  the revised head is re-reviewed by fresh APOLLO and THEMIS sessions. A third
-  note — the volatile `mergeable_state` field — is fixed by recording the
-  `mergeable` boolean only.
+- **THEMIS R1** (`53d5288…`) returned **`REJECT`**: two HIGH findings, both in
+  this document — the resume header claimed `main` carried U37 (it carries
+  **U36**), and the block asserted a gate record that did not exist — plus MEDIUM
+  findings on the false branch-protection statement and a forward-dated
+  timestamp. **APOLLO R1** (`53d5288…`) returned **`VERIFIED_WITH_GAPS`** on the
+  same two gaps.
+- **APOLLO R2** (`2daa7c1…`) confirmed the resume-header and self-merge defects
+  were fixed and returned **`VERIFIED_WITH_GAPS`** on four residuals, all
+  corrected in this revision: the block header's revision time postdated its own
+  commit; the branch-protection statement was false; a gate comment was still
+  forward-referenced; the line-count figure was low.
+- This revision dates itself at or before its own commit, records the live
+  branch-protection read, removes every forward reference to a gate artifact,
+  and states the real line count. It is re-reviewed by fresh APOLLO and THEMIS
+  sessions bound to its head; those reports, not this file, are the merge
+  evidence.
 
 ### Blockers, risks, unresolved owner decisions
 
 - **Owner decision pending on #184** (options A–D in the escalation comment).
   Still the primary blocker for the #173 decision-audit line. Unchanged from
   U36/U37.
-- **Branch protection not observable** with the available token
-  (`GET /branches/main/protection` → 403). `mergeable: CLEAN` plus the successful
-  #185 merge remain the practical confirmation.
-- **Checkpoint growth** (~3,850 lines). One-PR-per-cycle is in force; archival or
-  pruning policy still an open consideration (not urgent).
+- **Branch protection is readable and weak.** `GET /repos/anotherhale/str-ready-room/branches/main/protection`
+  returns **HTTP 200** (the earlier "403 / not observable" note in U36–U38 was
+  wrong): `allow_force_pushes: true`, `allow_deletions: true`,
+  `enforce_admins: false`, `required_linear_history: false`, and **no required
+  status checks and no required reviews**. So the gate's CI and review conditions
+  are enforced by this process, not by GitHub. Hardening branch protection is an
+  owner decision and is **not** performed by this run (changing protection is
+  outside delegated authority).
+- **Checkpoint growth** (3963 lines at this head). One-PR-per-cycle is in
+  force; archival or pruning policy still an open consideration (not urgent).
 
 ### Next eligible backlog item and exact next safe action
 

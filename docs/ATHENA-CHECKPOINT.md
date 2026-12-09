@@ -99,6 +99,26 @@ context hash, F3 roster load, F5/F6/F7/F9/F11 adapter hygiene, F8 latency bound.
 - **Stale-branch gotcha.** This clone starts detached/grafted; always confirm
   `git rev-parse --abbrev-ref HEAD` and `git rev-parse HEAD` before work.
 
+### Backlog reconciliation (U14, read-only)
+
+Open issues were listed (30 most recent). #166 remains the only work ATHENA owns
+right now. Candidate order after #166:
+
+1. **#142 / PR #143** (P1-high, verification, `in-progress`, branch
+   `wingman/issue-142/mypy-tests`) - type-check the test tree. Verify PR #143 is
+   still open and green before touching it; it belongs to the WINGMAN lane, so
+   coordinate rather than duplicate.
+2. **#157** (P2, WINGMAN per-run execution logs, remainder of #126) - only after
+   #126's run-record PR #156 lands.
+3. **#113** (P0-critical, `question`) - requires an owner answer on ADR-001
+   Q1-Q7; not implementable by an agent. Escalate, do not implement.
+4. Every other open issue is labelled `blocked`, mostly on #121/#123 (ADR-012
+   multi-session coordination) or on #166's audit contract. Do not start them.
+
+No new work was started in U14: #166 is one review step from merge, and the
+pending B1/B2 audit-policy decisions may change the contract that downstream
+notification/decision work touches.
+
 ### Exact next safe action
 
 1. Collect the THEMIS verdict for `ba33fde` (conversation

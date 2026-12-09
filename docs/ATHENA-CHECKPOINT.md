@@ -5,15 +5,79 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U40 block is current**; every block
-   below it is history. `main` (`a511956`, merge of PR #187) carries the
-   checkpoint only up to **U36**. The U37–U40 blocks are carried on branch
-   `athena/checkpoint-u37` (PR #186); read that copy for them. PR #181 carries a
-   longer U30 narrative and is owner-escalated; it is not required reading for
-   recovery.
+1. Read this checkpoint completely. The **U41 block is current**; every block
+   below it is history. `main` (`99b9b20`, merge of PR #186) carries the
+   checkpoint up to **U40**. The U41 block is carried on branch
+   `athena/checkpoint-u41`; read that copy for it. PR #181 carries a longer U30
+   narrative and is owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U41 — 2026-12-09T12:47Z, local 05:47 MST)
+
+> **Writer note.** Additive. Records the U41 reconciliation, the merge of the
+> checkpoint PR #186 under the nine-condition gate, and post-merge verification.
+> No code changed. Blocks U37–U40 are now on `main`; this block is carried on
+> branch `athena/checkpoint-u41`, and its PR number is in the repository's PR
+> list.
+
+### State
+
+- **Timestamp:** 2026-12-09T12:47Z (local 05:47 MST). **`main` SHA:**
+  `99b9b20897d13b38325221cd83dfe1bb2e9bf949` (merge commit of PR #186).
+- **Active run:** ATHENA scheduled run 2026-12-09T12:31:21Z, unit U41, workspace
+  `.../automation-runs/9e460e0a-5f98-4c0a-8749-5781db59e1b4/str-ready-room`.
+- **Concurrency:** two other automations started in the same slot
+  (`5aa45ad4` Orynth, `17944aca` ATHENA Wingman); both reached `finished` before
+  12:38Z. Neither produced a repository write — the PR #186 comment log and
+  `main` show no state change attributable to them. No competing writer
+  observed on this repository in this slot.
+- **Merged this run:** PR #186 (docs-only, `docs/ATHENA-CHECKPOINT.md`,
+  +433/−13), merged 2026-12-09T12:43:54Z, merge commit `99b9b20…`, head branch
+  `athena/checkpoint-u37` auto-deleted (404).
+- **Post-merge CI:** none required. `backend-ci.yml` is the only workflow and is
+  path-filtered to `backend/**` and itself; 0 workflow runs and 0 check-runs for
+  `99b9b20…`, which is the expected docs-only outcome, not a missing run.
+- **Gate evidence (PR #186):** APOLLO `VERIFIED` and THEMIS
+  `APPROVE_WITH_NOTES`, both bound to reviewed SHA
+  `19b483105a8f5c946c6f727c483b8e44d18d14b3`. Reports, and the history of earlier
+  rounds that were remediated rather than merged, are in the PR #186 comment
+  log. THEMIS's three notes were LOW and non-blocking; none was a merge
+  condition.
+- **PR #184** (#173 decision audit): head `9b8c9ec6…`, `Backend tests and
+  quality` success, gate refused on condition 3; owner escalation from
+  09:53:20Z unanswered. Not merged.
+- **PR #181:** open, conflicting with `main`; owner-escalated; no action.
+- **PR #171** (#157): open, mergeable; #157 closes only with it.
+- **Issues:** #188, #179, #178, #182, #177, #173, #157 open; 103 open in total.
+  No owner reply on #178 or #182.
+
+### Durable convention for this file
+
+Gate evidence is recorded as **pointers** to the PR comment log plus the verdict
+and the reviewed SHA. This file does not narrate its own review rounds and does
+not assert its own review or merge state; two review rounds rejected such
+narration as an unverifiable self-claim. Keep facts, pointers, and next actions.
+
+### Open / escalated
+
+- **#178 (owner ruling):** gates #188 and the stale `#168` /
+  `athena/checkpoint-init` pointer cleanup in `AGENTS.md` and the ATHENA skill.
+  Unanswered.
+- **#182 (overlapping ATHENA runs):** the 12:31Z slot started three automations
+  (see Concurrency). A dedupe or schedule decision is the owner's.
+
+### Exact next safe action
+
+1. Reconcile live: `main` SHA, open PRs (#184, #181, #171), open issues, CI.
+2. No merge candidate remains without an owner decision: #184 is gate-refused
+   and owner-escalated, #181 is owner-escalated and conflicting, and #171
+   changes its SHA on rebase, so it needs fresh reviews.
+3. Choose the next bounded unit only from work that needs no owner ruling: read
+   #179, #177, and #173 for a self-contained defect. Do not edit `AGENTS.md` or
+   the ATHENA skill until #178 is ruled on.
+4. Keep this file non-self-referential (see the convention above).
 
 ## Current checkpoint (U40 — 2026-12-09T11:31Z, local 04:31 MST)
 

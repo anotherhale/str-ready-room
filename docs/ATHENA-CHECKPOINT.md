@@ -165,11 +165,13 @@ both are bound to that SHA.
   condition gate first (gate comment `7541276721`, merge `3e0ce2e6…`, 05:21:22Z);
   #176 merged at 06:10:00Z, #168 at 06:45:09Z. Non-blocking, but
   `VERIFIED_WITH_GAPS` is never acceptance.
-- **THEMIS — `APPROVE_WITH_NOTES`.** The same #175/#176 point as a MEDIUM, plus a
-  LOW note that the block does not name its own head SHA. THEMIS found no
-  blocking condition and confirmed the cycle-2 HIGH is remediated: G1 is
-  owner-gated, step 3 of the next-safe-action list is conditional, and no added
-  instruction is unsafe.
+- **THEMIS — `APPROVE_WITH_NOTES`.** The same #175/#176 point as a MEDIUM; the
+  formal LOW was `"Two documented environmental limits" mischaracterises the
+  second APOLLO item` (a wording nit, "no change required to merge"), and the
+  note that the block does not name its own head SHA was a `Minor:` bullet, not
+  the LOW. THEMIS found no blocking condition and confirmed the cycle-2 HIGH is
+  remediated: G1 is owner-gated, step 3 of the next-safe-action list is
+  conditional, and no added instruction is unsafe.
 
 **Remediation in the commit that carries this paragraph.** The first-ness claim
 is replaced with the verified order (#175, then #176, then #168) with citations,
@@ -180,6 +182,42 @@ cycle produces another non-accepting verdict on the block's *history prose*, sto
 amending prose, merge nothing, and escalate to the owner: the block's
 self-referential narrative, not the work it records, is generating the findings.
 Never merge without two accepting verdicts on the exact head.
+
+### Review record — PR #181 fourth cycle — escalated, not merged
+
+Head `ac15d50d0d02811250e4a339fa3406a5b5de9426` (the first-ness correction plus
+the third-cycle record). Both reports are on the PR, both bound to that SHA.
+
+- **APOLLO — `VERIFIED_WITH_GAPS`, not acceptance.** N1: the PR body's diff stat
+  (`+215/-4`) was stale; the real diff is `+243/-4`. N2: the third-cycle record
+  misstated THEMIS's LOW. APOLLO reproduced every substantive state claim in the
+  block and confirmed the cycle-2 HIGH remains remediated.
+- **THEMIS — `APPROVE_WITH_NOTES`.** Two LOWs: the same stale PR body stat and
+  review-cycle table, and the same LOW misattribution. "No finding in this review
+  is a blocking merge condition."
+
+**Outcome: the standing instruction fired.** Four review cycles have now produced
+no accepting pair. Every finding from cycle 2 onward has been a defect in the
+block's narrative about its own history, not in the state it records. Continuing
+to amend prose costs a full independent review cycle per wording fix and does not
+converge. Per the escalation rule, ATHENA stopped: **PR #181 is not merged**, and
+the owner decision request is on the PR.
+
+**Remediation carried in the commit that holds this paragraph.** N2 is corrected
+(the third-cycle record now names the real LOW), and the PR body stat is
+corrected. N1's fix lives in the PR body, outside the tree, so it cannot change
+the SHA; the correction is recorded here so a resuming run can confirm it.
+
+**Owner decision requested (also posted on PR #181).** Choose one:
+
+1. Accept the block with the two known prose gaps and authorize the merge as-is.
+2. Authorize one final prose-only correction plus a fifth independent cycle on
+   the resulting head, then merge on two accepting verdicts.
+3. Direct the block be trimmed: drop the self-referential history narrative and
+   keep only live state, risks, and the next safe action.
+
+Until the owner answers, no ATHENA run merges PR #181 and no run amends the
+block's history prose again.
 
 ### Live state after U30
 
@@ -238,17 +276,19 @@ A run resuming from this block should confirm, in this order:
 
 1. Verify `main` is still `9d98e2a2…` (or newer by a merged PR) and that no
    competing ATHENA run is active.
-2. Merge this U30 PR under the same nine-condition gate once APOLLO returns
-   `VERIFIED` and THEMIS returns `APPROVE`/`APPROVE_WITH_NOTES` for its exact
-   head SHA. This block instructs its own merge; the post-merge run must
-   reconcile and supersede it rather than replay it.
-3. Then take **PR #171 gap remediation G2 and G3 only** as the next unit:
-   delegate to HEPHAESTUS with the two gap descriptions and the existing branch
-   `athena/issue-157-execution-log-index`, push a new commit, and obtain fresh
-   APOLLO and THEMIS reports on the new SHA. Do not merge on the old reports.
-   **G1 is owner-gated** — it is out of Issue #157's scope and is the question
-   escalated on #178. Do not implement it, and do not widen #157, until the owner
-   answers.
+2. **Do not merge PR #181 and do not amend its history prose.** Read the owner's
+   answer on PR #181 first. This block is under an owner decision (see "Review
+   record — PR #181 fourth cycle"): accept as-is, authorize one final
+   prose-only correction plus a fifth cycle, or trim the block. Any new commit
+   voids every existing verdict, so a fresh APOLLO and THEMIS report on the exact
+   new head is required before any merge.
+3. Once #181 is settled, take **PR #171 gap remediation G2 and G3 only** as the
+   next unit: delegate to HEPHAESTUS with the two gap descriptions and the
+   existing branch `athena/issue-157-execution-log-index`, push a new commit, and
+   obtain fresh APOLLO and THEMIS reports on the new SHA. Do not merge on the old
+   reports. **G1 is owner-gated** — it is out of Issue #157's scope and is the
+   question escalated on #178. Do not implement it, and do not widen #157, until
+   the owner answers.
 4. Do not start #179 or any change to `.github/workflows/**`, `AGENTS.md`
    authority text, or the ATHENA skill before the owner answers #178.
 

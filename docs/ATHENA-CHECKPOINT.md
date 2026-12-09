@@ -5,14 +5,138 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U45 block is current**; every block
-   below it is history. `main` (`7476791`, merge of PR #194) carries the
-   checkpoint through **U44**. PR #181 carries a longer U30 narrative and is
-   owner-escalated; it is not required reading for recovery.
+1. Read this checkpoint completely. The **U55 block is current**; every block
+   below it is history. PR #181 carries a longer U30 narrative and is
+   owner-escalated; it is not required reading for recovery. Two later blocks
+   exist but are **not on `main`**: the U50 block lives in **PR #200**, which is
+   owner-escalated through **#201** (three remediation cycles used, THEMIS
+   `REJECT`), and no U51-U54 block was ever committed - those runs recorded
+   their state only in their automation-run context. Read #200 only as history;
+   do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the U45 block's "Exact next safe action". Do not restart
+4. Continue from the **U55** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U55 — 2026-12-09T22:31Z)
+
+> **Writer note.** Additive. Records the U55 run: remediation round 3 on issue
+> #188 / PR #206, which closes the last LOW residual the independent reviews of
+> `97f2a0e` raised, plus the fresh review dispatch that the SHA change requires.
+> No code outside `backend/tests/architecture/test_quality_gate.py`, no CI,
+> workflow, gate, or authority change.
+
+### State
+
+- **Timestamp:** 2026-12-09T22:31Z (observed). **`main`:**
+  `e4659fca6961f4d61c90e548aa94280c1bf21886`, the merge commit of PR #205
+  (`athena/issue-204-duty-single-holder`).
+- **Open PRs at reconciliation:** #206 (this run's unit), #200 (owner-escalated
+  through #201 - do not touch), #184 (#173 decision audit, owner-gated A/B/C/D),
+  #181 (`athena/checkpoint-u30`, owner-escalated), #171 (#157 execution-log
+  index, gate-blocked). 100 open issues.
+- **No competing ATHENA writer observed.** No new block was written between U50
+  and this run.
+
+### Work completed this run (issue #188 / PR #206)
+
+- **Task:** harden the `backend/tests/architecture/test_quality_gate.py` mypy
+  guard (issue #188). Earlier heads: `f489774` (original), `97f2a0e`
+  (remediation 1), reviewed with `VERIFIED_WITH_GAPS` (APOLLO) and
+  `APPROVE_WITH_NOTES` (THEMIS) on one LOW residual.
+- **New head `4a9a4ada0e1cd9d828aabdc4f3258edc7f3d67c1`** (remediation 3 of the
+  3-cycle cap, one commit on top - no force-push). The guard now fails closed on
+  unmodelled shell constructs that name mypy: `_split_commands` also splits on
+  `(`, `)`, backticks and `$(` (quote-aware), and `_mypy_commands` treats an
+  unrecognised simple command mentioning mypy as a mypy invocation, so
+  `timeout 600 mypy app`, `xargs mypy app`, `eval mypy app`, `nice -n 10 mypy app`,
+  `sudo -u root mypy app`, `env -u CI mypy app`, `( mypy app )`, `{ mypy app; }`,
+  `echo $(mypy app)`, `if mypy app; then :; fi` and `bash -c 'mypy; mypy app'`
+  are rejected. Commands that only mention the word (`grep -r mypy .`, `rg mypy`,
+  `echo mypy`, `cat mypy.ini`) stay ignored, preserving the #187 fix.
+- **Validation actually run** in `/tmp/rr188/backend` at `4a9a4ad`:
+  `pytest tests/architecture/test_quality_gate.py -q` → 19 passed;
+  `pytest -o addopts="" -q` → 525 passed; `ruff check app tests` → All checks
+  passed; `mypy` → Success, no issues in 170 source files.
+- **PR body rewritten** (`/tmp/pr206-body-clean.md`, applied via `gh pr edit`)
+  so the recorded evidence names `4a9a4ad`, adds the fail-closed section, and
+  states the per-round verdicts without claiming a verdict that has not been
+  posted. The body edit does not change the head SHA.
+- **Fresh independent reviews dispatched** for the new SHA (a head change
+  invalidates prior evidence): APOLLO conversation
+  `96073dc0-8a10-4acb-8fde-0fdf2c90807e`, THEMIS conversation
+  `c13f2e12-2657-4f4f-9977-6bf3753375e8`, each instructed to post its own PR
+  comment naming the full 40-character SHA. **Neither verdict existed at the
+  writing timestamp** - the gate is open, not satisfied.
+- **CI:** "Backend tests and quality" was `IN_PROGRESS` for `4a9a4ad` at the
+  writing timestamp.
+
+### Blockers and limits
+
+- **Remediation cap.** This is cycle 3 of the skill's three-cycle limit for
+  #188/#206. If the fresh reviews of `4a9a4ad` return anything other than
+  APOLLO `VERIFIED` + THEMIS `APPROVE`/`APPROVE_WITH_NOTES`-with-no-remaining
+  change, **stop and escalate to the owner** (as #200/#201 did) - do not open a
+  fourth cycle.
+- **#200 must not be modified or merged** until the #201 owner decision. Do not
+  push to `athena/checkpoint-u50`.
+
+### Exact next safe action
+
+1. **Do not touch #206** (no commits, no merge, no new review pair) until
+   issue #208 is answered - the three-cycle cap is spent and the head is frozen
+   so the `4a9a4ad` evidence stays valid.
+2. When #208 is answered: `A` -> apply only the two follow-ups both reviewers
+   named (`tee` and the other pure readers into `_MENTION_ONLY`; split quoted
+   `$(...)`/backticks), then a fresh APOLLO + THEMIS pair on the new head, and
+   stop for the owner if either is not accepting. `C` -> close #206 as
+   superseded and open the bounded follow-up under #188. `D` -> leave #206 open
+   and pick the next eligible item.
+3. Next eligible backlog items are otherwise unchanged: #184 is owner-gated
+   (A/B/C/D) and #171 is gate-blocked; neither is dispatchable.
+4. Do not reopen the #198 loop and do not touch the merge-authority line in
+   `themis-independent-pr-review/SKILL.md`, `.github/workflows/**`, or branch
+   protection.
+
+### Outcome of the same run (22:38Z) - gate closed, escalated
+
+- CI: "Backend tests and quality" **passed** for `4a9a4ad` (58s).
+- **APOLLO `VERIFIED_WITH_GAPS`** for `4a9a4ad` (comment `7568093923`): two LOW,
+  non-blocking gaps - a path argument inside a *quoted* command substitution
+  under a mention-only command still slips (`echo "$(mypy app)"`, identical at
+  `97f2a0e`), and this head newly rejects a genuinely bare `mypy | tee mypy.log`
+  step. The adapter maps it to **not accepted**.
+- **THEMIS `APPROVE_WITH_NOTES`** for `4a9a4ad` (comment `7568153598`): three
+  `[LOW]` findings, each pre-existing or minor (`_MENTION_ONLY` leaves a
+  `find -exec`/`awk system()`/`sed e` bypass, present at all three heads;
+  unmodelled wrapper options are falsely rejected, also pre-existing; one test
+  cannot distinguish "rejected for the path" from "no commands at all"). It did
+  not include the requested "Blocking conditions / required changes" section;
+  ATHENA did not infer "none" from silence.
+- Gate condition 3 unmet, so **PR #206 was not merged**, no fourth cycle was
+  opened, and the head was frozen to keep the evidence valid. The decision was
+  escalated as **issue #208** with three options: (A) one bounded cycle 4
+  limited to the two follow-ups both reviewers named, with a hard stop;
+  (C) close #206 as superseded and return #188 to the backlog; (D) defer.
+  ATHENA's recommendation is A, or C if the owner prefers not to spend another
+  review pair on a LOW-severity drift check.
+- The gate-result comment on #206 is `7568200182`; it quotes both verdicts and
+  links the reports rather than restating them.
+- This checkpoint block is carried by **PR #207** (`athena/checkpoint-u55`),
+  opened before the verdicts landed; the "State" section above records the
+  pre-verdict snapshot and this subsection records the outcome.
+
+### Workspace assumptions
+
+- Run workspace:
+  `.../automation-runs/af896a45-6197-40bd-b5e0-74542da3bba5/str-ready-room` (a
+  shallow single-branch clone of `main`); the #206 work is in a separate clone
+  at `/tmp/rr188`, and this checkpoint clone is `/tmp/rr`. Fetch a PR head by
+  SHA; there is no local merge base for other branches.
+- Delegated review conversations run against the local agent server at
+  `http://127.0.0.1:18000` with `X-Session-API-Key` from
+  `~/.openhands/agent-canvas/api-key.txt`; dispatch scripts are
+  `/tmp/dispatch_reviews_206_r3.py`.
 
 ## Current checkpoint (U45 — 2026-12-09T16:21Z)
 

@@ -29,9 +29,12 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > the deleted branch checked out) and should be removed with
 > `git worktree remove` before anyone reuses that path.
 
-- **Timestamp:** 2026-12-09T06:52Z (local 23:52 MST), scheduled ATHENA
-  automation run started 06:31Z. The run's own conversation id was not captured;
-  do not infer it from U29's id.
+- **Timestamp (approximate):** 2026-12-09T06:52Z (local 23:52 MST), scheduled
+  ATHENA automation run started 06:31Z. Block timestamps in this file are
+  approximate authoring times, not commit times; the authoritative record of
+  when a block landed is its commit. This block was written 06:45–06:52Z,
+  committed at 06:47:39Z, and amended at 06:57Z after independent review. The
+  run's own conversation id was not captured; do not infer it from U29's id.
 - **main SHA:** `9d98e2a2bb304c34604488bffc097555d69a4829` (was
   `0d999dfb3e7a2fcd0e8c8fbd75f2d18fea836aa7` at reconciliation).
 - **Active branch / PR:** `athena/checkpoint-u30` (this block). No ATHENA
@@ -77,8 +80,10 @@ missing run.
 **4. Merge.** `gh pr merge 168 --merge --match-head-commit bc5bac7…` →
 merge commit `9d98e2a2bb304c34604488bffc097555d69a4829` at 06:45:09Z. Merge
 method is a merge commit, matching repository history (`#175`, `#176`).
-`athena/checkpoint-init` was auto-deleted on merge (verified: two `athena/*`
-branches remain).
+`athena/checkpoint-init` was auto-deleted on merge (verified against the remote:
+the head is gone, and the two issue branches listed below remain). A third
+`athena/*` head, `athena/checkpoint-u30`, was created for this block after the
+merge, so a later count of `athena/*` heads will be three, not two.
 
 **5. Post-merge verification.** `docs/ATHENA-CHECKPOINT.md` is present on
 `main` (blob `76c5554a`). No CI run exists for `9d98e2a2` because the change is
@@ -100,6 +105,25 @@ work was blocked.
 | 8. No owner hold | #168 is not a gate, authority, or CI change, so the #178 carve-out proposal does not reach it |
 | 9. Merge method / protections | Merge commit; protections untouched |
 
+### Review record — PR #181 (this block)
+
+First cycle on head `9e94177ced7f2df2e844f66be50d12bb5fc633c9`:
+
+- APOLLO `VERIFIED_WITH_GAPS` (`7542977443`), gap **F1**: the merge note claimed
+  "two `athena/*` branches remain" when three heads existed, because this block's
+  own branch was created before the note was written. Non-blocking to APOLLO, but
+  under the adapter `VERIFIED_WITH_GAPS` is **not acceptance**, so the gate failed
+  and no merge was attempted on that SHA.
+- THEMIS `APPROVE_WITH_NOTES` (`7543002192`), no blocking condition. Two LOW
+  notes: the header timestamp post-dates its commit, and U29's historical
+  "delete `athena/checkpoint-init`" step is now moot (correctly superseded, not
+  rewritten).
+
+Amendment: F1 is fixed by stating the branch inventory exactly; both LOW notes are
+addressed by marking block timestamps approximate and listing this branch. The
+amended SHA invalidates both reports above and needs fresh independent review
+before any merge.
+
 ### Live state after U30
 
 - **PR #171** — open, head `e5639b8e9dea44d4d372553dd972574e4028e7d5`,
@@ -110,8 +134,9 @@ work was blocked.
   protection), #179 (merge-gate hardening; explicitly held pending #178), #177,
   #180, #173, #157 (implemented by PR #171). #174 and #169 closed.
 - **Branches:** `athena/issue-157-execution-log-index` (`e5639b8`),
-  `athena/issue-166-decision-audit-contract` (`8f28c371`, unmerged — keep), and
-  15 `wingman/*` branches.
+  `athena/issue-166-decision-audit-contract` (`8f28c371`, unmerged — keep),
+  `athena/checkpoint-u30` (this block, PR #181), and 15 `wingman/*` branches.
+  `athena/checkpoint-init` is gone.
 - **`main` protection:** still empty (no required checks, no required reviews,
   `allow_force_pushes=true`, `allow_deletions=true`, `enforce_admins=false`).
   This is an owner action, recorded in #178.

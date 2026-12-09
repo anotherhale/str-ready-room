@@ -1,10 +1,12 @@
 """Repository-level integration tests for the squadron foundation (P1-06 / #21).
 
-These exercise ``SqlAlchemySquadronRepository`` against a real temporary SQLite
-database: entity round-trip through the repository, squadron-bounded reads,
-transaction ownership, and the duplicate-membership constraint.  Duty-position
-overlap remains a domain invariant (``DutyPosition.assign``); the repository
-persists only what the aggregate produced.
+These exercise ``SqlAlchemySquadronRepository`` and the ``DatabasePort`` unit of
+work against a real temporary SQLite database: entity round-trip through the
+repository, squadron-bounded reads, transaction ownership, the duplicate
+membership constraint, and the aggregate's single-holder rule as it reaches
+persistence.  A duplicate open assignment is rejected by ``DutyPosition.assign``;
+the repository has no database constraint for it yet, which is tracked as a
+follow-up to this issue.
 """
 
 from __future__ import annotations
@@ -18,10 +20,23 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
+from app.adapters.persistence.sqlalchemy.database import SqlAlchemyDatabaseFactory
+from app.adapters.persistence.sqlalchemy.mappers import (
+    row_to_duty_position,
+    row_to_duty_position_assignment,
+    row_to_membership,
+    row_to_squadron,
+    row_to_team,
+    row_to_team_membership,
+)
 from app.adapters.persistence.sqlalchemy.models import (
     Base,
+    DutyPositionAssignmentRow,
+    DutyPositionRow,
     MembershipRow,
     SquadronRow,
+    TeamMembershipRow,
+    TeamRow,
 )
 from app.adapters.persistence.sqlalchemy.repositories import (
     SqlAlchemySquadronRepository,
@@ -78,13 +93,9 @@ def _membership(
 def _seed_roster(repository: SqlAlchemySquadronRepository) -> None:
     squadron = _squadron()
     repository.save_squadron(squadron)
-    repository.save_membership(
-        _membership("m-admin", squadron.id, "admin-1", SquadronRole.SQUADRON_ADMIN)
-    )
+    repository.save_membership(_membership("m-admin", squadron.id, "admin-1", SquadronRole.SQUADRON_ADMIN))
     repository.save_membership(_membership("m-member", squadron.id, "user-1"))
-    team = Team.create(
-        id="team-1", squadron_id=squadron.id, name="Operations", now=NOW
-    )
+    team = Team.create(id="team-1", squadron_id=squadron.id, name="Operations", now=NOW)
     repository.save_team(team)
     repository.save_team_membership(
         TeamMembership.join(id="tm-1", team_id=team.id, user_id="user-1", now=NOW),
@@ -142,6 +153,50 @@ def test_every_foundation_entity_round_trips_through_the_repository(
     assert position.holder_id == "user-1"
 
 
+def test_saved_rows_map_back_to_the_original_entities(engine: Engine) -> None:
+    squadron = _squadron()
+    membership = _membership("m-1", squadron.id, "user-1")
+    team = Team.create(
+        id="team-1",
+        squadron_id=squadron.id,
+        name="Operations",
+        now=NOW,
+        description="Ops desk",
+    )
+    team_membership = TeamMembership.join(id="tm-1", team_id=team.id, user_id="user-1", now=NOW)
+    position = DutyPosition.create(
+        id="position-1",
+        squadron_id=squadron.id,
+        name="Duty Officer",
+        now=NOW,
+        team_id=team.id,
+    )
+    assignment = DutyPositionAssignment(
+        id="assignment-1",
+        duty_position_id=position.id,
+        user_id="user-1",
+        started_at=NOW,
+    )
+
+    with Session(engine) as session:
+        repository = SqlAlchemySquadronRepository(session)
+        repository.save_squadron(squadron)
+        repository.save_membership(membership)
+        repository.save_team(team)
+        repository.save_team_membership(team_membership, squadron_id=squadron.id)
+        repository.save_duty_position(position)
+        repository.save_assignment(assignment, squadron_id=squadron.id)
+        session.commit()
+
+    with Session(engine) as session:
+        assert row_to_squadron(session.get_one(SquadronRow, squadron.id)) == squadron
+        assert row_to_membership(session.get_one(MembershipRow, membership.id)) == membership
+        assert row_to_team(session.get_one(TeamRow, team.id)) == team
+        assert row_to_team_membership(session.get_one(TeamMembershipRow, team_membership.id)) == team_membership
+        assert row_to_duty_position(session.get_one(DutyPositionRow, position.id)) == position
+        assert row_to_duty_position_assignment(session.get_one(DutyPositionAssignmentRow, assignment.id)) == assignment
+
+
 def test_roster_is_bounded_to_the_callers_squadron(engine: Engine) -> None:
     with Session(engine) as session:
         repository = SqlAlchemySquadronRepository(session)
@@ -151,13 +206,9 @@ def test_roster_is_bounded_to_the_callers_squadron(engine: Engine) -> None:
         ):
             repository.save_squadron(_squadron(squadron_id, name))
             repository.save_membership(_membership(f"m-{user_id}", squadron_id, user_id))
-            repository.save_team(
-                Team.create(id=team_id, squadron_id=squadron_id, name=f"{name} Ops", now=NOW)
-            )
+            repository.save_team(Team.create(id=team_id, squadron_id=squadron_id, name=f"{name} Ops", now=NOW))
             repository.save_team_membership(
-                TeamMembership.join(
-                    id=f"tm-{user_id}", team_id=team_id, user_id=user_id, now=NOW
-                ),
+                TeamMembership.join(id=f"tm-{user_id}", team_id=team_id, user_id=user_id, now=NOW),
                 squadron_id=squadron_id,
             )
         repository.save_membership(
@@ -189,20 +240,95 @@ def test_roster_is_bounded_to_the_callers_squadron(engine: Engine) -> None:
     assert unknown is None
 
 
+def test_roster_does_not_leak_cross_squadron_duty_positions(engine: Engine) -> None:
+    with Session(engine) as session:
+        repository = SqlAlchemySquadronRepository(session)
+        for squadron_id, user_id, position_id, assignment_id in (
+            ("squadron-a", "user-a", "position-a", "assignment-a"),
+            ("squadron-b", "user-b", "position-b", "assignment-b"),
+        ):
+            repository.save_squadron(_squadron(squadron_id, squadron_id.title()))
+            repository.save_membership(_membership(f"m-{user_id}", squadron_id, user_id))
+            repository.save_duty_position(
+                DutyPosition.create(id=position_id, squadron_id=squadron_id, name="Duty Officer", now=NOW)
+            )
+            repository.save_assignment(
+                DutyPositionAssignment(
+                    id=assignment_id,
+                    duty_position_id=position_id,
+                    user_id=user_id,
+                    started_at=NOW,
+                ),
+                squadron_id=squadron_id,
+            )
+        session.commit()
+
+        roster_a = repository.get_roster("user-a")
+        roster_b = repository.get_roster("user-b")
+
+    assert roster_a is not None
+    assert [position.id for position in roster_a.duty_positions] == ["position-a"]
+    position_a = roster_a.position("position-a")
+    assert position_a is not None
+    assert position_a.holder_id == "user-a"
+    member_a = roster_a.member("user-a")
+    assert member_a is not None
+    assert member_a.duty_position_ids == ("position-a",)
+
+    assert roster_b is not None
+    assert [position.id for position in roster_b.duty_positions] == ["position-b"]
+    position_b = roster_b.position("position-b")
+    assert position_b is not None
+    assert position_b.holder_id == "user-b"
+    member_b = roster_b.member("user-b")
+    assert member_b is not None
+    assert member_b.duty_position_ids == ("position-b",)
+
+
 def test_repository_methods_never_commit(engine: Engine) -> None:
     with Session(engine) as session:
         repository = SqlAlchemySquadronRepository(session)
-        repository.save_squadron(_squadron())
-        repository.save_membership(_membership("m-1", "squadron-1", "user-1"))
+        squadron = _squadron()
+        membership = _membership("m-1", squadron.id, "user-1")
+        team = Team.create(id="team-1", squadron_id=squadron.id, name="Operations", now=NOW)
+        team_membership = TeamMembership.join(id="tm-1", team_id=team.id, user_id="user-1", now=NOW)
+        position = DutyPosition.create(id="position-1", squadron_id=squadron.id, name="Duty Officer", now=NOW)
+        assignment = DutyPositionAssignment(
+            id="assignment-1",
+            duty_position_id=position.id,
+            user_id="user-1",
+            started_at=NOW,
+        )
 
-        # The rows are flushed for the unit of work to read, but not committed.
-        assert session.get(SquadronRow, "squadron-1") is not None
-        assert session.get(MembershipRow, "m-1") is not None
+        repository.save_squadron(squadron)
+        repository.save_membership(membership)
+        repository.save_team(team)
+        repository.save_team_membership(team_membership, squadron_id=squadron.id)
+        repository.save_duty_position(position)
+        repository.save_assignment(assignment, squadron_id=squadron.id)
+
+        # Flushed for the unit of work to read, but never committed.
+        for model, identifier in (
+            (SquadronRow, squadron.id),
+            (MembershipRow, membership.id),
+            (TeamRow, team.id),
+            (TeamMembershipRow, team_membership.id),
+            (DutyPositionRow, position.id),
+            (DutyPositionAssignmentRow, assignment.id),
+        ):
+            assert session.get(model, identifier) is not None
         session.rollback()
 
     with Session(engine) as observer:
-        assert observer.get(SquadronRow, "squadron-1") is None
-        assert observer.get(MembershipRow, "m-1") is None
+        for model, identifier in (
+            (SquadronRow, "squadron-1"),
+            (MembershipRow, "m-1"),
+            (TeamRow, "team-1"),
+            (TeamMembershipRow, "tm-1"),
+            (DutyPositionRow, "position-1"),
+            (DutyPositionAssignmentRow, "assignment-1"),
+        ):
+            assert observer.get(model, identifier) is None
 
     with Session(engine) as session:
         SqlAlchemySquadronRepository(session).save_squadron(_squadron())
@@ -210,6 +336,37 @@ def test_repository_methods_never_commit(engine: Engine) -> None:
 
     with Session(engine) as observer:
         assert observer.get(SquadronRow, "squadron-1") is not None
+
+
+def test_unit_of_work_exposes_the_squadron_repository_and_owns_the_transaction(
+    tmp_path: Path,
+) -> None:
+    factory = SqlAlchemyDatabaseFactory(f"sqlite:///{tmp_path / 'unit-of-work.db'}")
+    factory.init_schema()
+    try:
+        with factory.create() as unit_of_work:
+            assert isinstance(unit_of_work.squadron, SqlAlchemySquadronRepository)
+            unit_of_work.squadron.save_squadron(_squadron())
+            unit_of_work.squadron.save_membership(_membership("m-1", "squadron-1", "user-1"))
+            unit_of_work.commit()
+
+        with factory.create() as unit_of_work:
+            roster = unit_of_work.squadron.get_roster("user-1")
+            assert roster is not None
+            assert roster.squadron_name == "Ready Room"
+
+        # A unit of work that exits without committing leaves no rows behind.
+        with factory.create() as unit_of_work:
+            unit_of_work.squadron.save_squadron(_squadron("squadron-2", "Second"))
+        with Session(factory.engine) as observer:
+            assert observer.get(SquadronRow, "squadron-2") is None
+
+        # Repositories are bound to an open unit of work, not to the factory.
+        unopened = factory.create()
+        with pytest.raises(PersistenceError):
+            _ = unopened.squadron
+    finally:
+        factory.engine.dispose()
 
 
 def test_duplicate_membership_is_rejected_by_the_unique_constraint(
@@ -236,9 +393,8 @@ def test_overlapping_duty_assignment_is_detected_by_the_aggregate(
         repository = SqlAlchemySquadronRepository(session)
         repository.save_squadron(_squadron())
         repository.save_membership(_membership("m-1", "squadron-1", "user-1"))
-        position = DutyPosition.create(
-            id="position-1", squadron_id="squadron-1", name="Duty Officer", now=NOW
-        )
+        repository.save_membership(_membership("m-2", "squadron-1", "user-2"))
+        position = DutyPosition.create(id="position-1", squadron_id="squadron-1", name="Duty Officer", now=NOW)
         first = position.assign(id="assignment-1", user_id="user-1", now=NOW)
         repository.save_duty_position(position)
         repository.save_assignment(first, squadron_id="squadron-1")
@@ -246,9 +402,12 @@ def test_overlapping_duty_assignment_is_detected_by_the_aggregate(
 
         with pytest.raises(ConflictError):
             position.assign(id="assignment-2", user_id="user-2", now=NOW)
+        session.commit()
 
+        stored = session.query(DutyPositionAssignmentRow).filter_by(duty_position_id="position-1").all()
         roster = repository.get_roster("user-1")
 
+    assert [(row.id, row.user_id) for row in stored] == [("assignment-1", "user-1")]
     assert roster is not None
     roster_position = roster.position("position-1")
     assert roster_position is not None

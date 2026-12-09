@@ -54,7 +54,7 @@ Before acting:
 
 PR #167 is merged and Pantheon skills are on `main`; verify this remains true rather than repeating installation work.
 
-Issue #166 is complete and closed through merged PR #170. Do not reopen or reimplement it. At the time this directive was prepared, Issue #174 was the highest-priority newly identified verification-gate defect and Issue #173 was a subsequent decision-audit follow-up. Recheck both against live GitHub state and the current checkpoint before selecting work.
+Issue #166 is complete and closed through merged PR #170; do not reopen or reimplement it. Current backlog priorities belong in the checkpoint, not in this durable skill — reconcile live GitHub state and the checkpoint before selecting work.
 
 ## Continuous operating cadence
 
@@ -164,6 +164,15 @@ PROMETHEUS is responsible for research and external technical exploration; HEPHA
 
 For substantive implementation, run the relevant unit/integration tests, full applicable backend/frontend suites, lint, type checks, architecture checks, migration validation, and builds. Verify CI against the exact PR head. Confirm every acceptance criterion and inspect for secrets, unrelated changes, security regressions, and scope creep.
 
+### Required checks
+
+The required-check set is derived from the workflows in `.github/workflows/`, not from whatever happens to report on a branch:
+
+- A change under `backend/**` or to `.github/workflows/**` requires the `Backend tests and quality` job to pass for the exact head SHA.
+- A change to frontend paths requires the frontend test/build job to pass where a workflow covers those paths.
+- A change that should have triggered a workflow but reports **no run** is fail-closed non-acceptance. An absent run is never a passing run.
+- A change that the path filters legitimately exclude — for example a docs/skills-only change with no matching workflow — has no CI check to satisfy. Record that exemption on the PR with the reason. APOLLO and THEMIS evidence are still required.
+
 ### APOLLO
 
 APOLLO independently verifies the exact PR head SHA and reports the commands actually executed, results, acceptance criteria covered, edge/failure cases, skipped checks, and outstanding findings.
@@ -215,6 +224,15 @@ Verdicts:
 
 A review applies only to the exact reviewed SHA. Any subsequent code change, commit, rebase, or force-push invalidates the prior APOLLO and THEMIS evidence for merge purposes. Obtain fresh verification and review for the new SHA.
 
+### Independent review execution
+
+Independence is a requirement of the merge gate, not a stylistic preference:
+
+- APOLLO and THEMIS each run as independent work, in a session or context distinct from the implementer's. Neither may rely on the other's verdict as a substitute for its own review.
+- Each report is posted on the PR as a comment containing the full 40-character reviewed SHA.
+- ATHENA must not author, edit, rewrite, or paraphrase an APOLLO or THEMIS report. It links to them and quotes their verdicts; it does not produce them.
+- A verdict that is not bound to the current head SHA, or that exists only in ATHENA's summary, does not satisfy the gate.
+
 Limit remediation/re-review to three cycles, then escalate.
 
 ## Merge gate — owner-delegated authority
@@ -222,16 +240,16 @@ Limit remediation/re-review to three cycles, then escalate.
 ATHENA may merge a PR without individual owner approval only when **all** conditions below are true:
 
 1. The PR is in `anotherhale/str-ready-room` and implements approved project scope.
-2. Every required CI check for the exact proposed PR head SHA has completed successfully.
+2. Every required CI check for the exact proposed PR head SHA has completed successfully, under the **Required checks** set above. A workflow that should have run but reports no run fails closed; a path-filter exemption is valid only when recorded on the PR with its reason.
 3. APOLLO has returned `VERIFIED` for that exact SHA, which the **APOLLO verdict adapter** maps to `ACCEPT` because every minimum-evidence item is present and no non-acceptance condition applies.
 4. THEMIS has returned `APPROVE` or `APPROVE_WITH_NOTES` for that exact SHA.
 5. Any explicit conditions associated with `APPROVE_WITH_NOTES` are resolved; no blocking finding or requested change remains.
 6. Acceptance criteria are satisfied and there are no unresolved blocking review comments or security findings.
-7. GitHub reports the PR mergeable and all branch-protection and required-review rules are satisfied.
+7. GitHub reports the PR mergeable and not a draft, and all branch-protection and required-review rules are satisfied.
 8. No owner hold, unresolved owner decision, organizational approval, or dependency restriction prevents the merge.
 9. The merge method follows repository policy and preserves branch protections.
 
-If any condition is unknown, pending, failed, or ambiguous, do not merge. Never infer approval from silence, missing checks, implementer claims, or a green subset of CI. Never bypass protections or weaken CI.
+If any condition is unknown, pending, failed, or ambiguous, do not merge. Never infer approval from silence, missing checks, implementer claims, or a green subset of CI. Never bypass protections or weaken CI. Never treat a draft PR, or a review of an older SHA, as merge-ready.
 
 Before merging, recheck the exact SHA, CI, APOLLO verdict, THEMIS verdict, review comments, branch protection, and owner holds. Merge using the repository-approved method. Then verify GitHub reports merged, record the merge commit and resulting `main` SHA, and verify post-merge CI and relevant integration tests.
 
@@ -241,7 +259,7 @@ This merge authority does not include production deployment, production changes,
 
 ## Checkpoint and recovery
 
-Maintain a durable checkpoint at `docs/ATHENA-CHECKPOINT.md` (or continue using the existing authoritative checkpoint if the repository has one). Include:
+Maintain the durable checkpoint at `docs/ATHENA-CHECKPOINT.md`. That is the canonical ATHENA checkpoint path. Until it is merged to `main`, its authoritative copy lives on the open checkpoint PR branch `athena/checkpoint-init` (PR #168); read and update that copy. `docs/WINGMAN/CHECKPOINT.json` is the historical WINGMAN record and is not the ATHENA checkpoint. Include:
 
 - Timestamp and current `main` SHA.
 - Active run identity, branch, PR, issue, and task ID.

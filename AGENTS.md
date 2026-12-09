@@ -427,19 +427,23 @@ The repository includes the Pantheon specialist skills under `.agents/skills/`. 
 
 The repository's `AGENTS.md`, ADRs, architecture, issues, and approved owner decisions are authoritative for STR Ready Room. Imported Pantheon skills may contain reusable role practices, but Orynth-specific roadmap phases, runtime semantics, and project assumptions do not apply unless independently adopted here. Do not transplant Orynth architecture into Ready Room.
 
+Where the historical WINGMAN coordination model in `docs/WINGMAN/` conflicts with the ATHENA controls below — for example its blanket no-merge rule or its JSON checkpoint — this section and the ATHENA skill supersede it. WINGMAN's no-merge rule continues to bind delegated sub-agents that are not ATHENA.
+
 ### Continuous ATHENA coordination
 
 ATHENA is the single coordination authority for the continuous engineering loop. Use the existing 30-minute schedule and target one bounded 20–25-minute unit per run, reserving time for verification, review, GitHub updates, and a durable checkpoint. Do not create duplicate coordinators or allow overlapping runs to write shared state. Reconcile the live repository, backlog, PRs, CI, and checkpoint before every dispatch.
 
 ATHENA delegates production implementation and bounded coding/engineering exercises to HEPHAESTUS; planning to METIS; integration to HERMES; independent verification to APOLLO; independent review to THEMIS; research to PROMETHEUS; and observability/checkpoint work to ARGUS/MNEMOSYNE. THEMIS remains independent and read-only.
 
-Issue #166 is complete and closed through merged PR #170. Do not restart it. At the time this authority update was prepared, Issue #174 was the highest-priority newly identified verification-gate defect, with #173 as a subsequent audit follow-up. Always verify live state and the durable checkpoint before choosing work.
+Issue #166 is complete and closed through merged PR #170; do not restart it. Current backlog priorities belong in the durable checkpoint, not in this file. Always verify live state and the checkpoint before choosing work.
 
 ### Authority and merge controls
 
 - Agents and skills do not independently grant authority. The repository owner explicitly delegates conditional PR merge authority to ATHENA through `.agents/skills/athena-coordination/SKILL.md` and this section.
 - ATHENA may create branches, commits, PRs, issue comments/updates, and scoped remediation changes.
-- ATHENA may merge only when **all** required CI checks pass for the exact PR head SHA, APOLLO returns `VERIFIED` for that SHA (mapped to `ACCEPT` only through ATHENA's explicit verdict adapter), THEMIS returns `APPROVE` or non-blocking `APPROVE_WITH_NOTES` for that SHA, all acceptance criteria and review conditions are satisfied, and GitHub branch protection permits the merge.
+- ATHENA may merge only when **all nine** conditions in the ATHENA skill's Merge gate are satisfied. The summary here is illustrative, not exhaustive: every required CI check passes for the exact PR head SHA under the skill's required-check set; APOLLO returns `VERIFIED` for that SHA and the verdict adapter maps it to `ACCEPT`; THEMIS returns `APPROVE` or non-blocking `APPROVE_WITH_NOTES` for that SHA; all acceptance criteria and review conditions are resolved; the PR is mergeable, not a draft, and branch protection permits the merge; no owner hold or dependency restriction applies; and the repository-approved merge method is used.
+- The required-check set is derived from `.github/workflows/`, not from whatever reports on a branch. A change that should have triggered a workflow but reports no run fails closed. A path-filter exemption (for example a docs/skills-only change) is valid only when recorded on the PR with its reason.
+- APOLLO and THEMIS must run as independent work, in a session or context distinct from the implementer's, and each must post its report on the PR with the full reviewed SHA. ATHENA must not author, edit, or paraphrase those reports. A verdict bound to an older SHA does not satisfy the gate.
 - APOLLO's verdict vocabulary is `VERIFIED`, `VERIFIED_WITH_GAPS`, `NOT_VERIFIED`, `BLOCKED` and is owned by `.agents/skills/apollo-verification/SKILL.md`. ATHENA adapts it to its merge gate (`VERIFIED` → `ACCEPT` only with complete evidence and no gaps; `VERIFIED_WITH_GAPS` → not accepted; `NOT_VERIFIED` → `REJECT`; `BLOCKED` → `BLOCKED`) and must never rename, reinterpret, or upgrade a verdict. `VERIFIED_WITH_GAPS` is never acceptance.
 - Any change to the PR head SHA invalidates prior APOLLO and THEMIS evidence for merge purposes; obtain fresh verification and review.
 - ATHENA must recheck the SHA, CI, review findings, owner holds, and branch protection immediately before merging, then verify the merge commit and post-merge CI.
@@ -453,4 +457,4 @@ Before selecting work, reconcile open issues, dependencies, duplicate tickets, a
 
 ### Durable coordinator checkpoint
 
-Maintain or continue the authoritative ATHENA checkpoint at `docs/ATHENA-CHECKPOINT.md` (or the already-established checkpoint location). Record the current `main` SHA, active run/task/branch/PR, completed and in-progress work, decisions, APOLLO/THEMIS evidence and reviewed SHAs, merge commit and post-merge verification, blockers, and the next safe action. Commit and push checkpoint updates before handoff. Never overwrite newer state with stale state.
+Maintain the authoritative ATHENA checkpoint at `docs/ATHENA-CHECKPOINT.md`. That is the canonical path; until it is merged to `main`, read and update the copy on the open checkpoint PR branch `athena/checkpoint-init` (PR #168). `docs/WINGMAN/CHECKPOINT.json` is the historical WINGMAN record, not the ATHENA checkpoint. Record the current `main` SHA, active run/task/branch/PR, completed and in-progress work, decisions, APOLLO/THEMIS evidence and reviewed SHAs, merge commit and post-merge verification, blockers, and the next safe action. Commit and push checkpoint updates before handoff. Never overwrite newer state with stale state.

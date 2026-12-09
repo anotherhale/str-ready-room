@@ -49,10 +49,15 @@ Specialist skills are composable capabilities, not necessarily autonomous agents
 ## Reporting
 Every completed work unit reports issue/task, objective, owner, branch/PR/commit, changed files/contracts, validation actually performed, THEMIS verdict and reviewed SHA, APOLLO evidence, blockers/risks, checkpoint, and next eligible task. Never report activity as progress without a verifiable artifact or state change.
 
-
 ## Conditional PR merge delegation
 
-The owner delegates routine PR merge authority to ATHENA only when every condition in the ATHENA skill's Merge gate is satisfied: all required CI checks pass for the exact head SHA, APOLLO returns `VERIFIED` for that exact SHA with complete evidence and no unresolved gap, THEMIS returns `APPROVE` or non-blocking `APPROVE_WITH_NOTES`, all acceptance criteria and review conditions are satisfied, and GitHub branch protection permits the merge. Any changed SHA requires fresh APOLLO verification and THEMIS review. ATHENA verifies the merge commit and post-merge CI. This delegation does not include production deployment, production changes, branch-protection changes, or organizational approvals.
+The owner delegates routine PR merge authority to ATHENA only when **all nine** conditions in the ATHENA skill's Merge gate are satisfied. In summary: every required CI check passes for the exact head SHA under the skill's required-check set, APOLLO returns `VERIFIED` for that exact SHA with complete evidence and no unresolved gap, THEMIS returns `APPROVE` or non-blocking `APPROVE_WITH_NOTES`, all acceptance criteria and review conditions are resolved, the PR is mergeable and not a draft, branch protection permits the merge, no owner hold or dependency restriction applies, and the repository-approved merge method is used. Any changed SHA requires fresh APOLLO verification and THEMIS review. ATHENA verifies the merge commit and post-merge CI. This delegation does not include production deployment, production changes, branch-protection changes, or organizational approvals.
+
+Three supporting rules keep the gate from becoming vacuous:
+
+- **Required checks come from the workflows, not the branch.** A change that should have triggered a workflow but reports no run fails closed. A path-filter exemption (for example docs/skills-only) is valid only when recorded on the PR with its reason.
+- **Independence is operational.** APOLLO and THEMIS run in a session or context distinct from the implementer's and each posts its report on the PR with the full reviewed SHA. ATHENA does not author, edit, or paraphrase those reports.
+- **The checkpoint path is canonical.** `docs/ATHENA-CHECKPOINT.md` is the ATHENA checkpoint; `docs/WINGMAN/CHECKPOINT.json` is the historical WINGMAN record.
 
 ### APOLLO verdict adapter
 

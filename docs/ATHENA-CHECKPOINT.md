@@ -71,10 +71,18 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   cycle costs one extra full review pair. Mitigation for a successor: reserve
   the review pair only for a SHA that has never been reviewed, and keep
   remediation edits batched into a single commit.
-- **Issue #177 status:** deliberately **still open**. The remaining item — the
-  merge-authority sentence in `themis-independent-pr-review/SKILL.md:150`, left
-  byte-identical to `main` — is owner-gated (#178). PR #194 says "Part of #177"
-  for exactly this reason.
+- **Issue #177 status: `OPEN` (reopened this run).** The merge-authority
+  sentence in `themis-independent-pr-review/SKILL.md:150` was left byte-identical
+  to `main` in PR #194 because it is owner-gated (#178); that is the only
+  remaining part of the issue. GitHub closed #177 at `2026-12-09T16:20:05Z`
+  anyway, one second after the merge, through the PR↔issue link created when
+  #194 was *opened* with "Closes #177" — the body was corrected to "Part of
+  #177" before the merge, but the retained link still fired. ATHENA reopened the
+  issue with the reason recorded
+  (comment `7557991247`) rather than record a false completion.
+  **Gotcha:** on GitHub the issue link established at PR creation survives a
+  body edit, so open a PR with the final "Part of #NNN" / "Closes #NNN" wording
+  the first time.
 
 ### Carried-forward nits (non-blocking, not merged as fixes)
 
@@ -116,7 +124,7 @@ fresh independent APOLLO + THEMIS for its head SHA, then the nine-condition gate
 Then, with no owner decision available:
 
 1. **Eligible product work:** the highest-priority open item that needs no owner
-   ruling and is not #184/#181/#171. Candidates to scope via METIS first: **#182**
+   ruling and is not #184/#181/#171/#177 (owner-gated on #178). Candidates to scope via METIS first: **#182**
    is owner-gated, #188 owner-gated, so prefer a scoped slice of **#179**'s
    *non-CI* parts is not possible (it touches workflows) — therefore select from
    **#113 (B-001 ADR-001 Q1–Q7 confirmation)**, **#104 (user profile timezone)**,

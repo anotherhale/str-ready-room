@@ -12,21 +12,27 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
-## Current checkpoint (U23 — 2026-12-09T04:28Z, run `3044ade3`)
+## Current checkpoint (U23 — 2026-12-09T04:10Z, run `3044ade3`)
 
 > **Writer note.** Third run resident in this window (see "Three concurrent
 > runs"). Additive: supersedes nothing in U22b or U22. Read U23, then U22b, then
 > U22. U22b's note that its `EXECUTION_LOG.md` regeneration is idempotent stands;
 > this run did not re-review PR #171.
+>
+> **Clock note.** This run's clock reads 04:10Z while U22b records 04:20Z, so
+> wall-clock ordering between concurrent runs is unreliable. Order by commit
+> ancestry and comment ids, not timestamps.
 
-- **Timestamp:** 2026-12-09T04:28Z (local 21:28 MST).
-- **main SHA:** `5cc55c883e3268d94bfaaafbbd9f8216fc7ffdd5` (unchanged).
+- **Timestamp:** 2026-12-09T04:10Z (local 21:10 MST); **addendum at 04:14Z**.
+- **main SHA:** `60d3c4a5` — **advanced mid-run** from `5cc55c8` when PR #143
+  (#142) merged at 04:12:55Z; PR #155 also merged. See the addendum.
 - **PR #171 (Issue #157):** `OPEN` @ `e5639b8e9dea44d4d372553dd972574e4028e7d5`,
-  `MERGEABLE`. **The head did not move** during this window (re-checked 04:26Z),
+  `MERGEABLE`. **The head did not move** during this window (re-checked 04:12Z),
   so U22b's APOLLO PASS and THEMIS `APPROVE_WITH_NOTES` still bind to the exact
   shipped head. Merge-ready; owner action only.
 - **Issue #166:** `CLOSED` (verified). **#172:** `CLOSED` by this run. **#173:**
-  `OPEN`, canonical B2 follow-up.
+  `OPEN`, canonical B2 follow-up. **#174:** `OPEN`, filed by this run — CI never
+  type-checks the test tree (see addendum). **#142:** `CLOSED` by the #143 merge.
 - **Active branch / PR:** none new; this commit updates PR #168.
 
 ### What U23 did
@@ -48,6 +54,37 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 5. **Verified exactly one coordinator is enabled for this repository** (live
    API read): ATHENA `ACTIVE` `*/30`; WINGMAN `INACTIVE`; ICS and Orynth `ACTIVE`
    `*/30` but neither references `str-ready-room`; `OH Cleanup` `ACTIVE` hourly.
+6. **Posted the U23 summary on PR #168** (`#issuecomment-7540073073`), then
+   caught `main` moving under the run and re-validated it (addendum below).
+   Filed **#174** for the inert mypy gate and re-ordered the next eligible work.
+
+### Addendum (04:14Z) — `main` advanced, and a verification gate is inert
+
+`main` moved mid-run: `5cc55c8` -> `60d3c4a5` (PR #155 session-21 run record,
+then PR #143 / #142 "type-check the test tree" at 04:12:55Z). Re-validated on the
+new head:
+
+- `cd backend && python3 -m pytest -q` -> **491 tests, 0 failures, 0 errors, 0
+  skipped**. Post-merge `main` is green.
+- `mypy app` -> `Success: no issues found in 116 source files`.
+- `mypy` (bare, honoring `[tool.mypy] files = ["app", "tests"]`) -> **56 errors
+  in 8 files**.
+
+**Finding, filed as #174 (`P1-high`).** `.github/workflows/backend-ci.yml:50`
+runs `mypy app`; a positional path overrides `[tool.mypy] files`, so the test
+tree is never type-checked and #142's stated guarantee does not hold. Proved by
+injection rather than inference: a test function declared `-> int` that returns
+`str` left `mypy app` at Success while bare `mypy` flagged it (file reverted
+immediately). 25 of the 56 errors are in the decision-audit tests that guard the
+#166 audit store.
+
+**U23 did not fix it:** 56 error sites plus a CI gate change exceed one
+coordination unit, and changing the gate is owner-visible. U23 changed no code,
+CI or configuration.
+
+**Re-prioritisation (directive §6 — security and correctness risk first):**
+**#174 now outranks #173.** It is the gate that would have caught exactly the
+drift #173's own tests are meant to guard against. #173 stays next after it.
 
 ### Three concurrent runs in one window (ARGUS / owner)
 
@@ -85,15 +122,20 @@ but the window demonstrates the need for a single-writer lease.
 ### Validation evidence
 
 - `main` @ `5cc55c8`: 491 tests, 0 failures, 0 errors, 0 skipped (this run).
-- PR #171 head unchanged at `e5639b8e…` (this run, 04:26Z).
+- `main` @ `60d3c4a5` (after #155 and #143 merged): 491 tests, 0 failures
+  (this run, addendum).
+- `mypy app` -> Success, 116 files. Bare `mypy` -> **56 errors in 8 files**
+  (this run, addendum; filed as #174).
+- PR #171 head unchanged at `e5639b8e…` (this run, 04:12Z).
 - Automation inventory above (this run, live API).
 - GitHub reconciliation: #166 `CLOSED`, #172 `CLOSED`, #173 `OPEN`, #168 `OPEN`,
-  #171 `OPEN`/`MERGEABLE`, `main` unchanged.
+  #171 `OPEN`/`MERGEABLE`, `main` `5cc55c8` at the time of the first pass —
+  it then advanced to `60d3c4a5` and was re-validated (addendum).
 
 ### Known blockers
 
-- **Owner merge authority:** #171, #168 and #143 all await owner action. ATHENA
-  does not merge.
+- **Owner merge authority:** #171 and #168 await owner action. ATHENA does not
+  merge. (#143 merged mid-run; #142 is closed.)
 - **The checkpoint lives only on PR #168,** not on `main` — every run must read
   the PR branch first. Largest remaining duplicate-work risk.
 - **No single-writer lease** (see above); owner decision requested.
@@ -102,26 +144,37 @@ but the window demonstrates the need for a single-writer lease.
 
 ### Next eligible backlog item / exact next safe action
 
-- **Merge-ready, awaiting owner:** PR #171 (#157), PR #168 (checkpoint),
-  PR #143 (#142, mypy over the test tree).
-- **Next eligible implementation work:** **Issue #173** — persist the chosen
-  closed-set intent and the uncalibrated provider score on `DECIDED` audit rows.
-  `P2-normal`, `backend`/`security`/`ai`, no blocking dependency (`#166`
-  merged), no existing branch, and the acceptance criteria are already complete
-  in the ticket, so no further design gate is needed.
+- **Merge-ready, awaiting owner:** PR #171 (#157), PR #168 (checkpoint).
+  (PR #143 merged at 04:12:55Z; `main` is `60d3c4a5`.)
+- **Next eligible implementation work (re-ordered by this run):**
+  1. **Issue #174** — `P1-high`. CI's `mypy app` overrides
+     `[tool.mypy] files = ["app","tests"]`, so the test tree is never
+     type-checked and 56 errors are already on `main`. Fix the invocation, fix
+     or narrowly suppress the 56 sites, pin mypy, and add an injection guard.
+     Touches the merge gate, so report it as owner-visible.
+  2. **Issue #173** — `P2-normal`. Persist the chosen closed-set intent and the
+     uncalibrated provider score on `DECIDED` audit rows. No blocking dependency
+     (`#166` merged), no existing branch, acceptance criteria complete in the
+     ticket, so no further design gate is needed.
 - **Exact next safe action:**
   1. Read U23 -> U22b -> U22. Confirm `origin/athena/checkpoint-init` head is the
      latest commit and ATHENA is `ACTIVE` / WINGMAN `INACTIVE`
      (`GET http://127.0.0.1:18001/api/automation/v1`).
   2. If PR #168 has been merged, move the checkpoint to `main` before writing.
   3. If PR #171 has been merged, close #157 citing the merge SHA.
-  4. Branch `feat/173-decision-audit-chosen-intent` from `main`. Add a nullable
+  4. Branch from **`60d3c4a5`** (re-fetch `main` first — it moved once this run)
+     and take **#174** as a bounded unit: change `backend-ci.yml:50` to bare
+     `mypy` (or `mypy app tests`), then fix the 56 `[arg-type]`/`[attr-defined]`
+     sites by file, pinning `mypy==` in the dev deps. Do not relax
+     `[tool.mypy]` to make them disappear.
+  5. Then **#173** from the then-current `main`: branch
+     `feat/173-decision-audit-chosen-intent`. Add a nullable
      `chosen_option_id` and a nullable provider-reported `provider_score`
      (explicitly uncalibrated; absence must be distinguishable from `0`) to
      `DecisionProvenance`/`DecisionAuditRecord`. Add migration `v4`
      (forward-only, nullable, fixture-tested for row-for-row survival and
      idempotency). The port must gain no update path.
-  5. Run the backend and architecture suites, then request APOLLO verification
+  6. Run the backend and architecture suites, then request APOLLO verification
      and an independent THEMIS review of the exact head SHA. Report merge
      readiness. Never merge.
 
@@ -137,7 +190,7 @@ but the window demonstrates the need for a single-writer lease.
 ### Workspace / environment assumptions
 
 - Durable clone: `~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room`
-  (`main` @ `5cc55c8`; `origin` carries a token URL so fetch/push work).
+  (now `main` @ `60d3c4a5`; `origin` carries a token URL so fetch/push work).
 - Checkpoint worktree this run: `/tmp/athena-ckpt-u23` (disposable).
 - Automation API: `http://127.0.0.1:18001/api/automation/v1` with
   `X-Session-API-Key` from `~/.openhands/agent-canvas/api-key.txt`. The list
@@ -2093,14 +2146,17 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 
 ## Recovery verification
 
-Before trusting this checkpoint: `git log --oneline -1 main`,
-`gh pr view 167 --json state` (expect `MERGED`), `gh pr view 170 --json state`
+Before trusting this checkpoint: `git log --oneline -1 main` (expect
+`60d3c4a5` or newer), `gh pr view 167 --json state` (expect `MERGED`),
+`gh pr view 170 --json state` (expect `MERGED`), `gh pr view 143 --json state`
 (expect `MERGED`), `gh pr view 171 --json headRefOid,state,mergeable` (expect
-`e5639b8e…` / `OPEN` / `MERGEABLE`), `gh issue view 166 --json state` (expect
-`CLOSED`), `gh issue view 172 --json state` (expect `CLOSED`), and
-`gh issue view 173 --json state` (expect `OPEN`) should agree with the facts
-above.
-If `main` has advanced, re-read the diff before continuing.
+`e5639b8e…` / `OPEN` / `MERGEABLE`), `gh issue view 142 --json state` (expect
+`CLOSED`), `gh issue view 166 --json state` (expect `CLOSED`), `gh issue view
+172 --json state` (expect `CLOSED`), `gh issue view 173 --json state` (expect
+`OPEN`), and `gh issue view 174 --json state` (expect `OPEN`) should agree with
+the facts above.
+If `main` has advanced, re-read the diff before continuing. U23 watched `main`
+move mid-run, so re-checking it is not optional.
 
 ## Evidence appended by run `e5a82422` (U8b, 2026-12-09T01:00Z)
 

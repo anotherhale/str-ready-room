@@ -6,19 +6,21 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 ## How to resume
 
 1. Read this checkpoint completely. The **U38 block is current**; every block
-   below it is history. U38 lives on PR #186 (`athena/checkpoint-u37`) until it
-   merges; `main` carries **U37** (PR #185 merged in U37). PR #181 carries a
-   longer U30 narrative and is owner-escalated; it is not required reading for
-   recovery.
+   below it is history. `main` (`e30fdef`) carries the checkpoint only up to
+   **U36** (PR #185 merged the U33–U36 blocks in U37). **U37 and U38 both live
+   only on PR #186** (`athena/checkpoint-u37`) until it merges — if you are
+   reading this on `main`, PR #186 has merged. PR #181 carries a longer U30
+   narrative and is owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
-## Current checkpoint (U38 — 2026-12-09T10:35Z, local 03:35 MST)
+## Current checkpoint (U38 — 2026-12-09T10:35Z, revised 10:47Z, local 03:47 MST)
 
 > **Writer note.** Additive. Records the U38 reconciliation and the gate cycle
-> for this PR (#186). Nothing was merged at authoring time; the merge decision
-> for #186 is recorded on the PR itself. PR #184 stays gated.
+> for this PR (#186). Nothing was merged when this block was written. The gate
+> outcome is posted as a comment on PR #186 afterwards; this block claims no
+> merge of its own. PR #184 stays gated.
 
 ### State
 
@@ -38,8 +40,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   reply** since the 09:53:20Z escalation
   ([#issuecomment-7547139847](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7547139847))
   — rechecked this run. Not merged; no fourth verification cycle dispatched.
-- **PR #181** — OPEN, `CONFLICTING`/`UNKNOWN`; owner-escalated, no action.
-- **PR #171** — OPEN, `MERGEABLE`/`UNKNOWN`; #157 closes only with it.
+- **PR #181** — OPEN, conflicting with `main`; owner-escalated, no action.
+- **PR #171** — OPEN, mergeable; #157 closes only with it.
 - **Issues** #178, #182 still open with no owner reply; #173, #157 open.
 
 ### Work performed (U38)
@@ -54,9 +56,21 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 3. **Dispatched fresh, independent APOLLO and THEMIS** bound to the frozen head
    of this PR, each in its own conversation and its own clone. The conversation
    IDs and the exact SHA are recorded as a comment on PR #186.
-4. **Merge decision:** applied the nine-condition gate to the frozen head and
-   recorded the result as a gate comment on PR #186. This block does not claim
-   its own merge; the next block records the merge commit and post-merge state.
+4. **Merge decision (taken after this block was written).** The nine-condition
+   gate is applied to this PR's head and its outcome is posted as a gate comment
+   on PR #186. This block claims no merge: if the gate passed, the merge commit
+   and post-merge state appear in the next block.
+
+### Verification cycle
+
+- **APOLLO R1** reviewed `53d52884317aa018765dedb664a89bc1da7068de` and returned
+  **`VERIFIED_WITH_GAPS`** with two gaps, both in this document:
+  (G1) the resume header claimed `main` carried **U37**, but `main` carries
+  **U36** — U37 and U38 both arrive with this PR; (G2) the block forward-referenced
+  a gate comment that did not yet exist. Both are corrected in this revision and
+  the revised head is re-reviewed by fresh APOLLO and THEMIS sessions. A third
+  note — the volatile `mergeable_state` field — is fixed by recording the
+  `mergeable` boolean only.
 
 ### Blockers, risks, unresolved owner decisions
 

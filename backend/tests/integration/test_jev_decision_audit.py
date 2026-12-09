@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import logging
+import time
 from datetime import datetime
 
 import pytest
@@ -186,6 +188,76 @@ def test_persistence_failure_is_reported_and_never_breaks_the_decision(client, m
     assert audit["failure"] == "persistence_unavailable"
     assert answer.status_code == 200
     assert answer.json()["grounded"] is True
+
+
+def test_provider_error_is_audited_as_abstained_without_the_question(client, monkeypatch):
+    container = client.app.state.container
+
+    def explode(_request):
+        raise RuntimeError("simulated provider failure")
+
+    monkeypatch.setattr(container.decision._provider, "decide", explode)
+
+    body = client.post("/api/jev/decisions/intent", json={"question": QUESTION}).json()
+
+    assert body["audit"]["persisted"] is True
+    record = client.get("/api/jev/decisions/audit").json()["records"][0]
+    assert record["provenance"]["outcome"] == "abstained"
+    assert record["provenance"]["abstention_reason"] == "provider_error"
+    assert QUESTION not in json.dumps(record)
+
+
+def test_provider_timeout_is_audited_as_abstained(tmp_path, monkeypatch):
+    app, test_client = _client(tmp_path, monkeypatch, decision_timeout_seconds=0.05)
+    with test_client:
+        container = app.state.container
+
+        def slow(_request):
+            time.sleep(0.3)
+            return Decision(
+                kind=DecisionKind.INTENT_ROUTING,
+                outcome=DecisionOutcome.ABSTAINED,
+                confidence=0.0,
+                reason=AbstentionReason.PROVIDER_ERROR,
+            )
+
+        monkeypatch.setattr(container.decision._provider, "decide", slow)
+
+        body = test_client.post(
+            "/api/jev/decisions/intent", json={"question": QUESTION}
+        ).json()
+
+        assert body["audit"]["persisted"] is True
+        record = test_client.get("/api/jev/decisions/audit").json()["records"][0]
+        assert record["provenance"]["outcome"] == "abstained"
+        assert record["provenance"]["abstention_reason"] == "provider_error"
+
+
+def test_disabled_decisioning_with_a_provider_writes_no_audit(tmp_path, monkeypatch):
+    app, test_client = _client(tmp_path, monkeypatch, decision_enabled=False)
+    with test_client:
+        body = test_client.post(
+            "/api/jev/decisions/intent", json={"question": QUESTION}
+        ).json()
+
+        assert body["audit"] is None
+        assert test_client.get("/api/jev/decisions/audit").json()["count"] == 0
+
+
+def test_failure_log_carries_no_question_or_principal(client, monkeypatch, caplog):
+    class _BrokenDatabase:
+        def create(self):
+            raise PersistenceError("simulated audit outage")
+
+    container = client.app.state.container
+    monkeypatch.setattr(container.decision_audit, "_database", _BrokenDatabase())
+
+    with caplog.at_level(logging.WARNING, logger="ready_room.decision_audit"):
+        client.post("/api/jev/decisions/intent", json={"question": QUESTION})
+
+    assert "persistence_unavailable" in caplog.text
+    assert QUESTION not in caplog.text
+    assert "maverick" not in caplog.text
 
 
 def test_high_confidence_decision_is_audited_as_decided(client, monkeypatch):

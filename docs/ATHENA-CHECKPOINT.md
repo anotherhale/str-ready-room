@@ -7,10 +7,114 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U23 block is current**; every block below it is history.
+   anything else. The **U24 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U24 — 2026-12-09T04:50Z, local 21:50 MST)
+
+> **Writer note.** Additive. Supersedes nothing in U23 or below. Read U24, then
+> U23, then U22b. U23's hazards still apply: work from
+> `~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room`, never
+> from `automation-runs/`, and write multi-line GitHub bodies with the file
+> editor plus `--body-file` (a heredoc corrupted the shell twice).
+>
+> **Prerequisite now satisfied.** PR #167 is **MERGED**
+> (`2026-12-08T17:25:22Z`), so the Pantheon skills are on `main`. The directive's
+> "do not enable the recurring schedule before #167 merges" condition is met.
+
+- **Timestamp:** 2026-12-09T04:50Z (local 21:50 MST).
+- **main SHA:** `60d3c4a5` (unchanged this run; re-fetched, not moved).
+- **Active branch / PR:** `athena/issue-174-mypy-test-tree` -> **PR #176**
+  @ `abd91c9`, `OPEN`, non-draft. **CI is green on `abd91c9`**: job "Backend
+  tests and quality" passed in 45s (run 48231396311). Re-verify the head SHA
+  before treating that verdict as binding.
+- **Issue #174:** `OPEN`, implementation complete locally and pushed; stays
+  open until #176 merges and the merged SHA is verified.
+
+### What U24 did (one bounded unit: issue #174)
+
+Implemented the fix for #174 and opened the PR. This is the ticket U23 filed
+after proving the #142 gate was inert.
+
+1. **CI gate.** `.github/workflows/backend-ci.yml`: `mypy app` -> bare `mypy`,
+   so `[tool.mypy] files = ["app", "tests"]` governs the scope.
+2. **Pin.** `backend/pyproject.toml`: `mypy==2.4.1`, `check_untyped_defs = true`.
+3. **All 56 errors fixed, none suppressed.** `git diff 60d3c4a..HEAD | grep -c
+   '^+.*type: ignore'` -> `0`. Most were `**dict[str, object]` splats into typed
+   constructors in the JEV and decision-audit tests; those fixtures are typed.
+4. **Regression guard (new file).**
+   `backend/tests/architecture/test_quality_gate.py` asserts the CI mypy step has
+   no path argument, and scripts #174's injection probe: it writes a module with
+   `def stale_double_probe() -> int: return "not an int"` under `tests/`, asserts
+   `mypy` exits non-zero and names it, and removes it in a `finally` block.
+5. **Doubles made port-complete, not cast.** In
+   `tests/unit/application/test_decision_audit.py`, `_UnitOfWork`, `_SquadronRepo`
+   and `_AuditRepo` now implement their real protocols in full and raise
+   `AssertionError` on members the audit path never calls. Casting a double to
+   its port was rejected: it silences the signature drift #142/#174 exist to
+   catch.
+
+### Validation evidence (local, `abd91c9`)
+
+- `cd backend && python -m pytest` -> **495 passed in 11.28s**.
+- `ruff check app tests` -> `All checks passed!`
+- `mypy` (bare) -> `Success: no issues found in 168 source files`.
+- `mypy app` -> `Success: no issues found in 116 source files`.
+- Probe negative control run by hand: valid probe -> `169 source files` Success;
+  mistyped probe -> `Incompatible return value type (got "str", expected "int")
+  [return-value]`. Probe directory removed.
+- `git diff --stat 60d3c4a..HEAD` -> 14 files, all CI/config/tests; nothing under
+  `backend/app/`.
+- **CI:** job "Backend tests and quality" -> `pass` in 45s on `abd91c9`
+  (run 48231396311, job 148055859292).
+- **Not yet obtained:** independent APOLLO verification and THEMIS review of
+  `abd91c9`. ATHENA must not present its own runs as independent evidence.
+
+### GitHub state reconciled this run
+
+- PR #167 (Pantheon skills) — **MERGED** 2026-12-08T17:25:22Z.
+- Issue #166 — **CLOSED**; delivered by PR #170, merged 2026-12-09T04:00:23Z
+  (merge commit `5cc55c88`). No #166 work remains; do not restart it.
+- PR #168 (this checkpoint) — `OPEN`, `MERGEABLE`, awaiting owner.
+- PR #171 (#157 execution-log index) — `OPEN`, merge-ready, owner action only.
+  Not touched by this run (a change would invalidate its SHA-bound
+  `APPROVE_WITH_NOTES`).
+- PR #175 (docs: ATHENA authority reconciliation) — `OPEN`, **draft**, head
+  `6f10085c`, awaiting APOLLO + THEMIS. Docs/skills only.
+- PR #176 (#174 mypy gate) — `OPEN`, created by this run, head `abd91c9`.
+- Open issues after this run: #173, #174 (plus #157 open until #171 merges).
+
+### Known blockers
+
+- **Owner merge authority** for #168, #171, #175, #176. ATHENA does not merge.
+- **The checkpoint lives only on PR #168**, not on `main` — still the largest
+  duplicate-work risk. Every run must read the PR branch first.
+- **No single-writer lease.** U23 escalated this to the owner; still unresolved.
+  This run found no concurrent writer (the checkpoint branch was in sync at
+  `b6d09c4` and no other ATHENA worktree was active).
+- **#176 has no independent review yet.** CI is green; APOLLO and THEMIS are
+  outstanding, so it is not merge-ready.
+
+### Next eligible backlog item / exact next safe action
+
+1. **PR #176 CI is green on `abd91c9`** (confirmed). Re-confirm the head has not
+   moved, then obtain independent APOLLO verification and THEMIS review of that
+   exact SHA and report merge readiness to the owner. If a later head is pushed,
+   both verdicts must be re-obtained.
+2. **Then take issue #173** (`P2-normal`) from the then-current `main`:
+   branch `feat/173-decision-audit-chosen-intent`. Persist the chosen closed-set
+   intent and the uncalibrated provider score on `DECIDED` audit rows. Add a
+   nullable `chosen_option_id` and a nullable provider-reported `provider_score`
+   (absence must be distinguishable from `0`) to
+   `DecisionProvenance`/`DecisionAuditRecord`; add forward-only migration `v4`
+   (nullable, fixture-tested for row-for-row survival and idempotency). The audit
+   port gains no update path.
+3. Do **not** re-review PR #175 in the same unit as #173 — separate owner-visible
+   docs change, separate SHA binding.
+4. Run the backend and architecture suites, then APOLLO + THEMIS on the exact
+   head SHA. Never merge; report readiness.
 
 ## Current checkpoint (U23 — 2026-12-09T04:10Z, run `3044ade3`)
 

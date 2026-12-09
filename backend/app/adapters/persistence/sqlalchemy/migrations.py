@@ -5,13 +5,14 @@ preserved and squadron assignment is deferred to the audited backfill (#32).
 """
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import cast
 
 from sqlalchemy import Table, inspect, text
 from sqlalchemy.engine import Connection, Engine
 
-from .models import SchemaMigrationRow
+from .models import DecisionAuditRow, SchemaMigrationRow
 
 VERSION_1_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("calendar_events", "task_id", "VARCHAR(36)"),
@@ -39,14 +40,83 @@ VERSION_2_COLUMNS: tuple[tuple[str, str, str], ...] = (
 )
 
 
-MIGRATIONS: tuple[tuple[int, str, tuple[tuple[str, str, str], ...]], ...] = (
-    (1, "Add squadron foundation tables and nullable tenant expansion columns", VERSION_1_COLUMNS),
-    (2, "Add task scope, assignee, participation, team, and effort columns", VERSION_2_COLUMNS),
+@dataclass(frozen=True)
+class Migration:
+    """One ordered, forward-only schema step.
+
+    ``columns`` expands an existing table; ``tables`` creates a new one.  Both
+    are idempotent on their own (presence check / ``checkfirst``) and the
+    version ledger records completion so a step never runs twice.
+    """
+
+    version: int
+    description: str
+    columns: tuple[tuple[str, str, str], ...] = field(default_factory=tuple)
+    tables: tuple[Table, ...] = field(default_factory=tuple)
+
+
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        1,
+        "Add squadron foundation tables and nullable tenant expansion columns",
+        VERSION_1_COLUMNS,
+    ),
+    Migration(
+        2,
+        "Add task scope, assignee, participation, team, and effort columns",
+        VERSION_2_COLUMNS,
+    ),
+    Migration(
+        3,
+        "Create the append-only decision audit record table",
+        tables=(cast(Table, DecisionAuditRow.__table__),),
+    ),
 )
+
+
+class MigrationSchemaMismatchError(RuntimeError):
+    """An adopted pre-existing table does not match the expected schema.
+
+    Raised before the version is ledgered so a deployment fails closed rather
+    than recording a schema step it did not actually complete.
+    """
 
 
 def _ensure_ledger(engine: Engine) -> None:
     cast(Table, SchemaMigrationRow.__table__).create(engine, checkfirst=True)
+
+
+def _verify_adopted_table(connection: Connection, table: Table) -> None:
+    """Require an adopted table to carry every column at a usable width.
+
+    ``Table.create(checkfirst=True)`` silently accepts an existing table, so an
+    older or partial schema would otherwise be ledgered as migrated while
+    missing columns or truncating values. Read-only check; raises instead of
+    altering data.
+    """
+    actual = {column["name"]: column for column in inspect(connection).get_columns(table.name)}
+    problems: list[str] = []
+    for column in table.columns:
+        found = actual.get(column.name)
+        if found is None:
+            problems.append(f"missing column {column.name}")
+            continue
+        expected_length = getattr(column.type, "length", None)
+        actual_length = getattr(found["type"], "length", None)
+        if (
+            expected_length is not None
+            and actual_length is not None
+            and actual_length < expected_length
+        ):
+            problems.append(
+                f"column {column.name} accepts {actual_length} characters but needs {expected_length}"
+            )
+    if problems:
+        raise MigrationSchemaMismatchError(
+            f"cannot adopt existing table {table.name!r}: "
+            + "; ".join(problems)
+            + ". Reconcile the table (or add a forward migration) before this version can be recorded."
+        )
 
 
 def _apply_columns(connection: Connection, columns: tuple[tuple[str, str, str], ...]) -> list[str]:
@@ -65,27 +135,39 @@ def _apply_columns(connection: Connection, columns: tuple[tuple[str, str, str], 
 
 
 def run_additive_migrations(engine: Engine) -> list[str]:
-    """Apply each pending version in one transaction; return added columns.
+    """Apply each pending version in one transaction; return applied steps.
 
     Run before Base.metadata.create_all so existing tables are expanded before
-    SQLAlchemy attempts to create tenant-leading indexes.
+    SQLAlchemy attempts to create tenant-leading indexes.  A step that creates a
+    table also runs before ``create_all``; ``create_all`` then finds it present.
     """
     _ensure_ledger(engine)
     changed: list[str] = []
-    for version, description, columns in MIGRATIONS:
+    for migration in MIGRATIONS:
         with engine.begin() as connection:
             already_applied = connection.execute(
                 text("SELECT 1 FROM schema_migrations WHERE version = :version"),
-                {"version": version},
+                {"version": migration.version},
             ).first()
             if already_applied:
                 continue
-            changed.extend(_apply_columns(connection, columns))
+            changed.extend(_apply_columns(connection, migration.columns))
+            for table in migration.tables:
+                existed = inspect(connection).has_table(table.name)
+                if existed:
+                    _verify_adopted_table(connection, table)
+                table.create(connection, checkfirst=True)
+                if not existed:
+                    changed.append(f"table {table.name}")
+                # `checkfirst` skips the whole create when the table exists, so an
+                # adopted table would otherwise keep missing its indexes forever.
+                for index in sorted(table.indexes, key=lambda item: item.name or ""):
+                    index.create(connection, checkfirst=True)
             connection.execute(
                 cast(Table, SchemaMigrationRow.__table__).insert().values(
-                    version=version,
+                    version=migration.version,
                     applied_at=datetime.now(UTC).replace(tzinfo=None),
-                    description=description,
+                    description=migration.description,
                 )
             )
     return changed

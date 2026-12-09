@@ -22,6 +22,7 @@ from .models import Base
 from .repositories import (
     SqlAlchemyCalendarEventRepository,
     SqlAlchemyCategoryRepository,
+    SqlAlchemyDecisionAuditRepository,
     SqlAlchemyEmailSourceRepository,
     SqlAlchemyRecurrenceRuleRepository,
     SqlAlchemySettingsRepository,
@@ -67,6 +68,7 @@ class SqlAlchemyUnitOfWork(DatabasePort):
         self._categories: SqlAlchemyCategoryRepository | None = None
         self._calendar_events: SqlAlchemyCalendarEventRepository | None = None
         self._email_sources: SqlAlchemyEmailSourceRepository | None = None
+        self._decision_audit: SqlAlchemyDecisionAuditRepository | None = None
 
     # -- lifecycle -----------------------------------------------------
     def __enter__(self) -> SqlAlchemyUnitOfWork:
@@ -78,6 +80,7 @@ class SqlAlchemyUnitOfWork(DatabasePort):
         self._categories = SqlAlchemyCategoryRepository(self._session)
         self._calendar_events = SqlAlchemyCalendarEventRepository(self._session)
         self._email_sources = SqlAlchemyEmailSourceRepository(self._session)
+        self._decision_audit = SqlAlchemyDecisionAuditRepository(self._session)
         return self
 
     def __exit__(self, exc_type, exc, tb) -> None:
@@ -136,6 +139,12 @@ class SqlAlchemyUnitOfWork(DatabasePort):
         self._ensure()
         assert self._email_sources is not None
         return self._email_sources
+
+    @property
+    def decision_audit(self) -> SqlAlchemyDecisionAuditRepository:
+        self._ensure()
+        assert self._decision_audit is not None
+        return self._decision_audit
 
     # -- transaction ---------------------------------------------------
     def commit(self) -> None:

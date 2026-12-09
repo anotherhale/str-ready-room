@@ -193,3 +193,42 @@ def test_decision_core_does_not_import_the_conversational_port() -> None:
             if "ports.ai" in module or module == "ai":
                 offenders.append(f"{relative} imports {module}")
     assert not offenders, offenders
+
+
+def test_decision_audit_port_surface_is_narrow() -> None:
+    """Evidence may be added, read, and expired whole; never rewritten."""
+    from app.application.ports.decision_audit import DecisionAuditPort
+
+    members = {name for name in dir(DecisionAuditPort) if not name.startswith("_")}
+
+    assert members == {
+        "append",
+        "get_by_id",
+        "list_for_squadron",
+        "delete_recorded_before",
+    }
+
+
+def test_decision_audit_port_cannot_reach_infrastructure() -> None:
+    port = APP / "application" / "ports" / "decision_audit.py"
+    unexpected = {
+        module
+        for module in _imported_modules(port)
+        if not any(
+            module == prefix or module.startswith(prefix + ".")
+            for prefix in ("..dto.decision_audit", "datetime", "typing", "__future__")
+        )
+    }
+
+    assert not unexpected, f"audit port has unexpected imports: {sorted(unexpected)}"
+
+
+def test_decision_audit_service_cannot_reach_a_concrete_adapter() -> None:
+    service = APP / "application" / "services" / "decision_audit.py"
+    offenders = [
+        module
+        for module in _imported_modules(service)
+        if "sqlalchemy" in module or "adapters" in module
+    ]
+
+    assert not offenders, offenders

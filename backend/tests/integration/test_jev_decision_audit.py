@@ -306,3 +306,16 @@ def test_audit_records_survive_and_accumulate_without_mutation(client):
     ids = {record["audit_id"] for record in listing["records"]}
     assert {first["audit"]["audit_id"], second["audit"]["audit_id"]} <= ids
     assert listing["count"] == 2
+
+
+def test_demo_reset_keeps_audit_evidence_visible(client):
+    first = client.post("/api/jev/decisions/intent", json={"question": QUESTION}).json()
+    assert first["audit"]["persisted"] is True
+
+    assert client.post("/api/demo/reset").status_code == 200
+
+    listing = client.get("/api/jev/decisions/audit").json()
+    ids = {record["audit_id"] for record in listing["records"]}
+    assert first["audit"]["audit_id"] in ids
+    assert listing["count"] == 1
+

@@ -85,9 +85,11 @@ def test_preexisting_audit_table_is_adopted_without_losing_rows(database_url) ->
     with engine.begin() as connection:
         connection.execute(DecisionAuditRow.__table__.insert().values(**_audit_row("audit-1", "sq-1")))
 
-    run_additive_migrations(engine)
+    changed = run_additive_migrations(engine)
 
     assert _ledger_versions(engine) == [1, 2, 3]
+    # The step was ledgered, but it did not create a table that already existed.
+    assert "table decision_audit_records" not in changed
     with engine.begin() as connection:
         rows = connection.execute(
             text("SELECT audit_id, squadron_id FROM decision_audit_records")

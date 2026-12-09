@@ -112,8 +112,10 @@ def run_additive_migrations(engine: Engine) -> list[str]:
                 continue
             changed.extend(_apply_columns(connection, migration.columns))
             for table in migration.tables:
+                existed = inspect(connection).has_table(table.name)
                 table.create(connection, checkfirst=True)
-                changed.append(f"table {table.name}")
+                if not existed:
+                    changed.append(f"table {table.name}")
             connection.execute(
                 cast(Table, SchemaMigrationRow.__table__).insert().values(
                     version=migration.version,

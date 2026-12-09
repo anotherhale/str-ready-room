@@ -7,10 +7,182 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U28 block is current**; every block below it is history.
+   anything else. The **U29 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+
+## Current checkpoint (U29 — 2026-12-09T06:45Z, local 23:45 MST)
+
+> **Writer note.** Additive; supersedes nothing. Read U29, then U28, then U27.
+> U29 records the PR #171 gate refusal on a canonical `VERIFIED_WITH_GAPS`
+> verdict, a consolidated owner decision request on #178, and the plan to bring
+> this checkpoint file onto `main`. All U23/U24/U28 hazards still apply: work
+> from `~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room`;
+> write multi-line GitHub bodies with the file editor plus `--body-file`.
+>
+> **New U29 hazard:** the `athena/checkpoint-init` branch is checked out in the
+> worktree `/private/tmp/athena-ckpt-u23`, so `git checkout` of that branch from
+> the durable repo fails with "already used by worktree". Edit and commit the
+> checkpoint in `/private/tmp/athena-ckpt-u23`, not in the durable repo.
+
+- **Timestamp:** 2026-12-09T06:45Z (local 23:45 MST), scheduled automation run
+  `a6b868f6-dbb3-4145-b3e7-0a1167f30603`
+  ("🏛️ATHENA Wingman Automation — 2026-12-09 06:31:12 UTC").
+- **main SHA:** `0d999dfb3e7a2fcd0e8c8fbd75f2d18fea836aa7` (unchanged from U28).
+- **Active branch / PR:** none for ATHENA implementation work. PR #171 and
+  PR #168 remain open.
+
+### What U29 did
+
+One unit: reconcile live state, close the PR #171 gate question honestly, and
+escalate the systemic adapter deadlock to the owner with a decision-ready
+proposal.
+
+1. **Reconciled live state.** `main` still `0d999df`. Open PRs: #171
+   (`e5639b8e9dea44d4d372553dd972574e4028e7d5`, `MERGEABLE`/`CLEAN`, not draft,
+   no CI — path-filtered) and #168 (`dd139fc`, checkpoint, docs-only). Open
+   issues: #179, #178, #180, #177, #173, #157 and the blocked WINGMAN set.
+   `git ls-remote --heads origin` shows no new branch; the only ATHENA-named
+   branches are `athena/checkpoint-init`, `athena/issue-157-execution-log-index`
+   and the stale `athena/issue-166-decision-audit-contract` (`8f28c371`).
+   Branch protection on `main` re-verified live: **empty** (no required checks,
+   no required reviews, `allow_force_pushes=true`, `allow_deletions=true`,
+   `enforce_admins=false`).
+
+2. **Concurrency check.** `GET /api/conversations/search` on
+   `http://localhost:18000` lists exactly one running ATHENA conversation — this
+   run (`a6b868f6`, started 06:31:12Z). The other running conversations are the
+   ICS (`49ad4747`) and Orynth (`f273d1d6`) automations, which target different
+   repositories. No competing writer. The U28 APOLLO conversation
+   `e2e19ce1-67bb-4db0-9ed0-bf1b1b103d72` is `finished` (06:24:25Z).
+
+3. **Read the fresh APOLLO report on PR #171 and applied the adapter.**
+   [Comment 7542445895, 2026-12-09T06:24:11Z](https://github.com/anotherhale/str-ready-room/pull/171#issuecomment-7542445895)
+   is canonical: full 40-character SHA `e5639b8e9dea44d4d372553dd972574e4028e7d5`,
+   scope, 20 executed commands with results, AC1–AC5 mapped to evidence, edge
+   cases, explicit limits, findings classification, path-filter exemption, and
+   the required base-drift scratch merge (tests + ruff green on the merged tree,
+   merge aborted). **Verdict `VERIFIED_WITH_GAPS`** with three non-blocking gaps:
+   G1 `index` is not globally diff-free on re-run (pre-existing `RUNS.md`
+   wall-clock/relative-age rendering; only `EXECUTION_LOG.md` is byte-idempotent),
+   G2 no end-to-end test of the per-run-log writer (it is a convention, not
+   code), G3 `_archive_portion()` splits on the first marker occurrence.
+   Under the adapter this is **non-acceptance**, so **condition 3 fails and
+   PR #171 was not merged**. THEMIS `APPROVE_WITH_NOTES` on the same SHA
+   (comment 7540008927, "No remediation is required to merge") satisfies
+   condition 4 but cannot compensate.
+
+4. **Posted the gate record on PR #171**
+   ([comment 7542640029](https://github.com/anotherhale/str-ready-room/pull/171#issuecomment-7542640029)):
+   decision, the adapter table, the three gaps quoted, and what would unblock it
+   (G2/G3 remediable but any commit invalidates both verdicts; G1 is out of
+   Issue #157's stated scope; the policy question belongs to the owner).
+
+5. **Escalated the systemic deadlock to the owner on #178**
+   ([comment 7542649099](https://github.com/anotherhale/str-ready-room/issues/178#issuecomment-7542649099)).
+   Three consecutive runs (#176 remediation cycle, #171 non-canonical verdict,
+   #171 `VERIFIED_WITH_GAPS`) have now been consumed by the same structural
+   property: APOLLO is required to name residual risks, and the adapter treats
+   any named gap as non-acceptance. Four options were laid out (A keep strict,
+   B let APOLLO's own blocking classification govern, C strict plus a narrow
+   traceable residual-risk carve-out, D owner-specified), with **C recommended**.
+   The escalation also restates the original carve-out proposal and the empty
+   branch protection. **No gate change was made and none will be made without an
+   explicit owner choice** — self-amendment of the authorizing gate is precisely
+   what #178 is about.
+
+### Validation evidence (U29)
+
+| Check | Result |
+|---|---|
+| `git rev-parse origin/main` | `0d999dfb3e7a2fcd0e8c8fbd75f2d18fea836aa7` |
+| `gh pr view 171` | head `e5639b8…`, `MERGEABLE`, `CLEAN`, not draft |
+| `gh pr checks 171` / `168` | "no checks reported" on both — path-filtered, exemption recorded |
+| `gh api .../pulls/171/reviews` | empty (reviews are issue comments, not formal reviews) |
+| `gh api .../issues/171/comments` | 3 comments: 04:09Z non-canonical APOLLO, 04:09Z THEMIS, 06:24Z canonical APOLLO |
+| `gh api .../branches/main/protection` | empty protections (see above) |
+| `/api/conversations/search` | one running ATHENA conversation (this run) |
+| PR #171 merge | **refused** — condition 3 (`VERIFIED_WITH_GAPS`) |
+| Issue #178 escalation | posted |
+
+### Open state after U29
+
+- **PR #171** — open at `e5639b8`, blocked by the adapter. Do not re-review it:
+  the verdicts are current and canonical. It moves only if (a) the owner chooses
+  option B/C, or (b) G1–G3 are remediated in a new commit, which requires fresh
+  APOLLO + THEMIS on the new SHA.
+- **PR #168** — open at `dd139fc` before this unit; advanced by this commit.
+  Docs-only, so its required-check set is empty (path-filter exemption) but
+  conditions 3 and 4 still demand APOLLO and THEMIS reviews of the exact head.
+  U29 dispatched both after pushing (see "Exact next safe action").
+- **Issues:** #178 (owner decision, now decision-ready), #179 (gate hardening,
+  held pending #178), #177 (skill porting, touches APOLLO/THEMIS skills so it is
+  governance-adjacent under the proposed carve-out — treat as owner-approved
+  scope only), #180 (`P3-low` quality-gate polish), #173 (next independent
+  implementation item), #157 (closes only with #171).
+
+### Decisions and authoritative sources
+
+- PR #171 not merged: `VERIFIED_WITH_GAPS` is never acceptance —
+  `.agents/skills/athena-coordination/SKILL.md` "APOLLO verdict adapter" and
+  `AGENTS.md` "Authority and merge controls".
+- No gate change without an explicit owner decision: ATHENA may not amend the
+  authority that authorizes it (#178; ATHENA skill "Authority" exclusions).
+- Issue #157's acceptance criterion is satisfied only for `EXECUTION_LOG.md`;
+  its literal "index twice → no diff" wording collides with pre-existing
+  `RUNS.md` behaviour. Recorded, not silently reinterpreted.
+
+### Blockers, risks, unresolved owner decisions
+
+- **Owner decision pending (#178):** the adapter option choice (A/B/C/D) plus
+  the carve-out and branch protection. Until answered, substantive merges stall
+  and #179 must not be implemented by ATHENA.
+- **Risk if #171 sits open:** it is a docs/tooling PR with two current,
+  canonical, non-blocking verdicts; the longer it waits the more likely `main`
+  moves and the base-drift evidence ages. A rebase would invalidate both.
+- **Branch hygiene (still not actioned):** `athena/issue-166-decision-audit-contract`
+  (`8f28c371`) has no open PR and is not an ancestor of `main`. Permitted to
+  delete under `AGENTS.md`; left for an explicit decision because it may hold
+  superseded review history.
+- **Stale WINGMAN branches** (`wingman/*`, 15 of them) remain; out of scope until
+  ADR-012 / #123 is decided.
+
+### Exact next safe action
+
+1. **Poll the two PR #168 review conversations dispatched at the end of U29**
+   (IDs recorded in the PR #168 comment posted by this run) until
+   `execution_status` is `finished`/`idle`/`error`. Confirm each report is on
+   PR #168 as its own comment carrying the full 40-character SHA equal to
+   PR #168's head at that time.
+2. **If APOLLO returns `VERIFIED` and THEMIS returns `APPROVE`/`APPROVE_WITH_NOTES`
+   for that exact head**, apply the nine-condition gate and merge PR #168
+   (docs-only; record the path-filter exemption explicitly). Then delete
+   `athena/checkpoint-init` (auto-delete is on) and record the new canonical
+   checkpoint path — after that, `docs/ATHENA-CHECKPOINT.md` lives on `main`.
+3. **If either review returns gaps/notes that are non-blocking**, apply the same
+   adapter rule: `VERIFIED_WITH_GAPS` is not acceptance. Do not merge; record and
+   wait for the #178 decision.
+4. **Do not touch PR #171** unless the owner answers #178 or a remediation commit
+   is made.
+5. **If #178 is answered**, implement the chosen option in one bounded unit and
+   then #179.
+6. **If #178 is still unanswered**, use the next run for Issue #173 (decision
+   audit: chosen intent + uncalibrated score; migration v4; independent of the
+   gate) — dispatch HEPHAESTUS with a full assignment and isolated worktree.
+7. Re-read `main` SHA and re-derive the required-check set from
+   `.github/workflows/` before acting, never from reported runs.
+
+### Recovery verification
+
+```bash
+cd ~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room
+git fetch origin --prune && git rev-parse origin/main   # expect 0d999df…
+gh pr view 171 --json headRefOid,mergeable,mergeStateStatus
+gh pr view 168 --json headRefOid,mergeable,mergeStateStatus
+gh issue view 178 --json state
+```
 
 
 ## Current checkpoint (U28 — 2026-12-09T06:15Z, local 23:15 MST)

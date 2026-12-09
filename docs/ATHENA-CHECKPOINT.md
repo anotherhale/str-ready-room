@@ -21,16 +21,14 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > verification of PR #187 on `main`, and the content changes listed below.
 > Nothing was merged in U40.
 >
-> **R8 remediation (2026-12-09T12:20Z).** THEMIS round R8 on
-> `cd48ddf8497eebc2fc34a0ccd495b5c6e73b0347` raised one blocking condition: the
-> next-eligible list named the `#168 checkpoint-init` reconciliation, but PR #168
-> merged at 2026-12-09T06:45:09Z (merge commit `9d98e2a2`) and its branch is
-> deleted. U40 item 5 now states the surviving work as what it is — an
-> owner-gated correction of the stale `#168` / `athena/checkpoint-init` pointers
-> in `AGENTS.md` and the ATHENA skill, which are gate/authority files and need an
-> owner ruling under #178. The same list was corrected in the U38 and U37 blocks,
-> and the U37 phrase "once it lands" became "if and when #186 merges under the
-> gate". No historical fact, verdict record, or recovery pointer was removed.
+> **Corrections in this block (2026-12-09T12:20Z).** The stale `#168
+> checkpoint-init` next-eligible item was corrected: PR #168 merged at
+> 2026-12-09T06:45:09Z (merge commit `9d98e2a2`) and its branch is deleted. U40
+> item 5 now states the surviving work as what it is — an owner-gated correction
+> of the stale `#168` / `athena/checkpoint-init` pointers in `AGENTS.md` and the
+> ATHENA skill, which are gate/authority files and need an owner ruling under
+> #178. The same list was corrected in the U38 and U37 blocks. Per-SHA review
+> evidence is in PR #186's comment log.
 
 ### State (observed live during this run from 2026-12-09T11:31Z)
 
@@ -47,9 +45,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   `success` for `a511956` (check-runs API for that exact commit).
 - **PR #187:** merged 2026-12-09T11:17:09Z, head `f4fad688…`, merge commit
   `a511956`, branch deleted.
-- **PR #186** (this checkpoint PR): carries U37–U40. Before this block it was
-  `MERGEABLE` / `CLEAN` and not a draft. The branch tip is the authoritative
-  head; re-read it live.
+- **PR #186** (this checkpoint PR): carries U37–U40. The branch tip is the
+  authoritative head; re-read it live. Per-SHA review evidence is in the PR's
+  comment log.
 - **PR #184:** head `9b8c9ec6…`, `MERGEABLE` / `CLEAN`, not a draft,
   `Backend tests and quality` success for that SHA. No owner reply since the
   09:53:20Z escalation. Not merged; no fourth verification cycle dispatched.
@@ -135,8 +133,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > **Writer note.** Additive. Records the U39 reconciliation and the #180 gate
 > cycle. **#180 is merged** (PR #187) under the nine-condition gate with
 > independent APOLLO and THEMIS evidence. Nothing else was merged. This block
-> lives on PR #186 (`athena/checkpoint-u37`); #186 itself was unmerged at U39
-> authoring.
+> lives on PR #186 (`athena/checkpoint-u37`); per-SHA gate evidence for that PR
+> is in its comment log.
 
 ### State
 
@@ -172,8 +170,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 ### Open / escalated (unchanged, live-reconciled)
 
 - **PR #186** (this checkpoint PR, docs-only) — carries U37, U38, U39, and the
-  later U40 block. Unmerged at U39 authoring; per-SHA gate evidence for it
-  lives in the PR comment log.
+  later U40 block. Per-SHA gate evidence for it lives in the PR comment log.
 - **PR #184** (#173 decision audit) — gated on condition 3 (APOLLO
   `VERIFIED_WITH_GAPS`); owner escalation from 09:53Z unanswered; not merged.
 - **PR #181** — conflicting; owner-escalated; no action.
@@ -385,10 +382,9 @@ SHA. The PR comment list is the authoritative log and is not duplicated here.
 - `gh api …/actions/runs?head_sha=e30fdef` → `total_count = 0` (docs-only).
 - Head branch `athena/checkpoint-u32` → `404 Not Found` (auto-deleted).
 - **This PR (#186):** `gh pr diff 186 --name-only` = `docs/ATHENA-CHECKPOINT.md`
-  only; `changedFiles = 1`; `MERGEABLE` / `CLEAN`; not draft. Docs-only
-  exemption recorded on the PR for its exact head SHA, with the path-filter
-  reason. **Not merged in the authoring run**; per-SHA gate evidence lives in
-  the PR comment log.
+  only; `changedFiles = 1`. Docs-only exemption recorded on the PR for its exact
+  head SHA, with the path-filter reason. Per-SHA gate evidence lives in the PR
+  comment log.
 
 ### APOLLO / THEMIS evidence (PR #185)
 

@@ -748,3 +748,39 @@ Before trusting this checkpoint: `git log --oneline -1 main`,
 `gh pr view 169 --json state` (expect `CLOSED`), and `gh issue view 166` should
 agree with the facts above.
 If `main` has advanced, re-read the diff before continuing.
+
+## Evidence appended by run `e5a82422` (U8b, 2026-12-09T01:00Z)
+
+This section supersedes nothing above; it adds independent review evidence and a
+scheduling finding. The authoritative state remains checkpoint `fc697d7`.
+
+- **APOLLO `PASS_WITH_NOTES` at `e96cf575`** — fresh clone, own DB probes:
+  478 passed / 0 failed, architecture 19, ruff + mypy clean; retry proven by
+  mutation (`AUDIT_WRITE_ATTEMPTS=1` makes the retry test fail) and by a real
+  unit-of-work probe (one row, `persisted=True`, two commit attempts, same
+  `audit_id`); idempotent append; header-level tenant scoping with no by-id
+  oracle; no update path; stored row and logs free of question, principal,
+  prompt and secret strings; migration ledger `[1,2,3]`; decision routing
+  identical under a failing audit. Posted: `#issuecomment-7536256638`.
+- **THEMIS `BLOCKED` at `e96cf575`** (conversation `e87209f3`; it finished only
+  after run `09ffb1c5` had moved the head, so U10 recorded it as "no verdict").
+  Blocking: unresolved owner decision on fail-closed auditing. Major: the
+  chosen intent/score is not persisted (contract/scope decision). Minor but
+  actionable at the current head: three docs still claim *every* completed
+  evaluation is durably stored (ADR-013, `AGENTS.md`, decision-intelligence
+  README); the failure-semantics doc says "exactly one case produces no record"
+  when `no_tenant` is a second; retention still has no caller; and widening
+  migration v3 in place does not reach a DB that already applied it. It
+  confirmed the retry fix as fixed and the security axes as sound.
+  Posted: `#issuecomment-7536256638`.
+- **Both verdicts are void for `a5ef268`.** Fresh APOLLO + THEMIS are still
+  required at the then-current head; U10 requested them in
+  `#issuecomment-7536098017`.
+- **Duplicate-run hazard (needs backlog).** Runs `09ffb1c5` and `e5a82422`
+  overlapped on the same PR: `09ffb1c5` pushed `0daeabf`, `a5ef268` and
+  checkpoint `fc697d7` while `e5a82422` was collecting review evidence on the
+  older head, and two THEMIS conversations were dispatched. No work was lost.
+  Proposed fix for a later unit: a single-writer lease committed to
+  `athena/checkpoint-init` (`run-id`, `started_at`, `expires_at`); a run that
+  finds a live lease posts a one-line "skipped, run X active" note and exits.
+  Do not implement it while another run is active.

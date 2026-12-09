@@ -7,10 +7,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. The **U40 block is current**; every block
    below it is history. `main` (`a511956`, merge of PR #187) carries the
-   checkpoint only up to **U36**. **U37 through U40 live only on PR #186**
-   (`athena/checkpoint-u37`) until it merges — if you are reading this on `main`,
-   PR #186 has merged. PR #181 carries a longer U30 narrative and is
-   owner-escalated; it is not required reading for recovery.
+   checkpoint only up to **U36**. The U37–U40 blocks are carried on branch
+   `athena/checkpoint-u37` (PR #186); read that copy for them. PR #181 carries a
+   longer U30 narrative and is owner-escalated; it is not required reading for
+   recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
@@ -21,8 +21,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > verification of PR #187 on `main`, and the content changes listed below.
 > Nothing was merged in U40.
 
-### State (observed live during this run from 2026-12-09T11:31Z; re-read
-immediately before this commit)
+### State (observed live during this run from 2026-12-09T11:31Z)
 
 - **Timestamp:** 2026-12-09T11:31Z (local 04:31 MST). **`main` SHA:**
   `a511956538084679dedc46dfbb41c6e7a8722f90` (merge commit of PR #187).
@@ -61,9 +60,9 @@ immediately before this commit)
    matched the U39 block.
 2. **Post-merge verification of PR #187.** Merge commit `a511956` is `main`, and
    `Backend tests and quality` succeeded for that commit.
-3. **Removed process narration.** Passages that narrated this PR's own work
-   cycles were reduced to pointers: per-SHA evidence stays in PR #186's comment
-   list, which this file points at rather than copies.
+3. **Trimmed narration.** Passages narrating the work performed were reduced
+   to pointers: per-SHA evidence stays in PR #186's comment list, which this
+   file points at rather than copies.
 4. **Corrected one stale fact and removed another.** The U39 record of this
    PR's head (recorded as `97b6aaf…`, which was the head when U39 was authored;
    U39 was committed as `80c75dab…`) is corrected, and the U38 line-count
@@ -81,9 +80,9 @@ immediately before this commit)
 
 ### Blockers and risks
 
-- **PR #186 is unmerged, so this file's current block exists only on that
-  branch.** Anyone reading `main` sees at most U36. Read the branch copy before
-  acting on U37–U40.
+- **The current block is carried on branch `athena/checkpoint-u37` (PR #186).**
+  Anyone reading `main` sees at most U36. Read the branch copy before acting on
+  U37–U40.
 - **Overlapping ATHENA runs** (#182) discarded a work cycle at 11:17Z–11:23Z;
   no overlap occurred in this slot.
 - **Checkpoint growth:** this file is about 4,100 lines and grows every cycle.
@@ -97,11 +96,13 @@ immediately before this commit)
 2. Recheck `headRefOid`, `gh pr checks 186`, `mergeable` /
    `mergeStateStatus` / `isDraft`, branch protection, and that no owner hold
    exists.
-3. If #186 merges, verify the merge commit, the new `main` SHA, and post-merge
-   CI, then re-read this file from `main` — its current block moves there with
-   the merge.
+3. After any merge to `main`, verify the merge commit, the resulting `main`
+   SHA, and post-merge CI, then re-read this file from `main`.
 4. Keep #184 gated pending an owner reply. Do not touch #171 or #181. Take #188
    only after the owner rules on #178, since #188 edits the quality-gate guard.
+5. **Next eligible backlog:** #188 (after an owner ruling on #178); otherwise the
+   #171 rebase (bounded, changes its SHA) or the #168 checkpoint-init
+   reconciliation.
 
 ### Workspace assumptions
 
@@ -155,8 +156,8 @@ immediately before this commit)
 ### Open / escalated (unchanged, live-reconciled)
 
 - **PR #186** (this checkpoint PR, docs-only) — carries U37, U38, U39, and the
-  later U40 block. Unmerged at U39 authoring. Requires APOLLO + THEMIS for its
-  current head SHA before any merge.
+  later U40 block. Unmerged at U39 authoring; per-SHA gate evidence for it
+  lives in the PR comment log.
 - **PR #184** (#173 decision audit) — gated on condition 3 (APOLLO
   `VERIFIED_WITH_GAPS`); owner escalation from 09:53Z unanswered; not merged.
 - **PR #181** — conflicting; owner-escalated; no action.
@@ -166,11 +167,11 @@ immediately before this commit)
 
 ### Next safe action
 
-- Do **not** merge #186 this cycle (docs-only; needs fresh APOLLO + THEMIS on its
-  current head SHA). Next eligible backlog item: triage #188 (non-blocking
-  hardening) only if no higher-priority open item is ready; otherwise continue
-  the #173/#184 owner-gated thread only on an owner decision. Reconcile live
-  state first; live state wins.
+- Do **not** merge #186 without satisfying the gate in `AGENTS.md` for its exact
+  head SHA. Next eligible backlog item: triage #188 (non-blocking hardening) only
+  if no higher-priority open item is ready; otherwise continue the #173/#184
+  owner-gated thread only on an owner decision. Reconcile live state first; live
+  state wins.
 
 ### Workspace assumptions
 
@@ -179,8 +180,7 @@ immediately before this commit)
 - Local agent-server at `http://127.0.0.1:18000`; `GITHUB_TOKEN` available via
   `/api/settings/secrets/GITHUB_TOKEN` for delegated review conversations.
 
-## Current checkpoint (U38 — 2026-12-09T10:35Z, revised 11:05Z, narration
-trimmed 11:45Z, local 04:05 MST)
+## Current checkpoint (U38 — 2026-12-09T10:35Z, revised 11:05Z, local 04:05 MST)
 
 > **Writer note.** Additive. Records the U38 reconciliation. Nothing was merged
 > when this block was written. This block claims no merge of its own. PR #184
@@ -370,8 +370,8 @@ SHA. The PR comment list is the authoritative log and is not duplicated here.
 - **This PR (#186):** `gh pr diff 186 --name-only` = `docs/ATHENA-CHECKPOINT.md`
   only; `changedFiles = 1`; `MERGEABLE` / `CLEAN`; not draft. Docs-only
   exemption recorded on the PR for its exact head SHA, with the path-filter
-  reason. **Not merged in the authoring run** — it awaits fresh APOLLO + THEMIS
-  next run.
+  reason. **Not merged in the authoring run**; per-SHA gate evidence lives in
+  the PR comment log.
 
 ### APOLLO / THEMIS evidence (PR #185)
 

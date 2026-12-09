@@ -250,5 +250,6 @@ def test_overlapping_duty_assignment_is_detected_by_the_aggregate(
         roster = repository.get_roster("user-1")
 
     assert roster is not None
-    assert roster.position("position-1") is not None
-    assert roster.position("position-1").holder_id == "user-1"
+    roster_position = roster.position("position-1")
+    assert roster_position is not None
+    assert roster_position.holder_id == "user-1"

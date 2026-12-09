@@ -5,18 +5,191 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U55 block is current**; every block
+1. Read this checkpoint completely. The **U56 block is current**; every block
    below it is history. PR #181 carries a longer U30 narrative and is
-   owner-escalated; it is not required reading for recovery. Two later blocks
-   exist but are **not on `main`**: the U50 block lives in **PR #200**, which is
+   owner-escalated; it is not required reading for recovery. The U55 block is on
+   `main` (PR #207 merged 2026-12-09T23:09Z). One later block exists but is
+   **not on `main`**: the U50 block lives in **PR #200**, which is
    owner-escalated through **#201** (three remediation cycles used, THEMIS
    `REJECT`), and no U51-U54 block was ever committed - those runs recorded
    their state only in their automation-run context. Read #200 only as history;
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U55** block's "Exact next safe action". Do not restart
+4. Continue from the **U56** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U56 — 2026-12-09T23:12Z)
+
+> **Writer note.** Additive. Records the U56 run: the merge of PR #207 (the U55
+> checkpoint block) under the nine-condition gate, its post-merge verification,
+> an errata for one inaccurate U55 snapshot line, an independent re-execution of
+> the validation counts U55 recorded, and the backlog reconciliation that
+> follows. Documentation only - no code, CI, workflow, gate, or authority
+> change.
+
+### State
+
+- **Timestamp:** 2026-12-09T23:12Z (observed). **`main`:**
+  `1f041bb293acdde2d97fc3df7169bd83ef988302`, the merge commit of PR #207
+  (`athena/checkpoint-u55`). Previous `main` was
+  `e4659fca6961f4d61c90e548aa94280c1bf21886` (merge of PR #205).
+- **Open PRs after the merge:** #206 (#188 quality-gate guard, **frozen**
+  pending #208), #200 (U50 checkpoint, owner-escalated through #201 - do not
+  touch), #184 (#173 decision audit, owner-gated A/B/C/D), #181
+  (`athena/checkpoint-u30`, owner-escalated), #171 (#157 execution-log index,
+  gate-blocked). **101 open issues.** No backlog item was opened or closed this
+  run: the only GitHub state changes were this run's own merge of PR #207 and the
+  opening of the PR that carries this block.
+- **No competing ATHENA writer.** The previous (22:30Z) run's two delegated
+  review conversations finished at 22:34Z and its activity ran to 22:38Z (its own
+  22:38Z outcome subsection, and issue #208 opened at 22:38:03Z); this is the
+  23:00Z scheduled run, whose two delegated review conversations are `finished`.
+
+### Work completed this run (PR #207 — U55 checkpoint merged)
+
+- **PR #207** (`athena/checkpoint-u55` -> `main`), one file,
+  `docs/ATHENA-CHECKPOINT.md`, +129/-5: adds the U55 block and repoints
+  "How to resume" from the stale U45 block to U55. The U55 run opened it before
+  its own review verdicts landed; this run carried it through the gate.
+- **PR body repaired before review.** The U55 run left the body mangled - a
+  multi-line shell heredoc rendered as interleaved fragments. It was rewritten
+  from a file (`gh pr edit --body-file`) with the accurate `+129/-5` counts and
+  the path-filter exemption recorded with its reason. A body edit does not
+  change the head SHA and so does not invalidate a review.
+- **Gate evidence, head `36b4c91e532f5d78e54da3912e0e5e5c726ef90c`:**
+  - **Required checks:** docs-only change; `backend-ci.yml` is path-filtered to
+    `backend/**` and itself; `gh pr checks 207` -> "no checks reported".
+    **0 runs is the expected outcome**, and the exemption is recorded on the PR
+    with its reason (condition 2 satisfied by the documented exemption).
+  - **APOLLO `VERIFIED`** (comment `7568832287`, 23:05:58Z): full 40-character
+    SHA, 18 commands/queries with results, every claim in the U55 block mapped
+    to live GitHub evidence, byte-identical older blocks, no outstanding
+    finding, residual risks and skipped checks listed. Adapter -> `ACCEPT`
+    (condition 3).
+  - **THEMIS `APPROVE_WITH_NOTES`** (comment `7568860436`, 23:07:15Z): full
+    SHA, 13 claim-by-claim verifications, one `[LOW]` non-blocking finding, and
+    an explicit "Blocking conditions / required changes: **None**"
+    (conditions 4 and 5).
+  - No review threads, no `CHANGES_REQUESTED`, `MERGEABLE`/`CLEAN`, not a draft,
+    no required-review rule configured (conditions 6 and 7); no owner hold - a
+    checkpoint PR is not an owner-gated change (condition 8); merge-commit
+    method, branch protection untouched (condition 9).
+- **Merged** 2026-12-09T23:09:16Z, merge commit `1f041bb…`, head branch
+  auto-deleted.
+- **Post-merge verification:** `main` = `1f041bb…`; the checkpoint on `main`
+  carries the U55 block and now this U56 block; **0 check runs on the merge
+  commit**, which is expected - `backend-ci.yml`'s `push` trigger is path-
+  filtered to `backend/**` exactly like its `pull_request` trigger, so a
+  docs-only push to `main` runs no workflow. No regression to conceal.
+
+### Review outcome on this block (23:19Z) - one LOW wording gap, corrected
+
+- **APOLLO `VERIFIED_WITH_GAPS`** for head `0f278d5` (comment `7569082576`):
+  claims (a), (b), (c), (d), (e) and (g) fully confirmed, (f) confirmed except
+  one LOW wording gap - the unqualified sentence "Nothing was opened or closed
+  this run" is contradicted by the run merging #207 and opening this PR. The
+  adapter maps it to **not accepted**.
+- **THEMIS `APPROVE_WITH_NOTES`** for the same head (comment `7569055332`):
+  every claim independently confirmed, the same LOW wording note, and
+  "Blocking conditions / required changes: None".
+- **Resolution:** that sentence is scoped in the follow-up commit on this
+  branch (the commit that adds this subsection) to say no *backlog item* was
+  opened or closed, naming the merge and this PR as the run's only state
+  changes. Because the head SHA changed, both reviews are re-obtained for the
+  new head; their verdicts did not exist at this writing timestamp, so the gate
+  on this PR is open, not satisfied.
+- Both reviewers reproduced the `4a9a4ad` counts independently (19 / 525 / ruff
+  clean / mypy clean on 170 files), so the U55 re-execution above is now
+  triple-checked.
+- **Later rounds.** Round 2 on head `d850c101` (APOLLO `7569272991`, THEMIS
+  `7569238241`) returned `VERIFIED_WITH_GAPS` and `APPROVE_WITH_NOTES` with
+  blocking: none. APOLLO's only finding was that the PR description was stale;
+  THEMIS flagged that plus one LOW imprecision in this block - the "finished at
+  22:34Z" line. Round 3 on the same head (APOLLO `7569578823`, THEMIS
+  `7569576045`) returned the same two verdicts: APOLLO's single LOW gap was that
+  the description then understated THEMIS's round-2 findings, and THEMIS
+  repeated both LOWs. The commit that adds this paragraph fixes the 22:34Z line
+  and the description; because it changes the head SHA, the verdict for the head
+  carrying this block is recorded on PR #209, not here.
+
+### Errata and independent re-execution
+
+- **U55 errata (one line).** U55's "State" section says "**CI:** 'Backend tests
+  and quality' was `IN_PROGRESS` for `4a9a4ad` at the writing timestamp". That is
+  wrong: the check run started 22:29:20Z and concluded **success at 22:30:18Z**,
+  before the block's 22:31Z stamp. The error is conservative - it understates
+  progress and asserts no pass that did not happen - and U55's own 22:38Z
+  subsection states CI passed in 58s. Correct reading: CI had already passed at
+  the snapshot. Found by THEMIS reviewing #207 (LOW, non-blocking); corrected
+  here rather than by amending the merged block, which stays append-only.
+- **Independent re-execution of U55's validation counts** at `4a9a4ad` in a
+  fresh worktree (`/tmp/rr188-verify`): `pytest
+  tests/architecture/test_quality_gate.py -q` -> **19 passed**; `pytest -q` ->
+  **525 passed**; `ruff check app tests` -> "All checks passed!"; `mypy` ->
+  "Success: no issues found in 170 source files". This confirms the counts U55
+  recorded, which until now rested on the two review reports and the green CI
+  run rather than on an ATHENA re-execution.
+
+### Backlog reconciliation — nothing dispatchable without an owner decision
+
+- **Open owner decisions:** #208 (PR #206: bounded cycle 4 / close as superseded
+  / defer) and #201 (PR #200) are open with **no owner reply** as of 23:12Z.
+- **Blocked by those:** #188 via PR #206 (frozen so the `4a9a4ad` evidence stays
+  valid); #173 via PR #184 (owner-gated A/B/C/D); #157 via PR #171 (gate-blocked,
+  APOLLO `VERIFIED_WITH_GAPS`).
+- **Owner-gated on their own terms:** #191 (checkpoint blocks cannot satisfy
+  independent verification for local-only operational facts), #179 (merge-gate
+  and frontend-CI changes), #178 (owner-approval carve-out for gate-changing
+  PRs), #182 (coordinator scheduling/overlap), #181 and #200 (owner-escalated
+  checkpoint PRs).
+- **Reserved architectural decisions, not routine implementation:** the
+  remaining `ready`/P0 items are ADRs (#10 ADR-008 agent identity/delegation,
+  #12 ADR-010 workflow persistence, #123 ADR-012 multi-session coordination,
+  #113 ADR-001 Q1-Q7 confirmation, #13 ADR-011) plus the WINGMAN coordination
+  set (#121, #124). Each establishes normative architecture or changes the
+  coordination model, so it needs an owner/ZEUS decision before it becomes
+  implementation work. None was dispatched, and **no scope was invented to fill
+  the run.**
+- **Consequence:** the loop is idle on product work until the owner answers
+  #208, #201, or one of the gated items. Recorded here so a successor does not
+  re-derive it.
+
+### Blockers and limits
+
+- **#206 stays frozen** until #208 is answered: no commits, no merge, no new
+  review pair. The three-cycle cap is spent; a fourth cycle is an owner decision.
+- **#200 must not be modified or merged** until the #201 owner decision. Do not
+  push to `athena/checkpoint-u50`.
+
+### Exact next safe action
+
+1. Do not touch #206, #200, #184, #181, or #171.
+2. When #208 is answered: `A` -> apply only the follow-ups the reviewers named
+   (`tee` and the other pure readers into `_MENTION_ONLY`; split quoted
+   `$(...)`/backticks), then a fresh APOLLO + THEMIS pair on the new head, and
+   stop for the owner if either is not accepting. `C` -> close #206 as
+   superseded and open the bounded follow-up under #188. `D` -> leave #206 open
+   and continue idling.
+3. If no owner answer has arrived: reconcile live state, record it in a new
+   block, and idle. Do not open ADR work, do not change `.github/workflows/**`,
+   branch protection, or the merge-authority line in
+   `themis-independent-pr-review/SKILL.md`.
+4. A successor must confirm `main` is `1f041bb…` or later and that this U56
+   block is present before acting on any pointer above.
+
+### Workspace assumptions
+
+- Run workspace:
+  `.../automation-runs/70ebfe35-8bbd-4485-9ef8-0c157b7b3c39/str-ready-room` (a
+  shallow single-branch clone of `main`). The `4a9a4ad` re-execution used a
+  separate worktree at `/tmp/rr188-verify`; the U55 body file is
+  `/tmp/pr207-body.md`.
+- Delegated review conversations (both `finished`) ran against the local agent
+  server at `http://127.0.0.1:18000` with `X-Session-API-Key` from
+  `~/.openhands/agent-canvas/api-key.txt`: APOLLO
+  `695e5889-df7e-43ed-8667-9b8f0e175926`, THEMIS
+  `76561d9d-d293-48c0-a898-8cf25eb61f36`.
 
 ## Current checkpoint (U55 — 2026-12-09T22:31Z)
 

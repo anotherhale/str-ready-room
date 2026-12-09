@@ -5,9 +5,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U39 block is current**; every block
+1. Read this checkpoint completely. The **U40 block is current**; every block
    below it is history. `main` (`a511956`, merge of PR #187) carries the
-   checkpoint only up to **U36**. **U37, U38, and U39 all live only on PR #186**
+   checkpoint only up to **U36**. **U37 through U40 live only on PR #186**
    (`athena/checkpoint-u37`) until it merges — if you are reading this on `main`,
    PR #186 has merged. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery.
@@ -15,13 +15,117 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
+## Current checkpoint (U40 — 2026-12-09T11:31Z, local 04:31 MST)
+
+> **Writer note.** Additive. Records the U40 reconciliation, post-merge
+> verification of PR #187 on `main`, and the removal of this file's
+> self-referential content. Nothing was merged in U40.
+
+### State (observed live, 2026-12-09T11:31Z–11:50Z)
+
+- **Timestamp:** 2026-12-09T11:31Z (local 04:31 MST). **`main` SHA:**
+  `a511956538084679dedc46dfbb41c6e7a8722f90` (merge commit of PR #187).
+- **Active run:** ATHENA scheduled run 2026-12-09T11:31:21Z, unit U40,
+  conversation `f0841203-8060-4834-a548-78bf897257b9`, workspace
+  `.../automation-runs/9e460e0a-5f98-4c0a-8749-5781db59e1b4/str-ready-room`.
+- **Concurrency:** the local agent-server listed exactly one ATHENA
+  conversation in `running` state — this run (`f0841203`). The previous run
+  (`0cf70826`, 11:01:14Z) reached `finished` at 11:21:56Z, before this slot
+  began. No competing writer observed in this slot.
+- **Post-merge CI on `main`:** `Backend tests and quality` — `completed` /
+  `success` for `a511956` (check-runs API for that exact commit).
+- **PR #187:** merged 2026-12-09T11:17:09Z, head `f4fad688…`, merge commit
+  `a511956`, branch deleted.
+- **PR #186** (this checkpoint PR): carries U37–U40. Before this block it was
+  `MERGEABLE` / `CLEAN` and not a draft. The branch tip is the authoritative
+  head; re-read it live.
+- **PR #184:** head `9b8c9ec6…`, `MERGEABLE` / `CLEAN`, not a draft,
+  `Backend tests and quality` success for that SHA. No owner reply since the
+  09:53:20Z escalation. Not merged; no fourth verification cycle dispatched.
+- **PR #181:** open, conflicting with `main`; owner-escalated; no action.
+- **PR #171:** open; #157 closes only with it.
+- **Open issues:** #188 (new, from #187's THEMIS LOW notes), #179, #178, #182,
+  #177, #173, #157, plus the blocked WINGMAN set. No owner reply on #178 or
+  #182.
+- **Branch protection on `main`:** no required status checks, no required
+  reviews, force-push and deletion allowed, admins not enforced. The gate is
+  enforced by this process, not by GitHub. Changing protection is outside
+  delegated authority.
+
+### Work performed (U40)
+
+1. **Startup reconciliation.** Repository identity, `git fetch origin --prune`,
+   `main` = `a511956`; open and recently merged PRs, open issues, checks,
+   mergeability, and branch protection read live from the API. Live state
+   matched the U39 block.
+2. **Post-merge verification of PR #187.** Merge commit `a511956` is `main`, and
+   `Backend tests and quality` succeeded for that commit.
+3. **Removed this file's self-referential content.** Every rejection in review
+   rounds R1–R5 of this PR concerned sentences describing the document's own
+   review cycle or its own future. The U38 "Verification cycle" narrative, and
+   the U38 work-performed items that narrated later commits, are replaced by a
+   pointer to the per-SHA review log in the PR comment list. This file now
+   asserts no verdict, verdict count, or review state.
+4. **Corrected two stale facts** carried from earlier blocks: the U39 record of
+   this PR's head (recorded as `97b6aaf…`, which was the head when U39 was
+   authored; U39 was committed as `80c75dab…`) and the U38 line-count
+   parenthetical.
+5. No code, CI, gate, authority, or branch-protection change.
+
+### Decisions and authoritative sources
+
+- Merge gate, verdict adapter, and required-check set: `AGENTS.md` §"Authority
+  and merge controls" and `.agents/skills/athena-coordination/SKILL.md`.
+- `VERIFIED_WITH_GAPS` is not acceptance; no run may upgrade a verdict.
+- Owner decisions outstanding: #184 (options A–D in escalation comment
+  `#issuecomment-7547139847`), #178 (owner-approval carve-out for gate/CI
+  changes), #182 (overlapping coordinator runs).
+
+### Blockers and risks
+
+- **PR #186 has failed independent review five times** (R1–R5), every finding
+  about the document's own self-description. That root cause is removed here,
+  but the review bar has treated each residual as a gap. If the next cycle
+  returns `VERIFIED_WITH_GAPS` for a non-material residual, this PR needs an
+  owner decision on the acceptance bar for docs-only checkpoint PRs. It must
+  not merge on anything less than `VERIFIED` plus `APPROVE` /
+  `APPROVE_WITH_NOTES`.
+- **Overlapping ATHENA runs** (#182) discarded a review cycle at 11:17Z–11:23Z;
+  no overlap occurred in this slot.
+- **Checkpoint growth:** this file is about 4,100 lines and grows every cycle.
+  An archival policy remains an open consideration.
+
+### Exact next safe action
+
+1. Read PR #186's comments and confirm the APOLLO and THEMIS reports bound to
+   the head SHA that carries this block.
+2. Recheck `headRefOid`, `gh pr checks 186`, `mergeable` /
+   `mergeStateStatus` / `isDraft`, and that no owner hold exists.
+3. Merge #186 only if APOLLO returned `VERIFIED` and THEMIS returned `APPROVE`
+   or `APPROVE_WITH_NOTES` for that exact SHA and all nine gate conditions
+   hold. Then verify the merge commit, the new `main` SHA, and post-merge CI.
+4. If either verdict is absent, stale, or non-accepting: do not merge. Post the
+   gate record, and if the residual is non-material, request the owner's
+   decision on the docs-only checkpoint acceptance bar.
+5. Keep #184 gated pending an owner reply. Do not touch #171 or #181. Take #188
+   only after the owner rules on #178, since #188 edits the quality-gate guard.
+
+### Workspace assumptions
+
+- Agent server `http://localhost:8000`; session key in
+  `~/.openhands/agent-canvas/api-key.txt`.
+- `GITHUB_TOKEN` available; `gh` authenticated for
+  `anotherhale/str-ready-room`.
+- The checkout is grafted/shallow: `git diff main...<branch>` has no merge base;
+  use `gh pr diff` or an explicit fetched range.
+
 ## Current checkpoint (U39 — 2026-12-09T11:20Z, local 04:20 MST)
 
 > **Writer note.** Additive. Records the U39 reconciliation and the #180 gate
 > cycle. **#180 is merged** (PR #187) under the nine-condition gate with
 > independent APOLLO and THEMIS evidence. Nothing else was merged. This block
-> lives on PR #186 (`athena/checkpoint-u37`); #186 itself remains unmerged and
-> owner-escalated.
+> lives on PR #186 (`athena/checkpoint-u37`); #186 itself was unmerged at U39
+> authoring.
 
 ### State
 
@@ -56,9 +160,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ### Open / escalated (unchanged, live-reconciled)
 
-- **PR #186** (this checkpoint PR, docs-only) — head `97b6aaf…`; carries U37/U38
-  plus this U39 block. **Not merged; owner-escalated** (long review history).
-  Requires APOLLO + THEMIS for its current head SHA before any merge.
+- **PR #186** (this checkpoint PR, docs-only) — carries U37, U38, U39, and the
+  later U40 block. Unmerged at U39 authoring. Requires APOLLO + THEMIS for its
+  current head SHA before any merge.
 - **PR #184** (#173 decision audit) — gated on condition 3 (APOLLO
   `VERIFIED_WITH_GAPS`); owner escalation from 09:53Z unanswered; not merged.
 - **PR #181** — conflicting; owner-escalated; no action.
@@ -115,47 +219,21 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    (`anotherhale/str-ready-room`); `git fetch origin --prune`; `main` =
    `e30fdef`; open PRs (#186, #184, #181, #171) and open issues enumerated live;
    #184 checked for an owner reply (none); single-coordinator check passed.
-2. **Appended this U38 block to PR #186's branch.** The head then advanced three
-   times as review rounds found defects in this block itself: `53d5288` →
-   `2daa7c1` → `48dcc34` → this commit. Each move invalidated the verdicts bound
-   to the previous head, which is why the review history below lists every
-   verdict with its own SHA.
-3. **Dispatched independent APOLLO and THEMIS sessions** for each reviewed head,
-   each in its own conversation and its own clone. Conversation IDs, the bound
-   SHA, and each report are in PR #186's comment list, which is the authoritative
-   log. The first dispatch
+2. **Appended this U38 block to PR #186's branch.** Later commits moved the
+   head; review evidence binds to a SHA, not to the branch.
+3. **Dispatched independent APOLLO and THEMIS sessions** for the reviewed heads,
+   each in its own conversation and its own clone. The reports and their bound
+   SHAs are in PR #186's comment list, which is the authoritative log. The first
+   dispatch
    ([#issuecomment-7548228401](https://github.com/anotherhale/str-ready-room/pull/186#issuecomment-7548228401))
    is bound to `53d5288…`.
-4. **Merge decision: not taken.** This block records no gate result and claims no
-   merge. Nothing was merged when it was written.
+4. **Merge decision: not taken.** No gate result is recorded here; nothing was
+   merged when this block was written.
 
-### Verification cycle (facts only; every verdict bound to its own SHA)
+### Review evidence
 
-- `53d5288…` — **APOLLO R1 `VERIFIED_WITH_GAPS`**: the resume header claimed
-  `main` carried U37 (it carries U36); a gate record was asserted that did not
-  exist; `mergeable_state` was recorded instead of the `mergeable` boolean.
-  **THEMIS R1 `REJECT`**: the same two HIGH findings, plus MEDIUM findings that
-  the branch-protection "403" statement was false and that the block was
-  forward-dated.
-- `2daa7c1…` — **APOLLO R2 `VERIFIED_WITH_GAPS`**: the resume header and
-  self-merge defects were fixed; four residuals remained (revision time postdated
-  its own commit, the false 403 statement, a forward-referenced gate comment, an
-  understated line count). **THEMIS R2 `REJECT`**: a gate record was still
-  asserted and the dispatch/freeze wording was stale.
-- `53d5288…` — **APOLLO R3 `NOT_VERIFIED`**: the session was mis-pointed at this
-  ancestor SHA by the coordinator instead of the then-head `2daa7c1…`. The report
-  is honest and discarded as evidence; the fault was in dispatch, not in the
-  document.
-- `48dcc34…` — **APOLLO R4 `VERIFIED_WITH_GAPS`** and **THEMIS R4 `REJECT`**:
-  the resume header, timestamp, branch-protection statement, line count and
-  `mergeable_state` fixes were confirmed; the residuals were self-referential and
-  forward-looking wording in this block, and a stale `main`-carries-U37 statement
-  in the PR body.
-- **No verdict exists for the head SHA of this commit at authoring time.** The
-  defect pattern across all four rounds was the same: the block described its own
-  review cycle and its own future, and each such sentence became a finding. This
-  revision therefore records only completed facts and asserts nothing about its
-  own review or about a merge.
+Review verdicts for this PR are recorded as PR comments, each bound to its own
+SHA. The PR comment list is the authoritative log and is not duplicated here.
 
 ### Blockers, risks, unresolved owner decisions
 
@@ -170,8 +248,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   are enforced by this process, not by GitHub. Hardening branch protection is an
   owner decision and is **not** performed by this run (changing protection is
   outside delegated authority).
-- **Checkpoint growth** (3975 lines at this head). One-PR-per-cycle is in
-  force; archival or pruning policy still an open consideration (not urgent).
+- **Checkpoint growth.** One-PR-per-cycle is in force; an archival or pruning
+  policy is still an open consideration (not urgent).
 
 ### Next eligible backlog item and exact next safe action
 

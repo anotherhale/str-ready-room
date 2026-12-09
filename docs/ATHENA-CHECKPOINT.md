@@ -18,26 +18,30 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 4. Continue from the U49 block's "Exact next safe action". Do not restart
    completed work.
 
-## Current checkpoint (U49 — 2026-12-09T17:47Z)
+## Current checkpoint (U49 — opened 2026-12-09T17:47Z, amended 18:50Z)
 
 > **Writer note.** Additive, newest block. Records the U49 run: a continuation of
 > this same checkpoint PR. It collected fresh independent reviews of the U48 head,
 > found both non-accepting on the same single `[MEDIUM]`, applied that fix plus the
-> LOW/NOTE items, filed the previously untracked README residue as #199, and hands
-> off for fresh reviews of the new SHA. No code, CI, workflow, gate, or authority
-> change.
+> LOW/NOTE items, and filed the previously untracked README residue as #199. Two
+> further review rounds then each returned non-accepting on a smaller remaining
+> defect in this block's own prose (a branch inventory, then one omitted stale
+> branch); all of it is corrected here. **No head of this PR has received APOLLO
+> `VERIFIED`, so the merge gate has not been satisfied at any head yet.** No code,
+> CI, workflow, gate, or authority change.
 
 ### State
 
 - **`main` at run start:** `ef2690897b6b9f25793a660cac7f65a24981d958` (unchanged
   from U47/U48). **No competing ATHENA writer observed:** this clone's
-  remote-tracking refs were `main` and `athena/checkpoint-u47`, and the other
-  branches on origin belong to the open PRs #197/#184/#181/#171 and the
-  historical `wingman/*` line — none wrote the checkpoint. *(Corrected in U49
-  after round-2 review: the first wording reported the clone's remote-tracking
-  refs as the whole remote branch set. `git ls-remote --heads origin` returns
-  **22** branches, so "only" was false and self-contradicted the open-PR list
-  below.)*
+  remote-tracking refs were `main` and `athena/checkpoint-u47`, and no other
+  branch's tip advanced this checkpoint. *(Corrected twice after review. The
+  first wording reported the clone's remote-tracking refs as the whole remote
+  branch set, which was false: `git ls-remote --heads origin` returns **22**
+  branches — open-PR heads, the historical `wingman/*` line, and stale branches
+  of closed PRs. The second wording over-enumerated them and omitted
+  `athena/issue-166-decision-audit-contract` from closed PR #169, so the
+  enumeration is now dropped rather than completed.)*
 - **U48 head `fb132b509204db735ef71cac7fc4a8365a3e39c0` reviews — both
   non-accepting, both superseded by the commit this block ships with:**
   - APOLLO — **`VERIFIED_WITH_GAPS`**: one `[MEDIUM]`, the unscoped U46
@@ -75,11 +79,18 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    the PR for the new SHA.
 4. After merge, verify the merge commit and the resulting `main`, verify
    post-merge CI, then update the next checkpoint block.
-5. Then take the highest-priority non-gated item: #113 (B-001 ADR-001 Q1–Q7),
-   #104 (user-profile timezone), #21 (squadron/team/duty-position repositories;
-   dependency #20 is CLOSED), #199 (catalog README residue), or #101/#100/#99.
+5. Then take the highest-priority item that is not owner-gated. Immediately
+   dispatchable (`ready`, no open dependency): **#21** (squadron/team/
+   duty-position repositories; dependency #20 is CLOSED) and **#199** (catalog
+   README residue). **Dependency-blocked** (`blocked` label): #104 (user-profile
+   timezone; dep #21 open), #101 (dep #97 open), #100 (dep #99 open), #99 (dep
+   #40 open). **#113** (B-001 ADR-001 Q1–Q7) is a `question` item needing named
+   officials to confirm Q3 (AO/network owner), Q4 (Privacy/HR) and Q6
+   (Operations owner) before it can be scoped. *(Split in U49 per THEMIS
+   finding: the earlier single list called all of these "non-gated", which
+   overstated availability for the dependency-blocked ones.)*
 
-### Round-2 review of `86b741aa13abb28da0033bac650698023cff118c` (this block's head)
+### Round-2 review of `86b741aa13abb28da0033bac650698023cff118c` (superseded by round 3)
 
 - APOLLO — **`VERIFIED_WITH_GAPS`** (comment `7560606245`): one gap, the false
   branch inventory above. Not acceptance.
@@ -92,8 +103,41 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   verdicts do not carry forward): the branch-inventory claim, the U47 `#171`
   label note, and the U48 item-2 note. Everything else in round 2 passed.
 
+### Round-3 review of `78ad6613baca4d1ed8ea1b4a451273345275098b`
+
+- APOLLO — **`VERIFIED_WITH_GAPS`** (comment `7560953344`): one gap (the same
+  over-broad branch enumeration, reduced to one omitted stale branch) plus three
+  `[LOW]` internal-consistency findings (stale "this block's head" label,
+  block timestamp not advanced, "is untracked"/"tracked by #199" contradiction).
+  Not acceptance.
+- THEMIS — **`APPROVE_WITH_NOTES`** (comment `7560886509`): **no blocking
+  condition and no required change**; two `[LOW]` recommendations (the branch
+  enumeration, and the "non-gated" work list including dependency-blocked
+  issues) plus two `[NOTE]`.
+- Corrections applied in this block, all four APOLLO findings plus THEMIS's
+  second `[LOW]` (the work list is split below): the enumeration is dropped
+  rather than completed, the round-2 heading is relabelled, the header timestamp
+  is advanced, and the "untracked" sentence is put in the past tense. This
+  changes the SHA again, so round-3 verdicts do not carry forward.
+
 ### Blockers and risks
 
+- **Three rounds, no acceptance yet (escalation watch).** Each round's blocker was
+  smaller than the last — a false branch inventory, then one omitted stale branch
+  in the replacement wording — but APOLLO correctly refused `VERIFIED` each time,
+  and `VERIFIED_WITH_GAPS` is never acceptance. If a fourth round again returns
+  only a cosmetic prose defect, stop the loop and escalate to the owner with the
+  choice: accept the checkpoint on a THEMIS `APPROVE_WITH_NOTES` that carries no
+  blocking condition plus an APOLLO gap of purely editorial scope, or close the PR
+  unmerged and carry the state forward in the next run's block. Never merge on a
+  `VERIFIED_WITH_GAPS`.
+- **Workspace reclamation.** This run's automation workspace
+  (`.../automation-runs/f86bf1ac-.../str-ready-room`) was deleted mid-run. Work
+  resumed in the durable clone
+  `~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room` on branch
+  `athena/checkpoint-u47`. The `/tmp/athena-u51-*` detached worktrees point at the
+  deleted clone's `.git`; recreate them from the durable clone with
+  `git worktree add --detach <dir> <sha>`.
 - **Review-cycle cost.** Every docs fix changes the SHA and forces two fresh
   independent reviews; this checkpoint PR has now run three rounds (U47 → U48 →
   U49) on wording alone. Merge on `APPROVE_WITH_NOTES` only when no blocking
@@ -304,7 +348,8 @@ merged only if both independent verdicts are clean for the exact head.
   (`closingIssuesReferences` includes #177). Within #177's stated skill-port
   scope its only remainder is the owner-gated merge-authority sentence
   (`themis-independent-pr-review/SKILL.md:150`, tracked by #178). A separate
-  residue outside that scope is untracked: `.agents/skills/orynth-pantheon/README.md`
+  residue outside that scope was untracked until U49:
+  `.agents/skills/orynth-pantheon/README.md`
   still asserts Orynth/IEC/v0.1 framing (lines 30–37) and PR #194 did not touch
   it; **tracked by #199** (filed in U49; it was untracked when this block was
   written). This run did not touch any of it. *(Corrected in

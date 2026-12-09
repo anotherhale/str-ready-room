@@ -7,7 +7,7 @@ The Pantheon provides reusable specialist capabilities and a coordination model 
 - **ATHENA — Coordination:** reconciles repository and backlog state, plans and prioritizes work, delegates bounded tasks, prevents conflicts, integrates results, maintains checkpoints, and keeps approved work moving.
 - **THEMIS — Independent review:** performs read-only, adversarial review of exact commits/PR heads; evaluates requirements, architecture, security, correctness, tests, and evidence.
 - **METIS — Planning:** decomposes objectives, dependencies, options, risks, and delivery sequences.
-- **HEPHAESTUS — Engineering:** implements bounded coding, refactoring, configuration, and documentation tasks.
+- **HEPHAESTUS — Engineering:** implements bounded production work and conducts reproducible coding exercises, prototypes, refactoring experiments, and technical investigations.
 - **APOLLO — Verification:** independently executes and evaluates tests, builds, static checks, acceptance criteria, and evidence.
 - **HERMES — Integration:** handles interfaces, ports/adapters, APIs, protocols, provider and harness integration.
 - **ARGUS — Observability:** evaluates telemetry, diagnostics, operational signals, progress, stagnation, and budget risk.
@@ -30,7 +30,7 @@ Specialist skills are composable capabilities, not necessarily autonomous agents
 - Tenant/squadron scoping is enforced at trusted application and data-access boundaries, not by trusting request-supplied scope.
 - Durable state and persisted records are authoritative; telemetry and agent summaries are observations, not substitutes.
 - Evidence supports claims; verification evaluates evidence; independent review evaluates the change.
-- Skills do not grant merge, deployment, production, destructive-action, privilege-change, or policy-change authority.
+- Skills do not independently grant authority. The repository owner explicitly delegates conditional PR merge authority to ATHENA in `.agents/skills/athena-coordination/SKILL.md` and the Pantheon controls in `AGENTS.md`; this does not authorize deployment, production changes, destructive actions, privilege changes, or policy changes.
 - The project-specific roadmap and backlog in STR Ready Room supersede any Orynth-specific roadmap references retained in the imported skill source.
 
 ## Operating loop
@@ -42,8 +42,13 @@ Specialist skills are composable capabilities, not necessarily autonomous agents
 6. Inspect actual diffs and run or independently verify required checks.
 7. Request THEMIS review for substantial, security-sensitive, or architecture-sensitive changes.
 8. Remediate findings; re-review every changed SHA. Escalate after three unsuccessful review/remediation cycles.
-9. Update authoritative issue/PR/checkpoint state and select the next eligible task.
+9. Apply ATHENA's exact-SHA merge gate only after required CI passes, APOLLO accepts, and THEMIS independently approves; verify post-merge health.\n10. Update authoritative issue/PR/checkpoint state and select the next eligible task.
 10. Pause and request human direction for ambiguous authority, destructive or irreversible actions, material architectural choices not already decided, or unresolved high-risk findings.
 
 ## Reporting
 Every completed work unit reports issue/task, objective, owner, branch/PR/commit, changed files/contracts, validation actually performed, THEMIS verdict and reviewed SHA, APOLLO evidence, blockers/risks, checkpoint, and next eligible task. Never report activity as progress without a verifiable artifact or state change.
+
+
+## Conditional PR merge delegation
+
+The owner delegates routine PR merge authority to ATHENA only when every condition in the ATHENA skill's Merge gate is satisfied: all required CI checks pass for the exact head SHA, APOLLO returns `ACCEPT`, THEMIS returns `APPROVE` or non-blocking `APPROVE_WITH_NOTES`, all acceptance criteria and review conditions are satisfied, and GitHub branch protection permits the merge. Any changed SHA requires fresh APOLLO verification and THEMIS review. ATHENA verifies the merge commit and post-merge CI. This delegation does not include production deployment, production changes, branch-protection changes, or organizational approvals.

@@ -14,6 +14,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
 from typing import Any
 from uuid import uuid4
@@ -26,6 +27,14 @@ WORKFLOW = REPO_ROOT / ".github" / "workflows" / "backend-ci.yml"
 
 # Invocation forms that still run bare ``mypy`` over ``[tool.mypy] files``.
 BARE_MYPY = {"mypy", "python -m mypy", "python3 -m mypy"}
+
+# Prefixes that wrap a command without changing which executable runs.
+_WRAPPERS = {"command", "env", "exec", "nice", "nohup", "sudo", "time"}
+_RUNNERS = {"hatch", "pdm", "poetry", "rye", "uv"}
+
+# A probe older than this is swept even if its owner pid still resolves, so a
+# reused pid cannot strand a type-erroring probe.
+PROBE_MAX_AGE_SECONDS = 6 * 60 * 60
 
 
 def _mypy_config() -> dict[str, object]:
@@ -63,24 +72,106 @@ def _run_commands(workflow_text: str) -> list[str]:
     return commands
 
 
-def _is_mypy_invocation(command: str) -> bool:
-    """True when the command executes mypy, not merely mentions it."""
+def _strip_inline_comment(line: str) -> str:
+    """Drop a trailing ``#`` comment that is outside quotes."""
+    quote = ""
+    for index, char in enumerate(line):
+        if quote:
+            if char == quote:
+                quote = ""
+            continue
+        if char in "'\"":
+            quote = char
+        elif char == "#" and (index == 0 or line[index - 1].isspace()):
+            return line[:index]
+    return line
+
+
+def _split_commands(line: str) -> list[str]:
+    """Split a shell line into the simple commands it runs, respecting quotes."""
+    parts: list[str] = []
+    current = ""
+    quote = ""
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if quote:
+            current += char
+            if char == quote:
+                quote = ""
+            index += 1
+            continue
+        if char in "'\"":
+            quote = char
+            current += char
+            index += 1
+            continue
+        pair = line[index : index + 2]
+        if pair in {"&&", "||"}:
+            parts.append(current)
+            current = ""
+            index += 2
+            continue
+        if char in ";|":
+            parts.append(current)
+            current = ""
+            index += 1
+            continue
+        current += char
+        index += 1
+    parts.append(current)
+    return [part.strip() for part in parts if part.strip()]
+
+
+def _canonical_invocation(command: str) -> str | None:
+    """The mypy invocation a simple command performs, with wrappers removed.
+
+    Returns ``None`` when the command does not execute mypy. Chained forms such
+    as ``cd backend && mypy``, ``env mypy``, ``uv run mypy`` and
+    ``bash -c 'mypy'`` are normalised so a path argument on any of them is still
+    visible to ``_assert_bare_mypy``.
+    """
     try:
         tokens = shlex.split(command)
     except ValueError:
-        return "mypy" in command.split()
-    if not tokens:
-        return False
-    executable = pathlib.PurePosixPath(tokens[0]).name
+        return None
+    index = 0
+    while index < len(tokens):
+        executable = pathlib.PurePosixPath(tokens[index]).name
+        if executable in _WRAPPERS:
+            index += 1
+            while index < len(tokens) and (tokens[index].startswith("-") or "=" in tokens[index]):
+                index += 1
+            continue
+        if executable in _RUNNERS and index + 1 < len(tokens) and tokens[index + 1] == "run":
+            index += 2
+            while index < len(tokens) and tokens[index].startswith("-"):
+                index += 1
+            continue
+        if executable in {"bash", "dash", "sh", "zsh"} and index + 1 < len(tokens) and tokens[index + 1] == "-c":
+            return _canonical_invocation(" ".join(tokens[index + 2 :]))
+        break
+    rest = tokens[index:]
+    if not rest:
+        return None
+    executable = pathlib.PurePosixPath(rest[0]).name
     if executable == "mypy":
-        return True
+        return " ".join(rest)
     if executable.startswith("python"):
-        return any(token == "-m" and tokens[index + 1] == "mypy" for index, token in enumerate(tokens[:-1]))
-    return False
+        for position in range(1, len(rest) - 1):
+            if rest[position] == "-m" and rest[position + 1] == "mypy":
+                return " ".join(rest)
+    return None
 
 
 def _mypy_commands(workflow_text: str) -> list[str]:
-    return [command for command in _run_commands(workflow_text) if _is_mypy_invocation(command)]
+    commands: list[str] = []
+    for line in _run_commands(workflow_text):
+        for part in _split_commands(_strip_inline_comment(line)):
+            invocation = _canonical_invocation(part)
+            if invocation is not None:
+                commands.append(invocation)
+    return commands
 
 
 def _assert_bare_mypy(commands: list[str]) -> None:
@@ -190,6 +281,36 @@ def test_guard_ignores_a_mention_that_is_not_an_invocation() -> None:
     assert _mypy_commands(_workflow_with_run("grep -r mypy .")) == []
 
 
+def test_guard_sees_a_path_argument_behind_a_prefix() -> None:
+    # A wrapper or a chained command must not hide a path argument (#188).
+    for run in (
+        "cd backend && mypy app",
+        "env mypy app",
+        "env CI=1 mypy app",
+        "sudo mypy app",
+        "uv run mypy app",
+        "bash -c 'mypy app'",
+        "mypy app | tee mypy.log",
+    ):
+        commands = _mypy_commands(_workflow_with_run(run))
+        assert commands, run
+        try:
+            _assert_bare_mypy(commands)
+        except AssertionError:
+            continue
+        raise AssertionError(f"guard accepted a path argument: {run!r}")
+
+
+def test_guard_accepts_bare_mypy_behind_a_prefix() -> None:
+    for run in ("cd backend && mypy", "env mypy", "sudo mypy", "uv run mypy", "bash -c 'mypy'"):
+        _assert_bare_mypy(_mypy_commands(_workflow_with_run(run)))
+
+
+def test_guard_tolerates_an_inline_comment_and_extra_spacing() -> None:
+    for run in ("mypy  # check the whole tree", "python  -m  mypy"):
+        _assert_bare_mypy(_mypy_commands(_workflow_with_run(run)))
+
+
 def _mypy_command() -> list[str]:
     executable = shutil.which("mypy")
     if executable:
@@ -226,17 +347,25 @@ def _probe_owner(path: pathlib.Path) -> int | None:
         return None
 
 
+def _probe_age(path: pathlib.Path) -> float:
+    try:
+        return time.time() - path.stat().st_mtime
+    except OSError:
+        return float("inf")
+
+
 def _sweep_stale_probes() -> None:
     """Remove probe directories a killed run could leave behind (#180).
 
     A SIGKILL bypasses the probe's ``finally`` cleanup; a leftover type-erroring
     ``probe.py`` would then fail every later bare ``mypy`` until removed by hand.
-    Only probes whose owning process is gone are removed, so a concurrent pytest
-    process keeps its in-flight probe.
+    A probe is kept only while its owning process is alive *and* the probe is
+    recent, so a concurrent pytest process keeps its in-flight probe while a
+    reused pid cannot strand one.
     """
     for path in (BACKEND / "tests").glob("_gate_probe_*"):
         owner = _probe_owner(path)
-        if owner is not None and _pid_is_alive(owner):
+        if owner is not None and _pid_is_alive(owner) and _probe_age(path) < PROBE_MAX_AGE_SECONDS:
             continue
         shutil.rmtree(path, ignore_errors=True)
 
@@ -272,6 +401,20 @@ def test_live_gate_probe_is_not_swept() -> None:
         assert live.exists()
     finally:
         shutil.rmtree(live, ignore_errors=True)
+
+
+def test_aged_live_gate_probe_is_swept() -> None:
+    # A reused pid must not strand a probe past its age bound (#188).
+    aged = _probe_dir()
+    aged.mkdir()
+    try:
+        (aged / "probe.py").write_text("def stale() -> int:\n    return 'x'\n")
+        stale_time = time.time() - PROBE_MAX_AGE_SECONDS - 60
+        os.utime(aged, (stale_time, stale_time))
+        _sweep_stale_probes()
+        assert not aged.exists()
+    finally:
+        shutil.rmtree(aged, ignore_errors=True)
 
 
 def test_gate_bites_on_a_mistyped_test_double() -> None:

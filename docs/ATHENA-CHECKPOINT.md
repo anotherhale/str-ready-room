@@ -7,10 +7,95 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U20 block is current**; every block below it is history.
+   anything else. The **U21 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U21 — 2026-12-09T03:31Z, scheduled ATHENA run)
+
+> **Writer note.** Written by the scheduled ATHENA run that started
+> 2026-12-08T20:31Z local (America/Denver). Supersedes U20; U20 and earlier
+> blocks are retained unmodified below as history. Read this block, then stop.
+
+- **Timestamp:** 2026-12-09T03:31Z, unit U21.
+- **main SHA:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged; PR #167
+  merge commit, nine skills + catalog present).
+- **Active branch / PR:** none newly created. PR #170 (Issue #166) advanced from
+  owner-blocked to **merge-ready pending owner action**. This checkpoint commit
+  updates PR #168 (`athena/checkpoint-init`).
+- **PR #170 (Issue #166):** `OPEN`, head
+  `45679837d9f14bc1c0a9edba1754b6ab775aadc1` (unchanged), CI green. Now carries
+  fresh APOLLO + THEMIS confirmation evidence at that exact SHA.
+- **PR #171 (Issue #157):** `OPEN` at `e5639b8`, no applicable CI (path-filtered).
+  Untouched this run.
+- **Checkpoint PR:** #168, branch `athena/checkpoint-init` (this file).
+
+### What U21 did (Issue #166 — design gate resolved, reviews refreshed)
+
+1. **Reconciled state.** `main` unchanged at `dd46db9`. No owner reply on the
+   B1/B2/M1/M2 escalation comment (2026-12-09T01:30Z); PR #170 unchanged.
+2. **Resolved the design gate against the current owner directive (2026-12-08).**
+   The directive requires *explicit* persistence-failure semantics and forbids
+   silent discard / false durable claims; it does **not** require fail-closed.
+   Recorded dispositions:
+   - **B1 -> Option B** (explicit best-effort with `persisted=false` + failure
+     code; decision unchanged). Strict fail-closed remains available if the
+     owner says so.
+   - **B2 -> accept as follow-up** (directive's persist list excludes chosen
+     intent/score; open a follow-up issue).
+   - **M1 -> AC satisfied** (retention documented + unit/application tested; no
+     scheduled job by design per ADR-001 Q5).
+   - **M2 -> accepted on out-of-band PG evidence**; PG CI job optional.
+3. **Updated Issue #166** body: annotated AC #1 with the resolution so the
+   acceptance record matches shipped behaviour. Posted resolution comment
+   (issuecomment-7539432282).
+4. **Independent APOLLO confirmation at `4567983` (executed this run):**
+   - `pytest -q` -> 491 collected, all green (exit 0).
+   - targeted audit/arch/migration suites -> 114 passed.
+   - `ruff check app tests` -> clean; `mypy app` -> clean (116 files).
+   Posted: pull/170#issuecomment-7539432749.
+5. **THEMIS confirmation review at `4567983`:** verdict **APPROVE_WITH_NOTES**;
+   no CRITICAL/HIGH. Non-blocking notes: unsalted `context_hash`, roster order
+   determinism, weaker DB-level sensitive-data test, no direct immutability
+   mutation test, hand-written authorizer in denial test. Posted:
+   pull/170#issuecomment-7539433258.
+
+### Decisions made and sources
+
+- Design gate B1/B2/M1/M2 as above — source: current owner directive
+  (OpenHands directive, 2026-12-08), ADR-001 Q5, ADR-013, Issue #166.
+- No code change was required; the shipped design already matched the directive.
+
+### Validation evidence
+
+- Full backend suite 491 green; 114 targeted audit/arch/migration tests green;
+  ruff clean; mypy clean (116 files). PR head unchanged at `4567983`.
+- CI for PR #170: `backend-ci.yml` "Backend tests and quality" PASS.
+
+### Known blockers
+
+- **Owner merge authority** — ATHENA does not merge. PR #170 awaits owner merge.
+- **B2 follow-up** — chosen intent/score persistence is a documented follow-up;
+  not yet ticketed.
+- Checkpoint lives only on PR #168, not `main` (duplicate-work risk until merged).
+
+### Next eligible backlog item / exact next safe action
+
+- **Exact next safe action:** on the next scheduled run, re-check whether PR
+  #170 was merged. If merged, verify and close Issue #166; open the B2 follow-up
+  issue. If not merged and the owner has not reversed the design-gate
+  disposition, proceed to the next eligible unit: advance PR #171 (Issue #157)
+  through APOLLO + THEMIS confirmation, since it is independent of #166 and
+  does not depend on unmerged interfaces.
+- Do not restart #166 implementation; no code change was needed.
+
+### Workspace / environment assumptions
+
+- Repo clone at `automation-runs/959a04a5-.../str-ready-room`; `main` at
+  `dd46db9`; GitHub CLI authenticated; backend deps importable with the system
+  Python (3.13); PR worktrees at `/tmp/pr170` and `/tmp/athena-cp` are
+  disposable.
 
 ## Current checkpoint (U20 — 2026-12-09T03:01Z, scheduled ATHENA run)
 

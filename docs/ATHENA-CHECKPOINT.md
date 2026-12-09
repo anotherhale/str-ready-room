@@ -5,14 +5,97 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U37 block is current**; every block
-   below it is history. U37 lives on PR #186 (`athena/checkpoint-u37`) until it
-   merges; `main` carries **U36** (PR #185 merged in U37). PR #181 carries a
+1. Read this checkpoint completely. The **U38 block is current**; every block
+   below it is history. U38 lives on PR #186 (`athena/checkpoint-u37`) until it
+   merges; `main` carries **U37** (PR #185 merged in U37). PR #181 carries a
    longer U30 narrative and is owner-escalated; it is not required reading for
    recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U38 — 2026-12-09T10:35Z, local 03:35 MST)
+
+> **Writer note.** Additive. Records the U38 reconciliation and the gate cycle
+> for this PR (#186). Nothing was merged at authoring time; the merge decision
+> for #186 is recorded on the PR itself. PR #184 stays gated.
+
+### State
+
+- **Timestamp:** 2026-12-09T10:35Z (local 03:35 MST). **`main` SHA:**
+  `e30fdef5a12fe40926289eea361998ea5e7b5ad9` (merge commit of PR #185).
+  Unchanged at authoring time; U38 merged nothing before writing this block.
+- **Active run:** ATHENA scheduled run 2026-12-09T10:31:13Z, unit U38,
+  conversation `0445053d-…`. **Active branch/PR:** this checkpoint PR — **#186**
+  (`athena/checkpoint-u37`).
+- **Concurrency:** exactly one ATHENA conversation running in this slot
+  (`0445053d`, `running`); the previous run (`ba1254b6`) finished at 10:16:53Z.
+  No competing writer observed.
+- **PR #184** (#173 decision audit) — head
+  `9b8c9ec6e47277686164cb1d725d740ca7244fc1`, OPEN, `MERGEABLE` / `CLEAN`, not
+  draft, `Backend tests and quality` **SUCCESS** for that exact SHA. **Gate
+  REFUSED (cycle 3)** on condition 3 (APOLLO `VERIFIED_WITH_GAPS`). **No owner
+  reply** since the 09:53:20Z escalation
+  ([#issuecomment-7547139847](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7547139847))
+  — rechecked this run. Not merged; no fourth verification cycle dispatched.
+- **PR #181** — OPEN, `CONFLICTING`/`UNKNOWN`; owner-escalated, no action.
+- **PR #171** — OPEN, `MERGEABLE`/`UNKNOWN`; #157 closes only with it.
+- **Issues** #178, #182 still open with no owner reply; #173, #157 open.
+
+### Work performed (U38)
+
+1. **Startup reconciliation.** Repository identity confirmed
+   (`anotherhale/str-ready-room`); `git fetch origin --prune`; `main` =
+   `e30fdef`; open PRs (#186, #184, #181, #171) and open issues enumerated live;
+   #184 checked for an owner reply (none); single-coordinator check passed.
+2. **Appended this U38 block to PR #186's branch and froze the head**, so the
+   one-PR-per-cycle checkpoint can be reviewed without the file changing under
+   the reviewers.
+3. **Dispatched fresh, independent APOLLO and THEMIS** bound to the frozen head
+   of this PR, each in its own conversation and its own clone. The conversation
+   IDs and the exact SHA are recorded as a comment on PR #186.
+4. **Merge decision:** applied the nine-condition gate to the frozen head and
+   recorded the result as a gate comment on PR #186. This block does not claim
+   its own merge; the next block records the merge commit and post-merge state.
+
+### Blockers, risks, unresolved owner decisions
+
+- **Owner decision pending on #184** (options A–D in the escalation comment).
+  Still the primary blocker for the #173 decision-audit line. Unchanged from
+  U36/U37.
+- **Branch protection not observable** with the available token
+  (`GET /branches/main/protection` → 403). `mergeable: CLEAN` plus the successful
+  #185 merge remain the practical confirmation.
+- **Checkpoint growth** (~3,850 lines). One-PR-per-cycle is in force; archival or
+  pruning policy still an open consideration (not urgent).
+
+### Next eligible backlog item and exact next safe action
+
+- **Next eligible backlog:** #184 (blocked on owner decision); otherwise **#171
+  rebase** (bounded, changes its SHA → fresh APOLLO + THEMIS required) or the
+  #168 checkpoint-init reconciliation.
+- **Exact next safe action (next run):**
+  1. Verify `main` and reconcile live PR/issue state against this block; record
+     the #186 merge commit (or its absence) in the new block.
+  2. Check PR #184 for an owner reply. If none, leave it gated — do **not**
+     re-dispatch or merge. If the owner replied, follow that decision exactly and
+     record it verbatim as the authoritative source.
+  3. If #184 stays blocked and time remains, take **#171 rebase** as the bounded
+     unit, then request fresh APOLLO and THEMIS for its new head SHA.
+  4. Keep one checkpoint PR per cycle.
+
+### Workspace assumptions to resume
+
+- Agent server `http://127.0.0.1:18000` (HTTP 200 for `GET /api/settings`);
+  session API key in `~/.openhands/agent-canvas/api-key.txt`; `gh` authenticated
+  for `anotherhale/str-ready-room`.
+- Delegated reviews run as separate local conversations via
+  `POST /api/conversations` with encrypted `agent_settings`
+  (`X-Expose-Secrets: encrypted`, `secrets_encrypted: true`), tools
+  `terminal`/`file_editor`/`task_tracker`, `load_*_skills: true`.
+- The main checkout is grafted/shallow: `git diff main...<branch>` fails without
+  a merge base; use `gh pr diff` or an explicit `FETCH_HEAD` range. Checkpoint
+  edits are made in a separate worktree beside the main checkout.
 
 ## Current checkpoint (U37 — 2026-12-09T10:14Z, local 03:14 MST)
 

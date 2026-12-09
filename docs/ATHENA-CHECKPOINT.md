@@ -30,8 +30,14 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 ### State
 
 - **`main` at run start:** `ef2690897b6b9f25793a660cac7f65a24981d958` (unchanged
-  from U47/U48). Remote branches: `main` and `athena/checkpoint-u47` only — no
-  competing ATHENA writer observed.
+  from U47/U48). **No competing ATHENA writer observed:** this clone's
+  remote-tracking refs were `main` and `athena/checkpoint-u47`, and the other
+  branches on origin belong to the open PRs #197/#184/#181/#171 and the
+  historical `wingman/*` line — none wrote the checkpoint. *(Corrected in U49
+  after round-2 review: the first wording reported the clone's remote-tracking
+  refs as the whole remote branch set. `git ls-remote --heads origin` returns
+  **22** branches, so "only" was false and self-contradicted the open-PR list
+  below.)*
 - **U48 head `fb132b509204db735ef71cac7fc4a8365a3e39c0` reviews — both
   non-accepting, both superseded by the commit this block ships with:**
   - APOLLO — **`VERIFIED_WITH_GAPS`**: one `[MEDIUM]`, the unscoped U46
@@ -73,6 +79,19 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    #104 (user-profile timezone), #21 (squadron/team/duty-position repositories;
    dependency #20 is CLOSED), #199 (catalog README residue), or #101/#100/#99.
 
+### Round-2 review of `86b741aa13abb28da0033bac650698023cff118c` (this block's head)
+
+- APOLLO — **`VERIFIED_WITH_GAPS`** (comment `7560606245`): one gap, the false
+  branch inventory above. Not acceptance.
+- THEMIS — **`APPROVE_WITH_NOTES`** (comment `7560618446`): the same
+  `[MEDIUM]` as its single blocking required change, plus `[LOW]` on the U47
+  `#171` label and on U48 item 2, plus two `[NOTE]` (credential-location
+  references are paths only; the "no competing writer" conclusion stands on the
+  U47 conversation record).
+- Corrections applied in this same block (they change the SHA again, so round-2
+  verdicts do not carry forward): the branch-inventory claim, the U47 `#171`
+  label note, and the U48 item-2 note. Everything else in round 2 passed.
+
 ### Blockers and risks
 
 - **Review-cycle cost.** Every docs fix changes the SHA and forces two fresh
@@ -109,7 +128,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
      only #196/#197).
   2. The #177 "only remainder" claim is scoped to #177's skill-port work, and the
      untracked `.agents/skills/orynth-pantheon/README.md` residue is now recorded
-     (U46 block and the U46 and U45 next-step lists).
+     (U46 block and the U46 and U45 next-step lists). *(The U46 owner-gated
+     bullet itself was completed in U49, not U48.)*
   - Both `[LOW]` items also addressed: the #196-closed/branch-deleted note and the
     "latest five runs success, one older cancelled" wording.
 - **PR #196:** closed as superseded; branch `athena/checkpoint-u46` deleted.
@@ -142,7 +162,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   three owner-gated PRs #184 (#173 decision audit), #181
   (`athena/checkpoint-u30`), and #171 (#157 execution-log index) — all
   `state=open` at `17:12Z`. *(Corrected in U48 per THEMIS finding: the original
-  U47 line named only #196/#197 and omitted #184/#181/#171.)*
+  U47 line named only #196/#197 and omitted #184/#181/#171. Corrected again in
+  U49: #171 is **gate-blocked**, not owner-gated.)*
 - **Concurrency:** no competing ATHENA writer. The U46 run conversation
   `29580cce...` finished 2026-12-09T16:52:47Z right after opening #196 and did
   not merge it; the only running ATHENA conversation was this run

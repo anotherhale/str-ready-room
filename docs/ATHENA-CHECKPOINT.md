@@ -7,10 +7,88 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U19 block is current**; every block below it is history.
+   anything else. The **U20 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U20 — 2026-12-09T03:01Z, scheduled ATHENA run)
+
+> **Writer note.** Written by the scheduled ATHENA run that started
+> 2026-12-08T20:01Z local (America/Denver). Supersedes U19; U19 and earlier
+> blocks are retained unmodified below as history. Read this block, then stop.
+
+- **Timestamp:** 2026-12-09T03:01Z, unit U20.
+- **main SHA:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged; PR #167
+  merge commit, nine skills + catalog present).
+- **Active branch / PR:** `athena/issue-157-execution-log-index` → **PR #171**,
+  head **`e5639b8e9dea44d4d372553dd972574e4028e7d5`** — `OPEN`, non-draft.
+  CI: `backend-ci.yml` is path-filtered to `backend/**`, so this docs/scripts
+  PR has **no CI checks**; local verification below is the applicable evidence.
+- **Current issue / task:** Issue #157 (per-run execution logs + generated
+  index), unit U20. Issue labelled `verification`.
+- **Checkpoint PR:** #168, branch `athena/checkpoint-init` (this file).
+- **PR #170 (Issue #166):** still `OPEN` at `4567983`, awaiting owner B1/B2.
+  Not touched this run.
+
+### What U20 did (Issue #157 — implemented, tests green, PR open)
+
+1. **Reconciled state.** `main` unchanged at `dd46db9`; no owner reply on
+   Issue #166 / PR #170 (B1, B2, M1, M2 still unanswered); #170 parked.
+   Per the standing directive ("no owner reply → proceed with next eligible
+   unit"), executed #157 as the selected bounded unit.
+2. **Implemented** on `athena/issue-157-execution-log-index` (commit `e5639b8`):
+   - `scripts/wingman/coordination.py`: added `render_execution_log_index()`,
+     `_archive_portion()`, `_first_heading()`; `index` now also regenerates
+     `docs/WINGMAN/EXECUTION_LOG.md` from `docs/WINGMAN/logs/*.md`, preserving
+     pre-index history verbatim below a stable archive marker. New CLI flags
+     `--execution-log`, `--logs-dir`.
+   - `docs/WINGMAN/logs/.gitkeep`: create-only per-run log directory.
+   - `docs/WINGMAN/EXECUTION_LOG.md`: regenerated index + preserved archive.
+   - `docs/WINGMAN/README.md`, `docs/WINGMAN/CONCURRENCY.md`: precedence
+     documented (per-run logs are the record; index is derived).
+   - `scripts/wingman/tests/test_coordination.py`: 5 new tests.
+3. **Validated (executed, not claimed):**
+   - `python3 -m pytest scripts/wingman/tests -q` → **35 passed**.
+   - `python3 -m ruff check scripts/wingman` → **All checks passed**.
+   - Archive preserved byte-for-byte vs `HEAD` (checked programmatically:
+     `archive preserved verbatim: True`).
+   - Regenerating the index twice is byte-identical (idempotent; no volatile
+     timestamp in the generated header).
+4. **GitHub state:** opened **PR #171** (base `main`, head `e5639b8`); posted
+   evidence comment on Issue #157 (`7538939363`); added `verification` label.
+
+### Review status for #157
+
+- **APOLLO:** not yet run as an independent pass (the U20 checks above are the
+  implementer's own evidence, not independent verification).
+- **THEMIS:** not yet run. A verdict would bind only to `e5639b8`; any change
+  requires a fresh review.
+- Do **not** merge. Merge readiness must be reported to the owner after
+  independent review.
+
+### Exact next safe action (start here next run)
+
+1. Re-check for an owner reply on Issue #166 / PR #170 answering **B1** and
+   **B2** (and M1/M2). If answered, follow the U19 branch logic; do not merge.
+2. For **#157 / PR #171**: obtain an independent APOLLO verification and a
+   THEMIS review bound to `e5639b8` (or the current head). Remediate blocking
+   findings, then report merge readiness to the owner. Do **not** merge.
+3. **If no further unblocked, unowned, bounded work exists**, use the interval
+   for verification/review remediation, documentation, or backlog dependency
+   reconciliation. Do not invent work.
+4. Keep this checkpoint current on `athena/checkpoint-init`; never force-push
+   and never put the checkpoint on PR #171's or #170's branch.
+
+### Recovery verification
+
+```
+git -C <repo> rev-parse HEAD            # dd46db9... on main
+gh pr view 171 --json headRefOid,state,mergeable   # e5639b8..., OPEN
+gh pr view 170 --json headRefOid,state              # 4567983..., OPEN (owner-blocked)
+gh pr view 168 --json headRefOid,mergeStateStatus   # checkpoint PR
+git -C <repo> worktree add /tmp/athena-uNN -b athena/checkpoint-init origin/athena/checkpoint-init
+```
 
 ## Current checkpoint (U19 — 2026-12-09T02:55Z, scheduled ATHENA run)
 

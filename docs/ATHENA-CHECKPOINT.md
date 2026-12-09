@@ -87,6 +87,21 @@ CI `Backend tests and quality` on `5c219c0`: **success** (run `48203542962`).
 - Fresh verdicts at `5c219c0` are **pending**; the next run must collect them from
   the two conversation IDs above and post each verdict verbatim, SHA-bound.
 
+### Backend outage during U12 (affects the review dispatches)
+
+The Agent Canvas backend answered on `http://localhost:8000` at 01:18Z, accepted
+both reviewer conversations at 01:19Z, and reported both `running`. By 01:24Z the
+port stopped answering (`000` on 8000 and 8001, repeated at 01:25Z and 01:26Z).
+Consequences:
+
+- The THEMIS/APOLLO verdicts at `5c219c0` are **unavailable**, not "in progress".
+  Do **not** treat a missing verdict as a pass.
+- The two conversations may have been cut off. Their IDs are still useful as
+  evidence of intent, but the next run must re-dispatch fresh reviewers once the
+  backend answers, and post the new IDs on PR #170.
+- Correction to the dispatch table posted on the PR (`#issuecomment-7536909903`):
+  status "running" was true only at 01:19Z; it is now unverifiable.
+
 ### Known blockers
 
 1. **Owner decision B1:** accept best-effort audit policy in writing, or authorize

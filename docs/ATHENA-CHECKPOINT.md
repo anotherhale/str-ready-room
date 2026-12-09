@@ -5,15 +5,128 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U41 block is current**; every block
-   below it is history. `main` (`99b9b20`, merge of PR #186) carries the
-   checkpoint up to **U40**. The U41 block is carried on branch
-   `athena/checkpoint-u41`; read that copy for it. PR #181 carries a longer U30
+1. Read this checkpoint completely. The **U42 block is current**; every block
+   below it is history. `main` (`b9b39fd`, merge of PR #189) carries the
+   checkpoint up to **U41**. The U42 block is carried on branch
+   `athena/checkpoint-u42`; read that copy for it. PR #181 carries a longer U30
    narrative and is owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the U41 block's "Exact next safe action". Do not restart
+4. Continue from the U42 block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U42 — 2026-12-09T14:12Z, local 07:12 MST)
+
+> **Writer note.** Additive. Records the U42 reconciliation, the merge of PR
+> #189 under the nine-condition gate, post-merge verification, and the
+> carry-forward of THEMIS's non-blocking notes. No code, CI, gate, or authority
+> change. Facts and pointers only; per-SHA evidence stays in the PR comment logs
+> this block points at.
+
+### State
+
+- **Timestamp:** 2026-12-09T14:12Z (local 07:12 MST). **`main` SHA:**
+  `b9b39fdba5df7813d669990d14f706317c169740` (merge commit of PR #189).
+- **Active run:** ATHENA scheduled run 2026-12-09T14:01Z, unit U42,
+  conversation `a7e1ea5d-ff82-4431-9762-d54b35831d39`, workspace
+  `.../automation-runs/c78676ec-729f-4a06-8d30-ca64a538d141/str-ready-room`.
+- **Concurrency (local observation, not GitHub-verifiable):** three automations
+  started in the 14:01Z slot — this ATHENA run, `5f4467af` (Orynth), and
+  `a29da366` (ICS). Exactly one ATHENA conversation was in `running` state; no
+  competing ATHENA writer was observed in this slot.
+- **Merged this run:** PR #189 (docs-only, `docs/ATHENA-CHECKPOINT.md`,
+  +101/−7), head `e7c056ac0eeac9bae0303f58e54e52f630c88784`, merged
+  2026-12-09T14:10:40Z, merge commit `b9b39fd…`, head branch
+  `athena/checkpoint-u41` auto-deleted (404).
+- **Gate evidence (PR #189):** APOLLO `VERIFIED` and THEMIS
+  `APPROVE_WITH_NOTES`, both bound to reviewed SHA
+  `e7c056ac0eeac9bae0303f58e54e52f630c88784`; reports and the gate record are in
+  the PR #189 comment log. THEMIS's F1–F6 and N1–N3 are non-blocking with no
+  unmet condition.
+- **Post-merge CI:** none required. `backend-ci.yml` is the only workflow and is
+  path-filtered to `backend/**` and itself; 0 workflow runs and 0 check-runs for
+  `b9b39fd…`, the expected docs-only outcome rather than a missing run.
+- **PR #184** (#173 decision audit): head `9b8c9ec6…`, `Backend tests and
+  quality` success, gate refused on condition 3 (two independent
+  `VERIFIED_WITH_GAPS` verdicts); owner escalation from 09:53:20Z unanswered.
+- **PR #181:** open, conflicting with `main`; owner-escalated; no action.
+- **PR #171** (#157): open, mergeable; its latest APOLLO verdict is
+  `VERIFIED_WITH_GAPS`, so #157 closes only with a fresh verified SHA.
+- **Issues:** 103 open. #188, #179, #178, #182, #177, #173, #157 among them. No
+  human owner ruling on #178 or #182; every comment on both is AI-generated
+  ATHENA content.
+
+### Durable convention for this file (scoped)
+
+From U41 onward, gate evidence is recorded as **pointers** to the PR comment log
+plus the verdict and the reviewed SHA. This file does not narrate its own review
+rounds and does not assert its own review or merge state. Blocks U37–U40 predate
+the convention and still contain review narration; they are history and are not
+rewritten. This scoping supersedes the unqualified phrasing inside the U41 block
+(THEMIS F1 on PR #189).
+
+### Open / escalated
+
+- **#178 (owner ruling):** the owner-approval carve-out covers the five surfaces
+  issue #178 lists: the authority, adapter, or merge-gate text of
+  `.agents/skills/athena-coordination/SKILL.md`; the `AGENTS.md` "Authority and
+  merge controls" section;
+  `docs/architecture/AGENT-AND-SKILL-ARCHITECTURE.md` "Conditional PR merge
+  delegation"; `.github/workflows/**`; and branch protection or repository
+  permission settings. Until it is ruled on, none of those surfaces may be
+  edited or merged by ATHENA. Unanswered.
+- **#177 carries one owner-sensitive line.** Besides porting the seven skills
+  other than `athena-coordination`, it rewrites the merge-authority sentence in
+  `.agents/skills/themis-independent-pr-review/SKILL.md` to point at the ATHENA
+  gate. That file is outside #178's literal list, but the sentence is
+  merge-authority text, so a #177 unit must leave that one line for an owner
+  ruling and port only the remainder (THEMIS F5 on PR #189).
+- **Stale checkpoint pointers remain in gate files.** `AGENTS.md` §"Durable
+  coordinator checkpoint" and `.agents/skills/athena-coordination/SKILL.md`
+  §"Checkpoint and recovery" still name `athena/checkpoint-init` / PR #168,
+  which merged 2026-12-09T06:45:09Z (merge commit `9d98e2a2`) and whose branch is
+  deleted. Correcting them edits gate/authority files and needs an owner ruling
+  under #178.
+- **#179** (frontend CI coverage, required-check precision, merge-gate text,
+  three-document parity) reaches `.github/workflows/**` and the architecture
+  document, so it waits on #178.
+- **#173** is already implemented by the gate-refused PR #184; it waits on the
+  owner decision recorded in that PR's escalation comment.
+- **#182 (overlapping ATHENA runs):** a dedupe or schedule decision is the
+  owner's.
+- **Checkpoint growth:** this file is about 4,200 lines and grows every cycle.
+  An archival policy remains an open consideration.
+
+### Exact next safe action
+
+1. Reconcile live: `main` SHA, open PRs (#184, #181, #171), open issues, CI.
+2. No merge candidate is eligible without an owner decision: #184 is
+   gate-refused and owner-escalated; #181 is owner-escalated and conflicting;
+   #171 has no acceptable APOLLO verdict for its current SHA, and any rebase
+   changes its SHA and requires fresh APOLLO and THEMIS reviews.
+3. Owner-gated — do not start: #179, the THEMIS merge-authority line inside
+   #177, the stale checkpoint pointers in `AGENTS.md` and the ATHENA skill, and
+   #173.
+4. Eligible backlog work, touching no #178 surface: #188 (harden
+   `backend/tests/architecture/test_quality_gate.py`; declare `pyyaml` in the
+   `backend/pyproject.toml` dev extras) and the remaining #177 skill ports,
+   excluding the merge-authority line.
+5. This block's PR needs fresh APOLLO and THEMIS verdicts bound to its current
+   head before it can merge; earlier verdicts do not carry over a new commit.
+6. If no eligible unit is open beyond the items above, dispatch nothing and
+   record the idle outcome. Do not invent work to fill the slot.
+
+### Workspace assumptions
+
+- Agent server API `http://127.0.0.1:18000` (`AGENT_SERVER_URL`); session key in
+  `~/.openhands/agent-canvas/api-key.txt`.
+- `GITHUB_TOKEN` available; `gh` authenticated for
+  `anotherhale/str-ready-room`.
+- The checkout is grafted/shallow: `git diff main...<branch>` has no merge base;
+  use `gh pr diff` or an explicit fetched range.
+- Independent reviews run as separate agent-server conversations with the
+  `terminal`, `file_editor`, and `task_tracker` tools; prompts are staged under
+  `/tmp/athena-reviews/`.
 
 ## Current checkpoint (U41 — 2026-12-09T12:47Z, local 05:47 MST)
 

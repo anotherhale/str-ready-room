@@ -69,8 +69,8 @@ remediate the gap the gate found.
 
 ### Validation evidence
 
-- CI for `e5d5643`: run `48238003343` ("Backend tests and quality") was
-  **in_progress** at handoff — must be re-checked before any merge.
+- CI for `e5d5643`: run `48238003343` ("Backend tests and quality") — **success**
+  (confirmed 2026-12-09T06:04Z). PR #176 is `MERGEABLE`/`CLEAN`, not a draft.
 - Reviews of `abd91c9` are **invalidated** by the new head SHA (gate rule).
   Fresh APOLLO and THEMIS reports on `e5d5643` are required.
 

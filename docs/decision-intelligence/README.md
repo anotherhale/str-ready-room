@@ -128,10 +128,15 @@ accepted, deliberate behaviours:
   data-preserving, and a `CHECK` would reject existing legacy rows with a decided
   outcome and a `NULL` `chosen_value`, so enforcing it in the schema would
   require rewriting rows. The code boundary is the enforcement point.
-- **Closed-candidate membership is compositional.** The shared validator checks
-  presence and mutual exclusivity but not candidate membership; the only
-  production writer, `DecisionEvaluation.provenance()`, rejects an unoffered
-  choice.
+- **Closed-candidate membership is enforced at the write boundary.** Each choice
+  kind's fixed closed set lives once in `application/dto/decisioning.py`
+  (`CHOICE_CLOSED_SETS`), the single source of truth that `INTENT_CANDIDATES`
+  also reads. The shared validator rejects a decided choice whose `chosen_value`
+  is not a member of that set, at both `DecisionAuditRecord.create()` and
+  `append()`, so a directly constructed record cannot store free text. A choice
+  kind with no defined closed set fails closed (the row is rejected).
+  `DecisionEvaluation.provenance()` remains the production writer and keeps its
+  own check against the offered candidates.
 
 ## Context minimization
 

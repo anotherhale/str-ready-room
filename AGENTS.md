@@ -265,10 +265,12 @@ here. Keep this file current when a durable invariant or boundary changes.
   nothing to record.
   It stores no question text, raw context, withheld value, secret, or principal
   id. It does store what was chosen: `chosen_value` is the accepted option id for
-  a choice decision, validated against the request's closed candidate set and
-  never arbitrary provider text, and `score` is the provider-reported value for a
-  score decision, deliberately **uncalibrated**. Both are nullable additive
-  columns (migration v4); a v3 row adopts them as `NULL`. A decided choice
+  a choice decision, validated against the kind's closed candidate set (defined
+  once in `application/dto/decisioning.py`) and never arbitrary provider text;
+  the audit write boundary re-checks membership at `create` and `append`, and a
+  choice kind with no defined set fails closed. `score` is the provider-reported
+  value for a score decision, deliberately **uncalibrated**. Both are nullable
+  additive columns (migration v4); a v3 row adopts them as `NULL`. A decided choice
   decision records `chosen_value` and a decided score decision records `score`;
   an `ABSTAINED` or provider-error row records neither. A `NULL` score is
   distinguishable from a reported `0.0`. Appends are idempotent on `audit_id` and

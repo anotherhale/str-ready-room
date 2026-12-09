@@ -213,12 +213,17 @@ deliberate behaviours:
   outcome with a `NULL` `chosen_value`, so enforcing it in the schema would
   require rewriting rows. The code boundary is the enforcement point; the schema
   is not.
-- **Closed-candidate membership is compositional.** The shared validator checks
-  presence and mutual exclusivity at the write boundary but does not carry the
-  request's candidate set, so it cannot re-check membership on its own. The only
-  production writer is `DecisionEvaluation.provenance()`, which rejects a choice
-  that is not one of the offered candidates; that single writer keeps the
-  membership guarantee.
+- **Closed-candidate membership is enforced at the write boundary.** Each choice
+  kind's fixed closed set is defined once in `application/dto/decisioning.py`
+  (`CHOICE_CLOSED_SETS`), which is the single source of truth that
+  `INTENT_CANDIDATES` also reads. The shared validator checks that a decided
+  choice's `chosen_value` is a member of that set, so both
+  `DecisionAuditRecord.create()` and the repository's `append()` reject an
+  unoffered value; a directly constructed record cannot store free text. A choice
+  kind with **no** defined closed set fails closed — the row is rejected — so a
+  future kind cannot silently reintroduce an unbounded value.
+  `DecisionEvaluation.provenance()` remains the production writer and keeps its
+  own check against the request's offered candidates.
 
 **Audit-write failure semantics (design gate, Issue #166).** The decision and
 the audit outcome are reported separately. A failed append never changes the

@@ -16,7 +16,7 @@ from datetime import datetime
 
 from ...domain.decisioning.decision import DecisionKind, DecisionOutcome
 from ...domain.shared.errors import ValidationError
-from .decisioning import DecisionProvenance
+from .decisioning import DecisionProvenance, closed_candidates
 
 MAX_AUDIT_ID_CHARS = 64
 MAX_SQUADRON_ID_CHARS = 36
@@ -55,6 +55,19 @@ def validate_decision_audit_invariant(provenance: DecisionProvenance) -> None:
         if kind.is_choice:
             if provenance.chosen_value is None:
                 raise ValidationError("a decided choice evaluation must record chosen_value")
+            closed = closed_candidates(kind)
+            if closed is None:
+                # Fail closed: a choice kind with no application-defined closed
+                # set cannot prove the value is a bounded identifier, so a new
+                # row for it must not be persisted rather than store free text.
+                raise ValidationError(
+                    f"{kind.value} has no closed candidate set; refusing an unbounded chosen_value"
+                )
+            if provenance.chosen_value not in closed:
+                raise ValidationError(
+                    f"chosen_value {provenance.chosen_value!r} is not a member "
+                    f"of the closed set for {kind.value}"
+                )
             if provenance.score is not None:
                 raise ValidationError("a decided choice evaluation cannot carry a score")
         else:

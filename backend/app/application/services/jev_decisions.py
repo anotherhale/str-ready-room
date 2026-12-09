@@ -26,7 +26,7 @@ from ..dto.decision_audit import (
     AUDIT_FAILURE_NOT_CONFIGURED,
     AuditWriteResult,
 )
-from ..dto.decisioning import DecisionEvaluation, DecisionStatus
+from ..dto.decisioning import INTENT_CANDIDATES, DecisionEvaluation, DecisionStatus
 from ..dto.jev import IntentRouting
 from ..ports.clock import IdGenerator
 from ..ports.identity import AuthorizationPort
@@ -36,13 +36,6 @@ from .decision_service import DecisionService
 MAX_ROUTING_QUESTION_CHARS = 1_000
 
 INTENT_OVERVIEW = "overview"
-INTENT_CANDIDATES: tuple[str, ...] = (
-    "administrative_load",
-    "streamline",
-    "delegation",
-    "capacity",
-    INTENT_OVERVIEW,
-)
 
 #: Application-owned deterministic fallback.  It is deliberately simple and
 #: visible so a reviewer can see exactly what happens when no decision is made.

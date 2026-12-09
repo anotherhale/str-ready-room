@@ -29,6 +29,33 @@ MAX_POLICY_VERSION_CHARS = 120
 #: can never fail to persist on a width-enforcing dialect.
 MAX_CHOSEN_VALUE_CHARS = 120
 
+#: The fixed candidate set offered for intent routing.  This is the single
+#: canonical definition: the use case passes it to the provider and the audit
+#: write boundary re-checks membership against it.
+INTENT_CANDIDATES: tuple[str, ...] = (
+    "administrative_load",
+    "streamline",
+    "delegation",
+    "capacity",
+    "overview",
+)
+
+#: The closed candidate set for each choice decision kind that has a fixed set.
+#: A choice kind absent from this mapping has no fixed closed set, so the audit
+#: write boundary fails closed rather than persisting unbounded provider text.
+CHOICE_CLOSED_SETS: Mapping[DecisionKind, frozenset[str]] = {
+    DecisionKind.INTENT_ROUTING: frozenset(INTENT_CANDIDATES),
+}
+
+
+def closed_candidates(kind: DecisionKind) -> frozenset[str] | None:
+    """Return the fixed closed candidate set for a choice kind, or ``None``.
+
+    ``None`` means the kind has no application-defined closed set, so a decided
+    choice for it cannot be audited without risking free-text ``chosen_value``.
+    """
+    return CHOICE_CLOSED_SETS.get(kind)
+
 
 @dataclass(frozen=True, slots=True)
 class DecisionPolicy:
@@ -282,12 +309,15 @@ class DecisionStatus:
 
 
 __all__ = [
+    "CHOICE_CLOSED_SETS",
     "DEFAULT_MIN_CONFIDENCE",
     "DEFAULT_POLICY_VERSION",
+    "INTENT_CANDIDATES",
     "MAX_CHOSEN_VALUE_CHARS",
     "MAX_POLICY_VERSION_CHARS",
     "DecisionEvaluation",
     "DecisionPolicy",
     "DecisionProvenance",
     "DecisionStatus",
+    "closed_candidates",
 ]

@@ -56,10 +56,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   issue and PR state changes, decisions, holds, and next actions. It does not
   enumerate mutable sets (open PRs, branches, issue counts) and does not restate
   a number that a later commit can change. Mutable state is reconciled against
-  live GitHub, as step 3 of "How to resume" requires.
-- **Concurrency:** no competing ATHENA writer was detected at run start; this
-  was the only ATHENA automation conversation running. Overlapping runs remain
-  open as **#182**.
+  live GitHub, as step 3 of "How to resume" requires. The one local-only element
+  it keeps is the "Workspace assumptions" section the ATHENA skill requires,
+  framed as assumptions about this run's workspace rather than as verified fact.
+  It records no run identity, concurrency, or elapsed-time claim.
 
 ### Holds (do not start without an owner decision)
 
@@ -68,7 +68,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **#191** - whether a checkpoint block may assert local-only operational facts
   (run identity, concurrency, wall clock) that a GitHub-only verifier cannot
   confirm. This block is written to the conservative reading: it asserts none of
-  them beyond the writing timestamp above.
+  them, beyond the writing timestamp above and the explicitly-labelled workspace
+  assumptions the skill requires.
 - **#173 / #184** - decision-audit follow-up and its PR, waiting on the owner
   A/B/C/D decision; do not start a fourth remediation cycle.
 - **#182** - overlapping ATHENA runs and the duplicate-coordinator guard.

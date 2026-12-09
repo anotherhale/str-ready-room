@@ -86,6 +86,14 @@ verdicts above are void for any other SHA.
 - B1/B2 were escalated to the owner at 01:30Z (Issue #166 + PR #170). As of
   02:26Z there is **no owner reply** (Issue #166 comments unchanged since
   01:30:03Z; no human comment on PR #170 afterwards).
+- Two further owner-scope items the peer ATHENA run recorded alongside B1/B2
+  (Issue #166 comment `7538098218`, 02:23:08Z — the single authoritative status
+  comment there; a duplicate from this run at 02:22:59Z was deleted):
+  - **M1 — retention.** Append-only audit with unbounded retention and no
+    in-product purge caller. Ratify as-is, or authorize a retention route/job.
+  - **M2 — PostgreSQL evidence.** Cross-dialect evidence is produced
+    out-of-band at review time, not by a CI job with a driver dependency.
+    Ratify as-is, or authorize the CI job.
 - PR #170 must **not** be merged: merging is an owner action, and B1/B2 are
   unanswered. Nothing else is outstanding on the code side.
 

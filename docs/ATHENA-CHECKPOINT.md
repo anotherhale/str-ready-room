@@ -91,6 +91,9 @@ pointers, and next actions.
 
 ### Exact next safe action
 
+0. If this block is not yet on `main`, the checkpoint branch's PR needs fresh
+   APOLLO and THEMIS reviews bound to its current head before it can merge;
+   earlier verdicts do not carry over a new commit.
 1. Reconcile live: `main` SHA, open PRs (#184, #181, #171), open issues, CI.
 2. No merge candidate remains without an owner decision: #184 is gate-refused
    and owner-escalated; #181 is owner-escalated and conflicting; #171 is

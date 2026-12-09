@@ -1,0 +1,44 @@
+{
+  "run_id": "20261202T1900Z-b7c2",
+  "session": 21,
+  "ticket": 17,
+  "ticket_title": "P1-02: Teams/departments and duty positions with current holder",
+  "run_status": "VALIDATING",
+  "branch": "wingman/issue-17/teams-duty-positions",
+  "base_branch": "wingman/issue-16/squadron-aggregate",
+  "started_at": "2026-12-02T19:00:00Z",
+  "attempt_number": 1,
+  "claim_epoch": null,
+  "claim_status": "NOT_REGISTERED",
+  "claim_note": "coordination CLI hung on GitHub ref I/O in this environment; no competing claim or branch observed on #17 before writing",
+  "delivered": [
+    "app/domain/squadron/teams.py: Team, TeamMembership, DutyPosition, DutyPositionAssignment; assign/end_assignment/current_holder/holder_history/is_vacant",
+    "app/domain/squadron/__init__.py: exports for the new teams/duty-position API",
+    "tests/unit/domain/test_squadron_teams.py: 19 tests covering intervals, overlap rejection, handover, history, vacancy"
+  ],
+  "invariants": [
+    "assignments are half-open [started_at, ended_at); a seamless handover at T is not an overlap",
+    "any assignment covering an already-held instant is rejected (overlapping_duty_assignment)",
+    "a duty position outlives its holder; current_holder(at) answers historical lookups",
+    "team membership is separate from squadron membership"
+  ],
+  "validation": {
+    "teams_unit_tests": "19 passed",
+    "full_backend_suite_with_138": "269 passed (exit 0)",
+    "ruff_check": "All checks passed",
+    "mypy_app": "Success: no issues found in 88 source files",
+    "mypy_new_test_file": "Success: no issues found in 1 source file",
+    "mypy_tests_tree": "15 pre-existing errors in test_task_entity.py and test_recurrence.py, addressed by #142/PR #143; not caused by this change",
+    "baseline_note": "without #138 applied the integration suite is red on main (InMemoryMailboxProvider missing purge, #137)"
+  },
+  "pr": "#154",
+  "pr_base": "wingman/issue-16/squadron-aggregate",
+  "next_recommended_ticket": 51,
+  "alternative_next_tickets": [19, 20],
+  "unblocked_by_this_run": [
+    "#19 (recurrence routing to duty positions): dependency #17 now has a validated implementation (PR #154); #18 also validated (PR #148)",
+    "#20 (persistence of teams/duty positions): dependency #17 validated; #7 merged; #16 validated (PR #141)"
+  ],
+  "incidents": [],
+  "release_note": "claim not registered (CLI unreachable); #17 implementation complete and validated, merge pending after #141"
+}

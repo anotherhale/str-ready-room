@@ -74,8 +74,49 @@ MIGRATIONS: tuple[Migration, ...] = (
 )
 
 
+class MigrationSchemaMismatchError(RuntimeError):
+    """An adopted pre-existing table does not match the expected schema.
+
+    Raised before the version is ledgered so a deployment fails closed rather
+    than recording a schema step it did not actually complete.
+    """
+
+
 def _ensure_ledger(engine: Engine) -> None:
     cast(Table, SchemaMigrationRow.__table__).create(engine, checkfirst=True)
+
+
+def _verify_adopted_table(connection: Connection, table: Table) -> None:
+    """Require an adopted table to carry every column at a usable width.
+
+    ``Table.create(checkfirst=True)`` silently accepts an existing table, so an
+    older or partial schema would otherwise be ledgered as migrated while
+    missing columns or truncating values. Read-only check; raises instead of
+    altering data.
+    """
+    actual = {column["name"]: column for column in inspect(connection).get_columns(table.name)}
+    problems: list[str] = []
+    for column in table.columns:
+        found = actual.get(column.name)
+        if found is None:
+            problems.append(f"missing column {column.name}")
+            continue
+        expected_length = getattr(column.type, "length", None)
+        actual_length = getattr(found["type"], "length", None)
+        if (
+            expected_length is not None
+            and actual_length is not None
+            and actual_length < expected_length
+        ):
+            problems.append(
+                f"column {column.name} accepts {actual_length} characters but needs {expected_length}"
+            )
+    if problems:
+        raise MigrationSchemaMismatchError(
+            f"cannot adopt existing table {table.name!r}: "
+            + "; ".join(problems)
+            + ". Reconcile the table (or add a forward migration) before this version can be recorded."
+        )
 
 
 def _apply_columns(connection: Connection, columns: tuple[tuple[str, str, str], ...]) -> list[str]:
@@ -113,6 +154,8 @@ def run_additive_migrations(engine: Engine) -> list[str]:
             changed.extend(_apply_columns(connection, migration.columns))
             for table in migration.tables:
                 existed = inspect(connection).has_table(table.name)
+                if existed:
+                    _verify_adopted_table(connection, table)
                 table.create(connection, checkfirst=True)
                 if not existed:
                     changed.append(f"table {table.name}")

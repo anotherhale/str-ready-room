@@ -8,9 +8,14 @@ from __future__ import annotations
 
 from datetime import datetime
 
+import pytest
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.schema import CreateTable
 
-from app.adapters.persistence.sqlalchemy.migrations import run_additive_migrations
+from app.adapters.persistence.sqlalchemy.migrations import (
+    MigrationSchemaMismatchError,
+    run_additive_migrations,
+)
 from app.adapters.persistence.sqlalchemy.models import DecisionAuditRow
 
 
@@ -126,3 +131,34 @@ def test_migration_ledger_records_each_step_once(database_url) -> None:
         ).all()
     assert [row[0] for row in rows] == [1, 2, 3]
     assert rows[2][1] == "Create the append-only decision audit record table"
+
+
+def test_adoption_of_a_partial_table_fails_closed(database_url) -> None:
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE decision_audit_records ("
+                "audit_id VARCHAR(64) PRIMARY KEY, squadron_id VARCHAR(36) NOT NULL)"
+            )
+        )
+
+    with pytest.raises(MigrationSchemaMismatchError, match="missing column policy_version"):
+        run_additive_migrations(engine)
+
+    # The incompatible step must not be ledgered, so a fixed table can still migrate.
+    assert 3 not in _ledger_versions(engine)
+
+
+def test_adoption_of_a_narrow_table_fails_closed(database_url) -> None:
+    engine = create_engine(database_url)
+    ddl = str(CreateTable(DecisionAuditRow.__table__).compile(engine))
+    ddl = ddl.replace("policy_version VARCHAR(120)", "policy_version VARCHAR(32)")
+    assert "policy_version VARCHAR(32)" in ddl
+    with engine.begin() as connection:
+        connection.execute(text(ddl))
+
+    with pytest.raises(MigrationSchemaMismatchError, match="policy_version"):
+        run_additive_migrations(engine)
+
+    assert 3 not in _ledger_versions(engine)

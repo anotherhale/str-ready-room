@@ -79,12 +79,13 @@ pointers, and next actions.
   edited or merged by ATHENA, and no run may treat any of them as an ungated
   engineering surface. Unanswered.
 - **Reaching a #178 surface:** #179 (frontend CI, required-check precision,
-  merge-gate text, three-document exclusion-list parity) and #177
-  (`.agents/skills/**` porting, which rewrites the `athena-coordination`
-  merge-gate text) both touch one. Not #178-gated, but blocked: #173, already
-  implemented by the gate-refused PR #184. #188 (quality-gate guard hardening)
-  touches `backend/tests/architecture/test_quality_gate.py` only, so it is
-  eligible backlog work, not owner-gated.
+  merge-gate text, three-document exclusion-list parity) touches
+  `.github/workflows/**` and the architecture document, so it waits on #178.
+  Blocked on an owner decision: #173, already implemented by the gate-refused
+  PR #184. Eligible backlog work, touching no #178 surface: #177 (ports the
+  seven skills other than `athena-coordination`) and #188 (hardens the
+  quality-gate guard in `backend/tests/architecture/test_quality_gate.py` and
+  declares `pyyaml` in the `backend/pyproject.toml` dev extras).
 - **#182 (overlapping ATHENA runs):** the 12:31Z slot started three automations
   (see Concurrency). A dedupe or schedule decision is the owner's.
 
@@ -96,8 +97,8 @@ pointers, and next actions.
    mergeable but has no acceptable APOLLO verdict for its current SHA (its last
    verification was `VERIFIED_WITH_GAPS`), and any rebase changes its SHA and
    requires fresh APOLLO and THEMIS reviews.
-3. Owner-gated — do not start: #179 and #177, which reach #178 surfaces, and
-   #173, which is already implemented by the gate-refused PR #184. #188 is
+3. Owner-gated — do not start: #179, which reaches #178 surfaces, and #173,
+   which is already implemented by the gate-refused PR #184. #177 and #188 are
    eligible but lower priority than the open gate work.
 4. If no eligible unit is open beyond the items above, dispatch nothing. Spend
    the run on reconciliation, review of a PR already under gate, or an

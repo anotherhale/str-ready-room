@@ -27,13 +27,14 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 - **Timestamp:** 2026-12-09T14:12Z (local 07:12 MST). **`main` SHA:**
   `b9b39fdba5df7813d669990d14f706317c169740` (merge commit of PR #189).
-- **Active run:** ATHENA scheduled run 2026-12-09T14:01Z, unit U42,
-  conversation `a7e1ea5d-ff82-4431-9762-d54b35831d39`, workspace
-  `.../automation-runs/c78676ec-729f-4a06-8d30-ca64a538d141/str-ready-room`.
-- **Concurrency (local observation, not GitHub-verifiable):** three automations
-  started in the 14:01Z slot — this ATHENA run, `5f4467af` (Orynth), and
-  `a29da366` (ICS). Exactly one ATHENA conversation was in `running` state; no
-  competing ATHENA writer was observed in this slot.
+- **Active run:** ATHENA scheduled run 2026-12-09T14:01Z, unit U42. Run identity
+  (conversation and workspace ids) is held in the local automation run record for
+  that slot; it is not asserted here because no GitHub-based reviewer can verify
+  it (see "Gate outcome for this block's own PR").
+- **Concurrency:** one ATHENA conversation was active in the 14:01Z slot; two
+  other automations in the slot (Orynth, ICS) were not ATHENA. This is a local
+  observation from the agent-server store, not a GitHub-verifiable fact, and it
+  is recorded as an observation rather than as evidence.
 - **Merged this run:** PR #189 (docs-only, `docs/ATHENA-CHECKPOINT.md`,
   +101/−7), head `e7c056ac0eeac9bae0303f58e54e52f630c88784`, merged
   2026-12-09T14:10:40Z, merge commit `b9b39fd…`, head branch
@@ -94,8 +95,30 @@ rewritten. This scoping supersedes the unqualified phrasing inside the U41 block
   owner decision recorded in that PR's escalation comment.
 - **#182 (overlapping ATHENA runs):** a dedupe or schedule decision is the
   owner's.
-- **Checkpoint growth:** this file is about 4,200 lines and grows every cycle.
-  An archival policy remains an open consideration.
+- **Checkpoint growth:** this file is 4,328 lines at commit `8c15e6e`. An
+  archival policy remains an open consideration.
+
+### Gate outcome for this block's own PR (PR #190)
+
+- **Head reviewed:** `8c15e6e869973bb833de4474f0ba41463e3bfc97`.
+- **APOLLO:** `VERIFIED_WITH_GAPS`. All six acceptance criteria passed, but the
+  report withholds `VERIFIED` because the block recorded local-only operational
+  facts — run/conversation ids, the concurrency note, and a self-reported clock
+  reading — that no GitHub-based reviewer can confirm.
+- **THEMIS:** `APPROVE_WITH_NOTES`, no blocking finding, no note imposing an
+  unmet condition.
+- **Decision: no merge.** `VERIFIED_WITH_GAPS` is never acceptance under the
+  verdict adapter, so condition 3 fails. The head also moved after review when
+  this section was added, which invalidates both reports for merge purposes
+  regardless.
+- **Structural finding, escalated to the owner as issue #191.** A checkpoint that
+  records its own run identity cannot satisfy an independent verifier that only
+  reads GitHub. This has now blocked PR #184 and PR #190, so it is a standing
+  conflict between the checkpoint's recovery purpose and the verification
+  standard, not a one-off defect. The remedy applied in this revision is to stop
+  asserting local-only facts and point at the local run record instead. Whether
+  the checkpoint may cite local observations at all is the owner decision
+  requested in #191.
 
 ### Exact next safe action
 
@@ -111,8 +134,11 @@ rewritten. This scoping supersedes the unqualified phrasing inside the U41 block
    `backend/tests/architecture/test_quality_gate.py`; declare `pyyaml` in the
    `backend/pyproject.toml` dev extras) and the remaining #177 skill ports,
    excluding the merge-authority line.
-5. This block's PR needs fresh APOLLO and THEMIS verdicts bound to its current
-   head before it can merge; earlier verdicts do not carry over a new commit.
+5. PR #190 (this block) is unmerged. Its reviews bound to `8c15e6e` are spent:
+   APOLLO `VERIFIED_WITH_GAPS` fails condition 3, and this revision moved the
+   head. The local-observation assertions have been removed, so the remaining
+   content is GitHub-derivable; obtain fresh APOLLO and THEMIS verdicts on the
+   new head before merging, or hold the PR until #191 is ruled on.
 6. If no eligible unit is open beyond the items above, dispatch nothing and
    record the idle outcome. Do not invent work to fill the slot.
 

@@ -5,15 +5,92 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U42 block is current**; every block
-   below it is history. `main` (`b9b39fd`, merge of PR #189) carries the
-   checkpoint up to **U41**. The U42 block is carried on branch
-   `athena/checkpoint-u42`; read that copy for it. PR #181 carries a longer U30
+1. Read this checkpoint completely. The **U43 block is current**; every block
+   below it is history. `main` (`e028c616`, merge of PR #190) carries the
+   checkpoint up to **U42**. The U43 block is carried on branch
+   `athena/checkpoint-u43`; read that copy for it. PR #181 carries a longer U30
    narrative and is owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the U42 block's "Exact next safe action". Do not restart
+4. Continue from the U43 block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U43 — 2026-12-09T14:59Z)
+
+> **Writer note.** Additive. Records the U43 reconciliation, the merge of the
+> checkpoint PR #190 under the nine-condition gate, and post-merge
+> verification. No code, CI, gate, or authority change. Facts and pointers
+> only; per-SHA evidence stays in the PR #190 comment log this block points at.
+
+### State
+
+- **Timestamp:** 2026-12-09T14:59Z. **`main` SHA:**
+  `e028c616bf5ee0d5c80ef5e8438f5f8b2bb2b8c0` (merge commit of PR #190).
+- **Merged this run:** PR #190 (docs-only, `docs/ATHENA-CHECKPOINT.md`,
+  +151/−5), head `181a7a5b8af94861437830cd79c2f679a614fc4e`, merged
+  2026-12-09T14:58:33Z, merge commit `e028c616…`, head branch
+  `athena/checkpoint-u42` auto-deleted (404). The change was additive: the U42
+  block was inserted and the "How to resume" pointer repointed; U41 and every
+  earlier block were unchanged.
+- **Gate evidence (PR #190):** APOLLO `VERIFIED`
+  (comment `7554991707`, 14:52:14Z) and THEMIS `APPROVE_WITH_NOTES`
+  (comment `7555051559`, 14:54:03Z), both bound to reviewed SHA
+  `181a7a5b8af94861437830cd79c2f679a614fc4e`. THEMIS recorded "Blocking
+  conditions / required changes: None"; F1–F4 and N1 were declared non-blocking.
+  The gate record is comment `7555196648`.
+- **Post-merge CI:** none required. `backend-ci.yml` is the only workflow and is
+  path-filtered to `backend/**` and itself; 0 workflow runs, 0 check-runs, and 0
+  commit statuses for `e028c616…` — the expected docs-only outcome, not a
+  missing run.
+- **Reconciliation at 14:59Z:** 104 open issues, 3 open PRs. `main` advanced
+  only through the PR #190 merge; no other writer committed to the repository.
+- **Open PRs:** #184 (#173 decision audit) head `9b8c9ec6…`, gate refused on
+  condition 3 (two independent `VERIFIED_WITH_GAPS`); #181 head `905aeb97…`,
+  previously `CONFLICTING`, mergeable state `UNKNOWN` at read time; #171 head
+  `e5639b8e…`, latest APOLLO `VERIFIED_WITH_GAPS`.
+
+### Nits carried forward (non-blocking, not merged as fixes)
+
+Both reviewers flagged the U42 block's own revision stamps as forward-dated
+(APOLLO: "minor accuracy nit"; THEMIS F1: header `14:33Z` vs body `14:52Z`
+against a `14:45:31Z` commit). THEMIS F2 (the Concurrency bullet's local-only
+sentence missing from the derivability exclusion list), F3 (the block narrating
+its own revision rounds), F4 (active-run identity deferred to a local record) and
+N1 (credential-location references, no secret value) were also non-blocking.
+This block uses observed timestamps only; it does not repeat the forward-dating.
+
+### Owner-gated items (do not start without an owner decision)
+
+- **#178** — authority-surface carve-out for the coordinator's own merge
+  authority. Carve-out surfaces recorded in the U42 block.
+- **#182** — overlapping scheduled runs in the same slot.
+- **#191** — durable local run record (run identity, concurrency evidence).
+
+### Exact next safe action
+
+1. Reconcile live GitHub state against this block before any dispatch.
+2. **#184** is the highest-priority unblocked item but is *not* merge-eligible:
+   two independent APOLLO `VERIFIED_WITH_GAPS` reports on head `9b8c9ec6…`.
+   Resolve every gap, push a new head, and obtain fresh APOLLO and THEMIS
+   evidence for that SHA; never reuse the old verdicts.
+3. **#171** likewise carries `VERIFIED_WITH_GAPS` and closes only with a fresh
+   verified SHA. **#181** is `CONFLICTING` and owner-escalated; re-read its
+   comment log before touching it.
+4. Do not dispatch #178, #182, or #191 without an owner decision.
+
+### Workspace assumptions
+
+- Agent server API `http://127.0.0.1:18000` (`AGENT_SERVER_URL`); session key in
+  `~/.openhands/agent-canvas/api-key.txt`.
+- `gh` authenticated for `anotherhale/str-ready-room`; the coordinator's shell
+  may hold `GITHUB_TOKEN` unset while `gh` uses `~/.config/gh/hosts.yml`, so
+  prefer `gh` over raw token use.
+- The coordinator's automation checkout is a grafted/shallow clone;
+  `git diff main...<branch>` can fail for want of a merge base. Use `gh pr diff`
+  or an explicit fetched range there.
+- Independent reviews run as separate agent-server conversations with the
+  `terminal`, `file_editor`, and `task_tracker` tools; each prompt is staged in a
+  local file for the run that dispatches it.
 
 ## Current checkpoint (U42 — 2026-12-09T14:12Z, rev. 2026-12-09T14:33Z)
 

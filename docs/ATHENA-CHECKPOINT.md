@@ -11,7 +11,142 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
-## Current checkpoint (U11 — 2026-12-09T00:50Z, run `88db9c0a`)
+## Current checkpoint (U12 — 2026-12-09T01:30Z, run `9c81b89e`)
+
+> **Writer note.** Written by run `9c81b89e`. The PREVIOUS block (U11) is retained
+> unmodified below. Read this block, then U11, then stop: everything older is
+> superseded. Treat commit order as authoritative over the labels.
+
+- **Timestamp:** 2026-12-09T01:30Z, unit U12.
+- **main SHA:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged; PR #167
+  merged, Pantheon skills present on `main`).
+- **Active branch / PR:** `feat/166-decision-audit-provenance` → **PR #170**,
+  head **`5c219c0de9099ecd029c3db50f5de6b66af7bee0`** (non-draft). Base `main`
+  confirmed ancestor. Head advanced `a5ef268` → `3ccef87` → `5c219c0`. Every
+  APOLLO/THEMIS artifact naming `19b5dd5`, `8ee12b1`, `e96cf575`, or `a5ef268`
+  is **void** for this SHA.
+- **Current issue / task:** Issue #166 (durable decision provenance), unit U12.
+- **Checkpoint PR:** #168 (this file), branch `athena/checkpoint-init`.
+
+### What U12 did
+
+1. `3ccef87` `fix(166): bound policy version and report audit state honestly`
+   - `MAX_POLICY_VERSION_CHARS = 120` enforced by `DecisionPolicy.__post_init__`;
+     `Settings.decision_policy_version` bounded 1-120, so a configured version can
+     always be persisted (THEMIS M3 / condition 3, partially closed: no PG run and
+     no v4 widening; v3 is unmerged and cannot predate itself, so widening is dead
+     code today).
+   - `JevDecisionService` reports `audit: null` (no attempt) when
+     `provider_name == "none"`, and `audit_not_configured` only when an evaluation
+     could not be recorded (THEMIS M4 / condition 4, closed).
+   - "submitted for append" wording in ADR-013, `AGENTS.md`,
+     `docs/decision-intelligence/README.md`, `AUDIT-WRITE-FAILURE-SEMANTICS.md`;
+     `AUDIT_FAILURE_NOT_CONFIGURED` documented (THEMIS M5 / condition 5, closed).
+   - `test_purge_logs_the_removed_count_only` (caplog) and
+     `test_stored_row_has_no_question_principal_or_secret` (queries
+     `decision_audit_records`) added (condition 8, closed).
+2. `5c219c0` `chore(166): drop the local uv.lock from the PR` — CI installs with
+   pip; nothing reads a uv lock. Closes the `uv.lock` scope-creep minor.
+3. PR #170 body refreshed to `5c219c0` (evidence, remediation table, review
+   status, known gaps).
+4. Fresh independent reviewers dispatched at `5c219c0` (both `running` at write
+   time, Agent Canvas backend `http://localhost:8000`):
+   - THEMIS conversation `86db350d-31da-4cab-a789-bb4298e9fa2a`
+   - APOLLO conversation `81d65679-71a4-4dce-9ab5-10e54c3ca584`
+   Both are read-only by instruction; neither may comment, commit, or merge.
+
+### Validation evidence (ATHENA's own execution, NOT independent)
+
+At `5c219c0`, in `backend/`:
+
+```
+python -m pytest -q --junitxml=/tmp/u12.xml   # 487 tests, 0 failures, 0 errors, 0 skipped
+python -m pytest tests/architecture -q         # 19 passed
+python -m ruff check app tests                 # All checks passed!
+python -m mypy app                             # Success: no issues found in 116 source files
+```
+
+CI `Backend tests and quality` on `5c219c0`: **success** (run `48203542962`).
+`3ccef879` also passed (run `48202555318`).
+
+### GitHub state
+
+- PR #170 comment `#issuecomment-7536882124` — U12 remediation report at
+  `5c219c0` (newest PR comment; everything older is superseded).
+- Issue #166 remains **OPEN**; it must not be closed until the implementing PR
+  merges *and* is verified.
+- PR #169 `CLOSED` unmerged (do not revive). PR #168 open (this checkpoint).
+
+### THEMIS / APOLLO state
+
+- THEMIS `BLOCKED` at `a5ef268` (`#issuecomment` posted 2026-12-09T01:06:39Z,
+  reviewer run `86db350d`'s predecessor): **no verified code defect**; blocked by
+  two owner decisions (B1 strict/fail-closed policy, B2 chosen intent/score) plus
+  M1 (retention has no caller), M2 (no PostgreSQL), M3-M5 (now remediated).
+- APOLLO `PASS` at `a5ef268` (comment 2026-12-09T00:52:53Z) — void for `5c219c0`.
+- Fresh verdicts at `5c219c0` are **pending**; the next run must collect them from
+  the two conversation IDs above and post each verdict verbatim, SHA-bound.
+
+### Known blockers
+
+1. **Owner decision B1:** accept best-effort audit policy in writing, or authorize
+   strict/fail-closed mode. THEMIS states the implementer must not choose.
+2. **Owner decision B2:** accept the chosen intent/score gap as follow-up, or
+   expand the contract so the winning intent is persisted.
+3. **M1:** accept unbounded retention, or authorize an operational retention path
+   (route, CLI, or schedule).
+4. **M2:** accept SQLite-only execution, or authorize a PostgreSQL CI job (adds a
+   driver dependency and a service container).
+5. Remaining minors (all disclosed, none a correctness/security defect): sync
+   append not bounded by `timeout_seconds`; read errors not translated to
+   `PersistenceError`; unsalted `context_hash`; redundant single-column
+   `squadron_id` index; `get_roster().first()` nondeterminism; `migrations.py`
+   log message; no demo-reset survival test; `get_by_id` has no route.
+
+### Next eligible backlog item
+
+Issue #166 (this PR) until it merges and is verified. Do **not** start downstream
+work against unmerged #166 interfaces. After #170 merges, reconcile the full
+backlog per directive §6: dependencies → security/correctness → foundational
+domain/architecture → unblocking work → product capability → quality →
+docs. Known open candidates observed: #157 (WINGMAN per-run execution logs), #142
+(type-check the test tree, in progress), #127 (concurrency validation), #128
+(WINGMAN staggered starts, blocked). Verify dependencies and ownership before
+selecting any.
+
+### Exact next safe action
+
+1. Read this block, then U11. Check PR #170 / #168 and Issue #166 for comments
+   newer than `#issuecomment-7536882124`; if another run updated within ~5 min,
+   verify only — do not open a second unit.
+2. Collect the THEMIS (`86db350d…`) and APOLLO (`81d65679…`) results at
+   `5c219c0` via `GET /api/conversations/<id>`; if either `error`/`stuck`, re-dispatch
+   with the same prompt and record why.
+3. Post each verdict verbatim, SHA-bound, on PR #170. A verdict applies only to
+   `5c219c0`; any new commit needs a fresh review.
+4. If THEMIS returns `APPROVE_WITH_NOTES`, confirm every required condition is
+   discharged and report merge readiness to the owner **without merging**. If it
+   returns `BLOCKED` on B1/B2 only, escalate to the owner and stop code work on
+   #170.
+5. Never merge, deploy, alter protections, touch secrets, or push to `main`.
+
+### Environment assumptions
+
+- Working clone: `/tmp/athena-u13` (backend at `/tmp/athena-u13/backend`).
+- Checkpoint worktree: `/tmp/athena-ckpt-u12`.
+- Delegated reviewer worktrees: `/tmp/themis-u12`, `/tmp/apollo-u12`.
+- Agent Canvas backend `http://localhost:8000` (probed; 8001 is closed), key at
+  `~/.openhands/agent-canvas/api-key.txt`.
+- CI uses pip; local verification used the configured Python (3.13) with ruff
+  0.17.6 and mypy 2.4.1.
+
+### Coordination hazard (carried from U11)
+
+Concurrent coordinator runs may overlap despite the 30-minute cadence. On entry:
+read the newest checkpoint **and** the newest issue/PR comments, refuse to start a
+second unit if another run wrote within ~5 min, and never force-push a checkpoint.
+
+## Previous checkpoint (U11 — superseded by U12, run `88db9c0a`)
 
 > **Writer note.** Written by run `88db9c0a`, committed on top of U10's `fc697d7`,
 > so this is the newest block by commit order. U10's block is retained unmodified

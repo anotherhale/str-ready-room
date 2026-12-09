@@ -7,10 +7,117 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U18 block is current**; every block below it is history.
+   anything else. The **U19 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U19 — 2026-12-09T02:55Z, scheduled ATHENA run)
+
+> **Writer note.** Written by the scheduled ATHENA run that started
+> 2026-12-08T19:31Z local (America/Denver). Supersedes U18; U18 and earlier
+> blocks are retained unmodified below as history. Read this block, then stop.
+
+- **Timestamp:** 2026-12-09T02:55Z, unit U19.
+- **main SHA:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged; PR #167
+  merge commit, nine skills + catalog present).
+- **Active branch / PR:** `feat/166-decision-audit-provenance` → **PR #170**,
+  head **`45679837d9f14bc1c0a9edba1754b6ab775aadc1`** — `OPEN`, non-draft,
+  `MERGEABLE`, `mergeStateStatus: CLEAN`. CI `Backend tests and quality`:
+  **pass** on this head (run `48210273603`).
+- **Current issue / task:** Issue #166 (durable decision provenance), unit U19.
+- **Checkpoint PR:** #168, branch `athena/checkpoint-init` (this file).
+
+### What U19 did
+
+1. **Reconciled real state, no code change.** `main` unchanged at `dd46db9`;
+   no new commits on any ATHENA branch; PR #170 head unchanged at `4567983`
+   with CI green; PR #168 head unchanged at `dbbfa8f` (`CLEAN`, docs-only).
+2. **Confirmed no owner reply.** Issue #166 and PR #170 comments are unchanged
+   since `2026-12-09T02:23Z`; every comment is AI-authored by OpenHands/ATHENA
+   on behalf of @anotherhale. **B1, B2, M1, M2 remain unanswered.** No
+   re-escalation posted this run to avoid duplicate-comment spam; the single
+   authoritative escalation already exists (Issue #166 comment `7538098218`).
+3. **Confirmed the coordinator configuration** (initialization deliverables 1–7
+   are satisfied by prior runs; see "Coordinator configuration" below).
+4. **Selected the next eligible backlog item: Issue #157** (per-run execution
+   logs + generated `EXECUTION_LOG.md` index). Rationale and plan recorded in
+   "Next eligible backlog item" below. Not started this run — the unit budget
+   is reserved for reconciliation, checkpoint, and handoff.
+5. **Backlog sweep result:** the open backlog is overwhelmingly `blocked` on
+   the WINGMAN multi-session coordination chain (#121 → #123/#124/#125/#126)
+   and on unmerged ADR PRs (#10/#12/#13). "Ready" items #10/#12/#13 and
+   in-progress #17/#18/#142 already have open PRs owned by other work
+   (#136/#147/#150/#155/#149/#143). #166 is implemented and owner-blocked.
+   #113 is an owner/official confirmation question, not agent-implementable.
+   #157 is the only unblocked, unowned, bounded implementation item.
+
+### Coordinator configuration (unchanged this run; verified)
+
+- **Automation:** `🏛️ATHENA Automation` `d08f2cc2-60c6-401e-b3f3-d89a58a15df2`,
+  **enabled**, cron `*/30 * * * *`, `timeout=1800`s, prompt 13,971 chars.
+- **Duplicate:** `🧑‍✈️WINGMAN Automation` `62f80fd6-…` remains **INACTIVE**.
+  Do not re-enable without an owner decision — it is byte-identical to ATHENA.
+- **Other enabled automations (not coordinators, do not touch):** `🙌 OH
+  Cleanup`, `📝ICS`, `🧬Orynth`.
+- **API endpoints:** agent-server `AGENT_SERVER_URL=http://127.0.0.1:18000`;
+  automation API `http://localhost:18001` (also proxied on `:8000`).
+- **Checkpoint location:** `docs/ATHENA-CHECKPOINT.md` on
+  `athena/checkpoint-init` (PR #168). Not on `main` until the owner merges it.
+
+### Next eligible backlog item — Issue #157
+
+`WINGMAN: per-run execution logs with an indexed EXECUTION_LOG.md (remainder of
+#126)`. Unblocked; no open PR; does not touch the #170 diff.
+
+**Scope (from the issue):**
+- New create-only per-run files `docs/WINGMAN/logs/<RUN_ID>.md`.
+- `python3 -m wingman.coordination index` additionally regenerates
+  `docs/WINGMAN/EXECUTION_LOG.md` as an index of those files plus the existing
+  archive section; it must not drop historical entries.
+- Document precedence: per-run logs are the record; the index is derived.
+
+**Implementation plan (for the next unit):**
+1. Read `scripts/wingman/coordination.py` (`render_index` at ~L1232, `index`
+   handler at ~L1457) and `scripts/wingman/tests/test_coordination.py`.
+2. Add `render_execution_log_index()` that scans `docs/WINGMAN/logs/*.md`
+   deterministically (sorted by run id) and renders a stable index.
+3. Preserve the current 32 KB `EXECUTION_LOG.md` verbatim as the archive
+   (either keep it in place and prepend a generated index section, or move it
+   to `EXECUTION_LOG_ARCHIVE.md` — choose the smaller, reviewable diff).
+4. Wire the `index` command to write both `RUNS.md` and `EXECUTION_LOG.md`.
+5. Tests: two concurrent per-run appends do not conflict; running `index`
+   twice yields no diff; historical content is preserved.
+6. Validate: `python3 -m pytest scripts/wingman/tests -q`; run `index` twice
+   and `git diff --exit-code`.
+7. Open a focused PR for #157. No changes to PR #170's branch.
+
+**Branch name to use:** `athena/issue-157-execution-log-index`.
+
+### Exact next safe action (start here next run)
+
+1. Re-check for an owner reply on Issue #166 / PR #170 answering **B1** and
+   **B2** (and the M1/M2 ratification notes).
+2. **If both are ratified as-is:** request one short confirmation THEMIS review
+   at `4567983` (no code change) and report merge readiness to the owner. Do
+   **not** merge.
+3. **If either decision changes the contract:** open a new bounded unit,
+   implement it, then obtain a **fresh** APOLLO + THEMIS pair on the new SHA.
+   Changing PR #170's SHA voids every existing verdict.
+4. **If still no reply:** keep #170 parked as awaiting-owner and execute the
+   Issue #157 plan above as the next 20–25-minute unit.
+5. Keep this checkpoint current on `athena/checkpoint-init`; never force-push
+   and never put the checkpoint on PR #170's branch.
+
+### Recovery verification
+
+```
+git -C <repo> rev-parse HEAD            # dd46db9... on main
+gh pr view 170 --json headRefOid,state,mergeable   # 4567983..., OPEN, MERGEABLE
+gh pr checks 170                        # expect pass on 4567983
+gh pr view 168 --json headRefOid,mergeStateStatus  # checkpoint PR, CLEAN
+git -C <repo> worktree add /tmp/athena-uNN -b athena/checkpoint-init origin/athena/checkpoint-init
+```
 
 ## Current checkpoint (U18 — 2026-12-09T02:26Z, scheduled ATHENA run)
 

@@ -7,10 +7,114 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U17 block is current**; every block below it is history.
+   anything else. The **U18 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U18 — 2026-12-09T02:26Z, scheduled ATHENA run)
+
+> **Writer note.** Written by the scheduled ATHENA run that started
+> 2026-12-08T19:01Z local (America/Denver). Supersedes U17; U17 and earlier
+> blocks are retained unmodified below as history. Read this block, then stop.
+> A peer ATHENA conversation from the same slot (U17) was still `running` but
+> had not advanced since 02:17Z, so this block records the two reviews U17
+> dispatched. Reported rather than re-dispatched: the reviews already existed.
+
+- **Timestamp:** 2026-12-09T02:26Z, unit U18.
+- **main SHA:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged; ancestor
+  of the PR head). PR #167 merged; nine skills + catalog present at this SHA.
+- **Active branch / PR:** `feat/166-decision-audit-provenance` → **PR #170**,
+  head **`45679837d9f14bc1c0a9edba1754b6ab775aadc1`** — `OPEN`, non-draft,
+  `MERGEABLE`, `mergeStateStatus: CLEAN`. CI `Backend tests and quality`:
+  **pass** on this head.
+- **Current issue / task:** Issue #166 (durable decision provenance), unit U18.
+- **Checkpoint PR:** #168, branch `athena/checkpoint-init`.
+
+### Fresh independent evidence at `4567983` (both reviews complete)
+
+- **APOLLO — PASS** (posted 02:13Z on PR #170). Exact SHA verified in a fresh
+  clone, worktree clean, read-only. Ran: 491 passed on SQLite, 491 passed on
+  PostgreSQL 16.15, 19 architecture tests, 75 new/changed audit tests, ruff
+  clean, mypy clean (116 files). Every Issue #166 acceptance criterion mapped
+  to an executing test; **no UNVERIFIED criteria**. Non-blocking notes: DTO
+  immutability is structural (no frozen-instance mutation test); the diff is
+  28 files, not the 29 the task text stated.
+- **THEMIS — BLOCKED** (posted 02:18Z on PR #170), same exact SHA.
+  **No CRITICAL or HIGH code defect.** Requirements 1-7 all PASS (authority
+  boundary, tenant isolation, append-only + idempotency, sensitive-data
+  exclusion, failure honesty, migration fail-closed, tests exercise real
+  paths). Four LOW findings, none blocking:
+  (a) `UNSUPPORTED_DECISION` is audited with a configured provider name though
+  the provider was never called (`decision_service.py:171-177`,
+  `jev_decisions.py:126-136`) — currently unreachable, over-record only;
+  (b) the audit write loads the whole squadron roster just to obtain
+  `squadron_id` (`decision_audit.py:78,124,152`) — overhead only;
+  (c) `jev_conversation.py:99-108` swallows non-`AuthorizationError` routing
+  exceptions (defended by `record()`'s catch-all);
+  (d) naive `recorded_at` in the response model vs `Z` in `to_dict` (cosmetic,
+  consistent with the repo's naive-UTC convention).
+  Prior code findings are confirmed addressed at this SHA (F4/F13 adopted-table
+  indexes, F12 disabled/unconfigured no-attempt case, `policy_version` width,
+  unwired-audit case, docs wording, `uv.lock` absent).
+- **Independent re-verification by this run** (separate worktree, before the
+  reviews landed) matched APOLLO exactly: 491 passed on SQLite, 491 passed on
+  PostgreSQL, 19 architecture tests, ruff and mypy clean at `4567983`. The new
+  migration tests were read: they are real-DB tests (no mocks) that assert both
+  `MigrationSchemaMismatchError` and that the ledger stays at `[1, 2]`.
+
+### Why the verdict is BLOCKED, and what actually blocks merge
+
+Both blocking conditions are **owner governance decisions, not code defects**:
+
+1. **B1 — ratify best-effort auditing, or authorize fail-closed.** The shipped
+   policy matches `docs/decision-intelligence/AUDIT-WRITE-FAILURE-SEMANTICS.md`
+   and ADR-013 §9, but Issue #166 AC#1 says every completed evaluation
+   *produces* a durable record, which is not true on a persistence failure
+   (`audit.persisted=false`, `failure="persistence_unavailable"`, still `200`).
+2. **B2 — accept that the chosen intent/score is not stored, or approve
+   widening the contract.** The row carries `outcome`/`abstention_reason` but
+   neither the selected intent nor a score.
+
+THEMIS states that if both decisions are recorded with no code change, a short
+confirmation review suffices and the verdict becomes `APPROVE_WITH_NOTES` for
+the LOW items. **Any code change requires a fresh SHA-bound review** — the two
+verdicts above are void for any other SHA.
+
+### Escalation status
+
+- B1/B2 were escalated to the owner at 01:30Z (Issue #166 + PR #170). As of
+  02:26Z there is **no owner reply** (Issue #166 comments unchanged since
+  01:30:03Z; no human comment on PR #170 afterwards).
+- PR #170 must **not** be merged: merging is an owner action, and B1/B2 are
+  unanswered. Nothing else is outstanding on the code side.
+
+### Exact next safe action (start here next run)
+
+1. Re-check for an owner reply on Issue #166 / PR #170 answering B1 and B2.
+2. **If both are ratified as-is:** request one short confirmation THEMIS review
+   at `4567983` (no code change) and report merge readiness to the owner. Do
+   not merge.
+3. **If either decision changes the contract** (for example a fail-closed mode,
+   or storing the chosen intent/score): open a new bounded unit, implement it,
+   then obtain a **fresh** APOLLO + THEMIS pair on the new SHA.
+4. **If no reply:** do not idle-spin on PR #170. Select the next eligible
+   backlog item (backlog sweep in the U15/U17 blocks; no downstream work
+   against unmerged interfaces) and keep #170 parked as awaiting-owner.
+5. Outstanding: checkpoint PR #168 is itself open and needs an owner merge;
+   keep this file current on this branch until it lands on `main`.
+
+### Durable state / environment notes
+
+- Coordinator API is `AGENT_SERVER_URL=http://127.0.0.1:18000` (not 8001).
+  Conversation `b489752b` is the peer/duplicate ATHENA for this slot.
+- Verification env: `/tmp/apollo-u12/.venv/bin/python`; PostgreSQL at
+  `127.0.0.1:55433/ready_room_test`.
+- The shared clone under the automation workspace was deleted mid-run by a
+  concurrent run, which broke the `/tmp/athena-u16` worktree's gitfile. Use a
+  fresh `git clone` for checkpoint edits, as this run did.
+- `/tmp` worktrees are ephemeral: re-clone and re-install a venv; never assume
+  they survive between scheduled runs.
 
 ## Current checkpoint (U17 — 2026-12-09T02:08Z, scheduled ATHENA run)
 

@@ -12,7 +12,8 @@ derived and how an autonomous session should consume it.
 |---|---|
 | `STATE.md` | Live status: what is verified, what is blocked, the READY queue, next ticket |
 | `CHECKPOINT.json` | Machine-readable state for a fresh session |
-| `EXECUTION_LOG.md` | Append-only per-session record of ticket, actions, evidence, commits |
+| `logs/<RUN_ID>.md` | Per-run execution log — the authoritative per-session record (create-only) |
+| `EXECUTION_LOG.md` | Derived index of the per-run logs; historical sessions are preserved below the archive marker |
 | `DECISIONS.md` | Coordination decisions and the ADR index with status |
 | `ARCHITECTURE_MAP.md` | Architecture as implemented, and the gaps the expansion fills |
 | `AGENT_REGISTRY.md` | Delegable roles, their scope, and current assignment |

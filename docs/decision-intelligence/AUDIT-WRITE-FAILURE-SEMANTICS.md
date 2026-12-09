@@ -34,6 +34,8 @@ decision.
 | No ACTIVE squadron membership | unchanged | not durable | `audit.persisted = false`, `audit.failure = "no_tenant"` |
 | Adapter/DB failure | unchanged | not durable | `audit.persisted = false`, `audit.failure = "persistence_unavailable"` |
 | Record contract invalid | unchanged | not durable | `audit.persisted = false`, `audit.failure = "invalid_record"` |
+| Audit service not wired (no evaluation) | unchanged | no attempt | `audit = null` |
+| Audit service not wired (evaluation happened) | unchanged | not durable | `audit.persisted = false`, `audit.failure = "audit_not_configured"` |
 
 The following are invariants:
 
@@ -59,11 +61,14 @@ Every completed evaluation is submitted for recording, including an abstention
 caused by a provider error, a timeout, malformed output, low confidence,
 insufficient context, or an explicit refusal. A write that cannot be persisted
 is reported as `audit.persisted = false`; it is never silently discarded or
-claimed as durable. Exactly one case produces no record: the
+claimed as durable. Only one case produces no record without an attempt: the
 decision feature is disabled or no provider is configured
 (`provider_name == "none"`). No evaluation happened in that case — the
 deterministic fallback answered the question — so there is nothing to record.
-The store therefore contains evaluations, not requests.
+The other not-durable outcomes (`no_tenant`, `invalid_record`,
+`persistence_unavailable`, `audit_not_configured`) also leave no row, but each
+is reported to the caller. The store therefore contains evaluations, not
+requests.
 
 ### Idempotency
 

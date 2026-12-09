@@ -236,12 +236,26 @@ def test_provider_timeout_is_audited_as_abstained(tmp_path, monkeypatch):
 def test_disabled_decisioning_with_a_provider_writes_no_audit(tmp_path, monkeypatch):
     app, test_client = _client(tmp_path, monkeypatch, decision_enabled=False)
     with test_client:
+        # The audit service is wired; only the evaluation is absent, so this
+        # proves a disabled feature reports no audit attempt, not a failed write.
+        assert test_client.app.state.container.decision_audit is not None
         body = test_client.post(
             "/api/jev/decisions/intent", json={"question": QUESTION}
         ).json()
 
         assert body["audit"] is None
         assert test_client.get("/api/jev/decisions/audit").json()["count"] == 0
+
+
+def test_unwired_audit_is_not_reported_when_no_evaluation_happened(tmp_path, monkeypatch):
+    app, test_client = _client(tmp_path, monkeypatch, decision_provider="none")
+    with test_client:
+        monkeypatch.setattr(test_client.app.state.container.jev_decisions, "_audit", None)
+        body = test_client.post(
+            "/api/jev/decisions/intent", json={"question": QUESTION}
+        ).json()
+
+    assert body["audit"] is None
 
 
 def test_failure_log_carries_no_question_or_principal(client, monkeypatch, caplog):

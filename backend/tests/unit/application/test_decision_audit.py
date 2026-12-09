@@ -7,6 +7,7 @@ silently swallowed; and a skipped write is distinguishable from a stored one.
 """
 from __future__ import annotations
 
+import logging
 from dataclasses import fields
 from datetime import UTC, datetime, timedelta
 
@@ -472,3 +473,13 @@ def test_purge_rejects_a_future_cutoff() -> None:
         service.purge_before(_Principal(), NOW + timedelta(days=1))
 
     assert uow.decision_audit.retention_calls == []
+
+
+def test_purge_logs_the_removed_count_only(caplog) -> None:
+    service, _, _ = _service(audit=_AuditRepo(removed=3))
+
+    with caplog.at_level(logging.INFO, logger="ready_room.decision_audit"):
+        service.purge_before(_Principal(), NOW)
+
+    assert "removed=3" in caplog.text
+    assert "squadron-1" in caplog.text

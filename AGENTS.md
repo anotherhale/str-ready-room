@@ -257,8 +257,9 @@ here. Keep this file current when a durable invariant or boundary changes.
   first (and only) use case is advisory intent routing, which never selects a
   tool, query, filter, identity, or proposal type.
 - **Durable decision audit is append-only evidence.** Every completed
-  evaluation (decisions, abstentions, provider errors) appends one immutable,
-  squadron-scoped `decision_audit_records` row built from `DecisionProvenance`.
+  evaluation (decisions, abstentions, provider errors) is submitted for append
+  as one immutable, squadron-scoped `decision_audit_records` row built from
+  `DecisionProvenance`; a failed append is reported, never silently dropped.
   It stores no question text, raw context, withheld value, secret, or principal
   id. Appends are idempotent on `audit_id` and never overwrite; the adapter has
   no update path. A persistence failure is reported explicitly as

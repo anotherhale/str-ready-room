@@ -253,3 +253,26 @@ def test_row_mapper_and_entity_mapper_agree(session: Session) -> None:
     session.commit()
 
     assert row_to_decision_audit(row) == record
+
+
+def test_stored_row_has_no_question_principal_or_secret(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    repository.append(_record("audit-1"))
+    session.commit()
+
+    columns = set(DecisionAuditRow.__table__.c.keys())
+    for forbidden in (
+        "question",
+        "prompt",
+        "principal",
+        "principal_id",
+        "secret",
+        "raw_context",
+        "context_value",
+    ):
+        assert forbidden not in columns
+
+    stored = session.execute(text("SELECT * FROM decision_audit_records")).mappings().one()
+    serialized = " ".join(str(value) for value in stored.values())
+    for marker in ("maverick", "detachment.demo", "Bearer "):
+        assert marker not in serialized

@@ -119,13 +119,19 @@ class JevDecisionService:
             timeout_seconds=self._timeout_seconds,
         )
         evaluation = self._decisions.evaluate(request)
-        if self._audit is None:
-            audit: AuditWriteResult | None = AuditWriteResult.not_persisted(
-                AUDIT_FAILURE_NOT_CONFIGURED
-            )
-        else:
-            audit = self._audit.record(principal, evaluation)
+        audit = self._submit_for_audit(principal, evaluation)
         return self._routing(cleaned, evaluation, audit)
+
+    def _submit_for_audit(self, principal, evaluation: DecisionEvaluation) -> AuditWriteResult | None:  # noqa: ANN001
+        # ``provider_name == "none"`` means no provider was consulted (decisioning
+        # disabled or unconfigured), so there is no evaluation to audit.  An
+        # unwired audit service must not be reported as a failed write for a
+        # feature that never ran.
+        if evaluation.provider_name == "none":
+            return None
+        if self._audit is None:
+            return AuditWriteResult.not_persisted(AUDIT_FAILURE_NOT_CONFIGURED)
+        return self._audit.record(principal, evaluation)
 
     @staticmethod
     def _routing(

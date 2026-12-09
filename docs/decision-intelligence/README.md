@@ -120,8 +120,10 @@ Adapters may be invoked from a worker thread and must be thread-safe.
 - The `fake` provider is deterministic and useful for tests and local demos; it
   is not an analyser and its confidence is a fixed input.
 - There is no evaluation harness or calibration data yet.
-- Provenance is durable: each completed evaluation is appended to the audit
-  store and read back through `GET /api/jev/decisions/audit`. The store is
+- Provenance is append-only evidence: each completed evaluation is submitted
+  for append to the audit store and read back through
+  `GET /api/jev/decisions/audit`. A write that cannot be persisted is reported
+  as `audit.persisted = false`; it is never claimed as durable. The store is
   evidence only and never an authorization input. There is no retention job or
   cryptographic ledger; both are explicit non-goals for this release.
 - TypeSafe JEV is **not implemented**. The authoritative service contract,

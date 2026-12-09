@@ -159,10 +159,11 @@ live tests before this ADR's Phase 4 is marked complete.
 
 Provenance is returned on the decision result and API response, and every
 completed evaluation — including abstentions and provider timeouts/errors — is
-appended to a durable, squadron-scoped audit store. The record is built from the
-same bounded `DecisionProvenance`, so it never contains raw context, secrets,
-prompts, or a principal identifier. Provenance remains evidence and never an
-authority input.
+submitted for append to a durable, squadron-scoped audit store; a failed append
+is reported as `audit.persisted = false` and is never claimed as durable. The
+record is built from the same bounded `DecisionProvenance`, so it never contains
+raw context, secrets, prompts, or a principal identifier. Provenance remains
+evidence and never an authority input.
 
 **Audit-write failure semantics (design gate, Issue #166).** The decision and
 the audit outcome are reported separately. A failed append never changes the

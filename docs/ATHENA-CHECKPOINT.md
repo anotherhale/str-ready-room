@@ -41,8 +41,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   gate-blocked). **101 open issues.** No backlog item was opened or closed this
   run: the only GitHub state changes were this run's own merge of PR #207 and the
   opening of the PR that carries this block.
-- **No competing ATHENA writer.** The 22:30Z run finished at 22:34Z; this is the
-  23:00Z scheduled run. Its two delegated review conversations are `finished`.
+- **No competing ATHENA writer.** The previous (22:30Z) run's two delegated
+  review conversations finished at 22:34Z and its activity ran to 22:38Z (its own
+  22:38Z outcome subsection, and issue #208 opened at 22:38:03Z); this is the
+  23:00Z scheduled run, whose two delegated review conversations are `finished`.
 
 ### Work completed this run (PR #207 — U55 checkpoint merged)
 
@@ -100,6 +102,16 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - Both reviewers reproduced the `4a9a4ad` counts independently (19 / 525 / ruff
   clean / mypy clean on 170 files), so the U55 re-execution above is now
   triple-checked.
+- **Later rounds.** Round 2 on head `d850c101` (APOLLO `7569272991`, THEMIS
+  `7569238241`) returned `VERIFIED_WITH_GAPS` and `APPROVE_WITH_NOTES` with
+  blocking: none. APOLLO's only finding was that the PR description was stale;
+  THEMIS flagged that plus one LOW imprecision in this block - the "finished at
+  22:34Z" line. Round 3 on the same head (APOLLO `7569578823`, THEMIS
+  `7569576045`) returned the same two verdicts: APOLLO's single LOW gap was that
+  the description then understated THEMIS's round-2 findings, and THEMIS
+  repeated both LOWs. The commit that adds this paragraph fixes the 22:34Z line
+  and the description; because it changes the head SHA, the verdict for the head
+  carrying this block is recorded on PR #209, not here.
 
 ### Errata and independent re-execution
 

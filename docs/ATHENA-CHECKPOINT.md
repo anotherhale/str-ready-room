@@ -11,7 +11,135 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
-## Current checkpoint (U13 — 2026-12-09T01:55Z, scheduled ATHENA run)
+## Current checkpoint (U14 — 2026-12-09T01:30Z, scheduled ATHENA run)
+
+> **Writer note.** Written by the scheduled ATHENA automation run started
+> 2026-12-08T18:2xZ. This block supersedes U13; U13 and the earlier blocks are
+> retained unmodified below as history. Read this block first, then stop.
+
+- **Timestamp:** 2026-12-09T01:30Z, unit U14.
+- **main SHA:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged; PR #167
+  merged, Pantheon skills present on `main`).
+- **Active branch / PR:** `feat/166-decision-audit-provenance` → **PR #170**,
+  head **`ba33fde7e869d5fffb01c654454333831db00a3d`** (non-draft). Base `main`
+  confirmed ancestor. Every APOLLO/THEMIS artifact naming `9bc6e40`, `5c219c0`,
+  `19b5dd5`, `8ee12b1`, `e96cf575`, or `a5ef268` is **void** for this SHA.
+- **Current issue / task:** Issue #166 (durable decision provenance), unit U14.
+- **Checkpoint PR:** #168 (this file), branch `athena/checkpoint-init`.
+
+### What U14 did
+
+1. Reviewed the residual findings left by the U13 THEMIS review and the earlier
+   review, then applied the code-side ones:
+   - **F4 (migration adoption):** `run_additive_migrations` now creates each
+     declared index with `checkfirst` after the table step. Previously a
+     pre-existing `decision_audit_records` table without indexes was ledgered as
+     v3-applied and could never gain them. New fixture test
+     `test_adopting_a_preexisting_table_restores_its_missing_indexes` drops the
+     indexes, re-runs the migration, and asserts they return (and that `changed`
+     does not claim the adopted table was created).
+   - **F10 (retry logging):** the retry warning in `decision_audit.py` now
+     includes the failure code.
+   - **F12 (doc narrowing):** ADR-013 §9 and
+     `docs/decision-intelligence/README.md` now name the disabled/unconfigured
+     provider (`provider_name == "none"`) as the one case with no audit attempt,
+     matching `AUDIT-WRITE-FAILURE-SEMANTICS.md`.
+2. Ran the full backend suite on **SQLite and PostgreSQL 16** plus the quality
+   gates (see evidence below). Commit `ba33fde` pushed to the existing PR branch
+   (fast-forward, no force-push).
+3. Updated the PR #170 body with the `ba33fde` evidence table, the F4/F10/F12
+   disposition, and the four open owner decisions (B1, B2, M1, M2). Corrected the
+   idempotency wording: a retry cannot create a second row; a concurrent insert
+   of the same `audit_id` surfaces as a conflict, never an overwrite.
+4. Posted Issue #166 status comment covering head, evidence, review status, owner
+   decisions, and the exact next action.
+5. Dispatched exactly one fresh independent THEMIS review at `ba33fde`
+   (conversation `01ccf982-b8c2-4e39-8aa2-67b60104d22b`, workspace
+   `/tmp/themis-ba33fde`). Verdict not collected yet.
+
+### Validation evidence (ATHENA's own execution, NOT independent)
+
+At `ba33fde`, in `backend/` (Python 3.12, pytest 8.4.2):
+
+```
+pytest -o addopts="" -q (SQLite)                              # 489 passed
+pytest -o addopts="" -q (PostgreSQL 16)                       # 489 passed
+pytest -o addopts="" -q tests/architecture                    # 19 passed
+ruff check app tests                                          # All checks passed!
+mypy app                                                      # no issues, 116 files
+```
+
+PostgreSQL used `READY_ROOM_TEST_DATABASE_URL=postgresql+psycopg://postgres:pg@127.0.0.1:55433/ready_room_test`
+against local container `athena-pg166` (5 migration tests, then the full suite).
+
+CI `Backend tests and quality` on `ba33fde`: **success** (43s; run
+`48205063465`, job `147966774842`).
+
+### Open owner decisions (blocking merge, not code defects)
+
+1. **B1 — audit-write policy:** ratify best-effort audit
+   (`AUDIT-WRITE-FAILURE-SEMANTICS.md`) or authorize fail-closed mode with its
+   own threshold and tests.
+2. **B2 — audit payload scope:** accept that the chosen intent/score stays
+   out of the audit row, or authorize a contract change to persist it.
+3. **M1 — retention:** accept unbounded append-only retention with no
+   in-product purge caller, or authorize a retention job/route.
+4. **M2 — PostgreSQL evidence:** accept out-of-band PostgreSQL evidence, or
+   authorize a PostgreSQL CI job and driver dependency.
+
+Non-blocking follow-ups (track separately, do not fold into #166): F1 unsalted
+context hash, F3 roster load, F5/F6/F7/F9/F11 adapter hygiene, F8 latency bound.
+
+### Known hazards
+
+- **Duplicate-run hazard (still open).** Two ATHENA runs can overlap on PR #170
+  and dispatch parallel reviews. The proposed single-writer lease on
+  `athena/checkpoint-init` is not implemented. U14 deliberately made no
+  force-push; if a conflicting run appears, reconcile before pushing.
+- **Stale-branch gotcha.** This clone starts detached/grafted; always confirm
+  `git rev-parse --abbrev-ref HEAD` and `git rev-parse HEAD` before work.
+
+### Exact next safe action
+
+1. Collect the THEMIS verdict for `ba33fde` (conversation
+   `01ccf982-b8c2-4e39-8aa2-67b60104d22b`). If it is absent or still running, do
+   not re-dispatch: wait one interval.
+2. Record the verdict verbatim (with its reviewed SHA) in PR #170 and Issue #166.
+3. If THEMIS reports a blocking code defect: remediate, re-run the SQLite **and**
+   PostgreSQL suites plus architecture/ruff/mypy, push a new SHA, and request one
+   fresh review (cycle 1 of a maximum of 3).
+4. If the verdict is APPROVE / APPROVE_WITH_NOTES and no new code change is
+   needed: **do not merge.** Present PR #170 to the owner as awaiting decisions
+   B1/B2/M1/M2, and ask the owner to write them.
+5. Only after the owner decisions are recorded and the head has a current
+   THEMIS verdict may the PR be described as merge-ready. The owner merges.
+6. Do not start another backlog item while #166 is this close to merge unless
+   the owner asks; the audit semantics may change the contract other work touches.
+
+### Recovery verification
+
+```
+git rev-parse HEAD                                   # ba33fde... in /tmp/athena-u13b
+git rev-parse --abbrev-ref HEAD                      # feat/166-decision-audit-provenance
+gh pr view 170 --json headRefOid,isDraft,state,mergeable
+gh pr view 168 --json state,headRefOid
+gh issue view 166 --json state
+gh pr checks 170                                     # expect pass on ba33fde
+```
+
+### Environment assumptions
+
+- Worktree `/tmp/athena-u13b`, backend CWD `/tmp/athena-u13b/backend`.
+- Python: `/tmp/apollo-u12/.venv/bin/python` (pytest 8.4.2) reused from the
+  APOLLO run; `uv` is used for dependencies elsewhere.
+- PostgreSQL container `athena-pg166` at `127.0.0.1:55433` (postgres/pg).
+- Agent Canvas backend at `http://127.0.0.1:18000`; session key read from
+  `~/.openhands/agent-canvas/api-key.txt` (never echoed).
+- Scratch files under `/tmp` are disposable; nothing durable lives there.
+
+---
+
+## Previous checkpoint (U13 — 2026-12-09T01:55Z, scheduled ATHENA run)
 
 > **Writer note.** Written by the scheduled ATHENA automation run started
 > 2026-12-09T01:4xZ. The U12 block below is retained unmodified as history.

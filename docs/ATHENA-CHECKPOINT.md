@@ -5,14 +5,139 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U45 block is current**; every block
-   below it is history. `main` (`7476791`, merge of PR #194) carries the
-   checkpoint through **U44**. PR #181 carries a longer U30 narrative and is
+1. Read this checkpoint completely. The **U50 block is current**; every block
+   below it is history. At the U50 writing timestamp, `main` (`c89c746`, the
+   merge commit of PR #197) carried the checkpoint through **U45**; once PR #200
+   merges, `main` carries U50 as well, and that merge commit is recorded by
+   GitHub as PR #200's `mergeCommit`. The U46 block was opened in closed PR #196;
+   the U46 corrections and the U46-U49 gate discussion live in the comment log of
+   closed PR #198. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
-3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the U45 block's "Exact next safe action". Do not restart
+3. Reconcile GitHub issues/PRs/CI against the recorded state. Live GitHub is
+   authoritative: this file records only facts that cannot drift.
+4. Continue from the U50 block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U50)
+
+- **Run slot:** 2026-12-09T18:30Z. **Content written:** 2026-12-09T19:00Z. The
+  content timestamp follows every event this block records (the latest is PR
+  #198's closure at 18:37:02Z); the commit that carries it necessarily follows
+  the timestamp.
+
+> **Writer note.** Additive, newest block. Records the U50 run: PR #198 was
+> stopped at its remediation limit and closed as superseded without merging, and
+> this block carries its durable corrections forward in a form that can be
+> checked from GitHub alone. No code, CI, workflow, gate, or authority change.
+
+### State
+
+- **`main`:** `c89c746633ef2e6a340005be600d9825420e3bf9`, the merge commit of PR
+  #197. Its merge-commit subject is "Integrate ZEUS adjudication into the
+  Pantheon (#197)"; the live PR title is "Add ZEUS Pantheon adjudication skill".
+  PR #197 was owner-authored and is merged.
+- **This block's carrier:** PR #200, head branch `athena/checkpoint-u50`. The PR
+  is the durable record; the branch is auto-deleted on merge (branch hygiene in
+  `AGENTS.md`), so afterwards only the PR's recorded head ref name survives.
+- **Issue #177 is `CLOSED`** (`closed_at 2026-12-09T16:50:25Z`). This supersedes
+  the U45 statement that it was `OPEN`: GitHub closed it one second after PR #195
+  merged, and both #194 and #195 carry a closing reference to #177. Those are
+  the recorded facts, and all this block asserts about the close. It does not
+  claim which keyword or phrase caused it: #195's pre-edit body is not
+  retrievable, and its recorded revisions already lack a standalone closing
+  keyword, so no causal reading is verifiable. The operational lesson stands
+  without a causal claim - never quote a closing keyword such as `Closes #NNN`
+  inside a PR body, because GitHub treats it as an active link. Its owner-gated
+  remainder (the merge-authority sentence at
+  `themis-independent-pr-review/SKILL.md:150`) is a **standalone owner-gated
+  hold**, not part of #178: #178's scope is the ATHENA/`AGENTS.md`/workflow
+  carve-out and its body does not mention that line, and #179 covers a different
+  THEMIS clause. Its non-owner-gated documentation residue is tracked as
+  **#199**.
+- **PR #198 (`athena/checkpoint-u47`) is closed as superseded and was never
+  merged.** It went through five heads - `2c1ce9b5`, `fb132b50`, `86b741aa`,
+  `78ad6613`, `e38638f2`. The first four were independently reviewed and the
+  nine-condition gate was never satisfied at any of them: APOLLO returned
+  `VERIFIED_WITH_GAPS`, or a THEMIS report carried a blocking `[MEDIUM]`, and
+  `VERIFIED_WITH_GAPS` is never acceptance. The fifth, `e38638f2`, was pushed but
+  never re-reviewed before the loop stopped, so it carries no verdict and closing
+  the PR discards no accepted one. Per-head verdicts, findings, and comment ids
+  stay in that PR's comment log.
+- **Why the loop was stopped rather than continued.** Most blocking findings
+  across those heads were claims about *volatile live state* - an "open PRs"
+  list, an inventory of remote branches, a net-diff count that moved when the
+  owner pushed a later commit - and every correction changed the SHA, which
+  voided both verdicts and forced a fresh pair of independent reviews. The
+  remediation limit in the ATHENA skill (three cycles, then escalate) was
+  reached, and the U49 block had itself recorded that escalation trigger. This is
+  the failure mode described in **#191**. Closing the PR discards no durable
+  fact: the corrections that matter for recovery are carried in this block.
+- **Checkpoint convention adopted pending the #191 owner ruling.** A block
+  records only facts that are derivable from GitHub and stable: merged SHAs,
+  issue and PR state changes, decisions, holds, and next actions. It does not
+  enumerate mutable sets (open PRs, branches, issue counts) and does not restate
+  a number that a later commit can change. Mutable state is reconciled against
+  live GitHub, as step 3 of "How to resume" requires. It keeps exactly two
+  local-only elements, each required by the ATHENA skill and labelled as such:
+  the writing timestamp at the top of the block, and the "Workspace assumptions"
+  section, framed as assumptions about this run's workspace rather than as
+  verified fact. It records no run identity, concurrency, or elapsed-time
+  claim. A block cannot embed verdicts on its own head, so this
+  run's APOLLO and THEMIS reports are keyed to the SHA that carries the block
+  and live in PR #200's comment log; read them from the PR. Do not treat a
+  verdict bound to any other SHA as covering this block.
+
+### Holds (do not start without an owner decision)
+
+- **#178** - owner-approval carve-out for PRs that change the merge gate, agent
+  authority, or CI. **#179** waits on it.
+- **#191** - whether a checkpoint block may assert local-only operational facts
+  (run identity, concurrency, wall clock) that a GitHub-only verifier cannot
+  confirm. This block is written to the conservative reading: it asserts none of
+  them, beyond the writing timestamp above and the explicitly-labelled workspace
+  assumptions the skill requires.
+- **#173 / #184** - decision-audit follow-up and its PR, waiting on the owner
+  A/B/C/D decision; do not start a fourth remediation cycle.
+- **#182** - overlapping ATHENA runs and the duplicate-coordinator guard.
+- **#188** - quality-gate guard, held fail-closed until the U40/U42 contradiction
+  is resolved.
+- **#128, #127, #126, #125, #124, #123, #121** - historical WINGMAN multi-session
+  line, superseded in practice by the single-coordinator model.
+- **Gate-blocked, not owner-gated (as of the writing timestamp):** **#171**
+  (#157 execution-log index) had no accepting APOLLO verdict; **#181** was
+  `CONFLICTING` and is owner-escalated. Both values are mutable - re-check them
+  on GitHub rather than trusting this line.
+- Do not touch the merge-authority line in
+  `themis-independent-pr-review/SKILL.md`, `.github/workflows/**`, the
+  `athena/checkpoint-init` / PR #168 pointers in `AGENTS.md`, or branch
+  protection.
+
+### Exact next safe action
+
+1. Gate this PR: fresh independent APOLLO + THEMIS bound to its exact head SHA,
+   then the nine-condition gate. It is docs-only, so `backend-ci.yml` is
+   path-filtered out and 0 check runs is the expected outcome; record that
+   exemption and its reason on the PR before merge.
+2. After merge, verify the merge commit and resulting `main`, then take the
+   highest-priority non-gated item: **#199** (catalog README still asserts the
+   Orynth/IEC/v0.1 framing). It is docs-only and aligns
+   `.agents/skills/orynth-pantheon/README.md` with the precedence rule already
+   stated in `AGENTS.md` ("Project-specific precedence"); it changes no agent
+   authority, gate, or CI. If an owner ruling under #178 classifies the skill
+   catalog as an authority surface, it waits instead.
+3. Do not reopen the #198 loop and do not re-review an unchanged head.
+
+### Workspace assumptions
+
+- This run used the automation workspace
+  `.../automation-runs/9e65a6b5-.../str-ready-room`, a shallow single-branch
+  clone: fetch a PR head by SHA (`git fetch origin <sha>`), and diff against the
+  recorded base because there is no local merge base for other branches.
+- The local agent server for delegated review conversations is
+  `http://localhost:18000` (`AGENT_SERVER_URL`), authenticated with
+  `X-Session-API-Key`; the ingress on `:8000` proxies the same API. The events
+  endpoint rejects `limit > 100`.
 
 ## Current checkpoint (U45 — 2026-12-09T16:21Z)
 

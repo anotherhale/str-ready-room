@@ -10,14 +10,25 @@ from datetime import datetime
 from typing import cast
 
 import pytest
-from sqlalchemy import Table, create_engine, inspect, text
+from sqlalchemy import (
+    Column,
+    DateTime,
+    Float,
+    MetaData,
+    String,
+    Table,
+    Text,
+    create_engine,
+    inspect,
+    text,
+)
 from sqlalchemy.schema import CreateTable
 
 from app.adapters.persistence.sqlalchemy.migrations import (
     MigrationSchemaMismatchError,
     run_additive_migrations,
 )
-from app.adapters.persistence.sqlalchemy.models import DecisionAuditRow
+from app.adapters.persistence.sqlalchemy.models import DecisionAuditRow, SchemaMigrationRow
 
 AUDIT_TABLE = cast(Table, DecisionAuditRow.__table__)
 
@@ -62,12 +73,12 @@ def test_version_three_creates_the_audit_table_and_is_idempotent(database_url) -
 
     first = run_additive_migrations(engine)
     assert "table decision_audit_records" in first
-    assert _ledger_versions(engine) == [1, 2, 3]
+    assert _ledger_versions(engine) == [1, 2, 3, 4]
     assert "decision_audit_records" in inspect(engine).get_table_names()
 
     second = run_additive_migrations(engine)
     assert second == []
-    assert _ledger_versions(engine) == [1, 2, 3]
+    assert _ledger_versions(engine) == [1, 2, 3, 4]
 
 
 def test_existing_rows_survive_the_migration(database_url) -> None:
@@ -95,7 +106,7 @@ def test_preexisting_audit_table_is_adopted_without_losing_rows(database_url) ->
 
     changed = run_additive_migrations(engine)
 
-    assert _ledger_versions(engine) == [1, 2, 3]
+    assert _ledger_versions(engine) == [1, 2, 3, 4]
     # The step was ledgered, but it did not create a table that already existed.
     assert "table decision_audit_records" not in changed
     with engine.begin() as connection:
@@ -132,8 +143,119 @@ def test_migration_ledger_records_each_step_once(database_url) -> None:
         rows = connection.execute(
             text("SELECT version, description FROM schema_migrations ORDER BY version")
         ).all()
-    assert [row[0] for row in rows] == [1, 2, 3]
+    assert [row[0] for row in rows] == [1, 2, 3, 4]
     assert rows[2][1] == "Create the append-only decision audit record table"
+
+
+def _v3_audit_table() -> Table:
+    """The audit table exactly as version 3 created it (no v4 columns)."""
+    return Table(
+        "decision_audit_records",
+        MetaData(),
+        Column("audit_id", String(64), primary_key=True),
+        Column("squadron_id", String(36), nullable=False),
+        Column("recorded_at", DateTime, nullable=False),
+        Column("decision_type", String(64), nullable=False),
+        Column("context_hash", String(64), nullable=False),
+        Column("context_schema_version", String(120), nullable=False),
+        Column("classification_ceiling", String(32), nullable=False),
+        Column("provider", String(120), nullable=False),
+        Column("provider_version", String(64), nullable=False),
+        Column("contract_version", String(120), nullable=False),
+        Column("confidence", Float, nullable=False),
+        Column("threshold", Float, nullable=False),
+        Column("policy_version", String(120), nullable=False),
+        Column("timeout_seconds", Float, nullable=False),
+        Column("outcome", String(16), nullable=False),
+        Column("abstention_reason", String(40), nullable=True),
+        Column("latency_ms", Float, nullable=False),
+        Column("correlation_id", String(120), nullable=True),
+        Column("excluded_fields", Text, nullable=True),
+        Column("over_cap_fields", Text, nullable=True),
+        Column("withheld_fields", Text, nullable=True),
+        Column("resource_refs", Text, nullable=True),
+    )
+
+
+def _seed_applied(engine, versions: tuple[int, ...]) -> None:
+    """Record prior versions so the runner skips them, simulating an upgrade."""
+    cast(Table, SchemaMigrationRow.__table__).create(engine, checkfirst=True)
+    with engine.begin() as connection:
+        for version in versions:
+            connection.execute(
+                cast(Table, SchemaMigrationRow.__table__).insert().values(
+                    version=version,
+                    applied_at=datetime(2026, 3, 1, 0, 0, 0),
+                    description=f"pre-existing v{version}",
+                )
+            )
+
+
+def test_version_four_adds_nullable_columns_and_preserves_v3_rows(database_url) -> None:
+    engine = create_engine(database_url)
+    v3 = _v3_audit_table()
+    v3.create(engine)
+    with engine.begin() as connection:
+        connection.execute(v3.insert().values(**_audit_row("audit-1", "sq-1")))
+    _seed_applied(engine, (1, 2, 3))
+
+    changed = run_additive_migrations(engine)
+
+    assert "decision_audit_records.chosen_value" in changed
+    assert "decision_audit_records.score" in changed
+    columns = {
+        column["name"]: column
+        for column in inspect(engine).get_columns("decision_audit_records")
+    }
+    assert columns["chosen_value"]["nullable"] is True
+    assert columns["score"]["nullable"] is True
+    with engine.begin() as connection:
+        rows = connection.execute(
+            text(
+                "SELECT audit_id, squadron_id, chosen_value, score "
+                "FROM decision_audit_records"
+            )
+        ).all()
+    assert rows == [("audit-1", "sq-1", None, None)]
+    assert _ledger_versions(engine) == [1, 2, 3, 4]
+
+
+def test_version_four_is_idempotent(database_url) -> None:
+    engine = create_engine(database_url)
+    _v3_audit_table().create(engine)
+    _seed_applied(engine, (1, 2, 3))
+
+    first = run_additive_migrations(engine)
+    second = run_additive_migrations(engine)
+
+    assert "decision_audit_records.chosen_value" in first
+    assert second == []
+    with engine.begin() as connection:
+        count = connection.execute(
+            text("SELECT COUNT(*) FROM schema_migrations WHERE version = 4")
+        ).scalar_one()
+    assert count == 1
+
+
+def test_version_four_does_not_rewrite_existing_rows(database_url) -> None:
+    engine = create_engine(database_url)
+    v3 = _v3_audit_table()
+    v3.create(engine)
+    with engine.begin() as connection:
+        connection.execute(v3.insert().values(**_audit_row("audit-1", "sq-1")))
+        before = connection.execute(
+            text("SELECT * FROM decision_audit_records")
+        ).mappings().one()
+    _seed_applied(engine, (1, 2, 3))
+
+    run_additive_migrations(engine)
+
+    with engine.begin() as connection:
+        after = connection.execute(
+            text("SELECT * FROM decision_audit_records")
+        ).mappings().one()
+    for key, value in before.items():
+        assert after[key] == value
 
 
 def test_adoption_of_a_partial_table_fails_closed(database_url) -> None:

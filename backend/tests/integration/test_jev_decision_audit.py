@@ -78,6 +78,8 @@ def _provenance() -> DecisionProvenance:
         timeout_seconds=20.0,
         outcome="decided",
         abstention_reason=None,
+        chosen_value="administrative_load",
+        score=None,
         latency_ms=1.0,
         correlation_id="corr-x",
         excluded_fields=(),
@@ -105,6 +107,23 @@ def test_intent_records_a_persisted_audit_record_and_reads_it_back(client):
     assert QUESTION not in json.dumps(listing)
 
 
+def test_new_fields_expose_only_the_chosen_option_and_no_question(client, monkeypatch):
+    from app.application.services.jev_decisions import INTENT_CANDIDATES
+
+    container = client.app.state.container
+    monkeypatch.setattr(container.decision, "_provider", FakeDecisionProvider(confidence=0.9))
+
+    client.post("/api/jev/decisions/intent", json={"question": QUESTION})
+    record = client.get("/api/jev/decisions/audit").json()["records"][0]
+
+    provenance = record["provenance"]
+    assert provenance["chosen_value"] in INTENT_CANDIDATES
+    for forbidden in ("question", "prompt", "principal", "secret", "raw_context"):
+        assert forbidden not in provenance
+    assert QUESTION not in json.dumps(record)
+    assert "maverick" not in json.dumps(record)
+
+
 def test_abstentions_are_durably_audited(client, monkeypatch):
     container = client.app.state.container
     provider = container.decision._provider
@@ -125,6 +144,8 @@ def test_abstentions_are_durably_audited(client, monkeypatch):
     record = client.get("/api/jev/decisions/audit").json()["records"][0]
     assert record["provenance"]["outcome"] == "abstained"
     assert record["provenance"]["abstention_reason"] == "low_confidence"
+    assert record["provenance"]["chosen_value"] is None
+    assert record["provenance"]["score"] is None
 
 
 def test_no_audit_is_written_when_no_provider_is_configured(tmp_path, monkeypatch):
@@ -296,6 +317,8 @@ def test_high_confidence_decision_is_audited_as_decided(client, monkeypatch):
     assert body["audit"]["persisted"] is True
     record = client.get("/api/jev/decisions/audit").json()["records"][0]
     assert record["provenance"]["outcome"] == "decided"
+    assert record["provenance"]["chosen_value"] == "administrative_load"
+    assert record["provenance"]["score"] is None
 
 
 def test_audit_records_survive_and_accumulate_without_mutation(client):

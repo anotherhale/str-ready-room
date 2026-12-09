@@ -20,7 +20,7 @@ from app.application.dto.decision_audit import (
     AuditWriteResult,
     DecisionAuditRecord,
 )
-from app.application.dto.decisioning import DecisionEvaluation
+from app.application.dto.decisioning import DecisionEvaluation, DecisionProvenance
 from app.application.ports.persistence import (
     CalendarEventRepository,
     CategoryRepository,
@@ -288,6 +288,30 @@ def _evaluation(*, outcome: DecisionOutcome = DecisionOutcome.DECIDED) -> Decisi
         threshold=0.5,
         policy_version="1.0",
         timeout_seconds=20.0,
+        candidates=("administrative_load", "streamline", "delegation", "capacity", "overview"),
+    )
+
+
+def _score_evaluation(*, score: float) -> DecisionEvaluation:
+    return DecisionEvaluation(
+        request_kind=DecisionKind.RELEVANCE,
+        context_hash="a" * 64,
+        context_schema_version="1.0",
+        classification_ceiling="internal",
+        correlation_id="corr-2",
+        provider_name="fake",
+        provider_version="1.0",
+        contract_version="1.0",
+        decision=Decision(
+            kind=DecisionKind.RELEVANCE,
+            outcome=DecisionOutcome.DECIDED,
+            confidence=0.9,
+            score=score,
+        ),
+        latency_ms=3.5,
+        threshold=0.5,
+        policy_version="1.0",
+        timeout_seconds=20.0,
     )
 
 
@@ -326,7 +350,36 @@ def test_record_carries_evidence_but_no_subject_text_or_principal() -> None:
     assert isinstance(provenance, dict)
     assert provenance["outcome"] == "decided"
     assert provenance["decision_type"] == "intent_routing"
+    assert provenance["chosen_value"] == "administrative_load"
+    assert provenance["score"] is None
     assert "question" not in provenance
+
+
+def test_new_fields_are_the_only_additions_and_carry_no_sensitive_data() -> None:
+    record = DecisionAuditRecord.create(
+        audit_id="audit-1",
+        recorded_at=NOW,
+        squadron_id="squadron-1",
+        provenance=_evaluation().provenance(),
+    )
+
+    provenance = record.to_dict()["provenance"]
+    assert isinstance(provenance, dict)
+    # The chosen option is a bounded candidate id, never the question text.
+    assert provenance["chosen_value"] in _evaluation().candidates
+    for forbidden in (
+        "question",
+        "prompt",
+        "principal",
+        "principal_id",
+        "secret",
+        "raw_context",
+        "context_value",
+        "withheld_value",
+    ):
+        assert forbidden not in provenance
+    rendered = str(provenance)
+    assert "administrative work" not in rendered
 
 
 def test_record_rejects_aware_timestamps() -> None:
@@ -376,6 +429,135 @@ def test_abstentions_are_recorded_too() -> None:
     assert stored.provenance.abstention_reason == "low_confidence"
 
 
+def test_decided_record_persists_the_chosen_option_id() -> None:
+    service, uow, _ = _service()
+
+    result = service.record(_Principal(), _evaluation())
+
+    assert result is not None and result.persisted is True
+    stored = uow.decision_audit.appended[0]
+    assert stored.provenance.chosen_value == "administrative_load"
+    assert stored.provenance.score is None
+
+
+def test_abstained_record_persists_no_chosen_option_id() -> None:
+    service, uow, _ = _service()
+
+    service.record(_Principal(), _evaluation(outcome=DecisionOutcome.ABSTAINED))
+
+    stored = uow.decision_audit.appended[0]
+    assert stored.provenance.chosen_value is None
+    assert stored.provenance.score is None
+
+
+def test_score_is_recorded_and_absence_is_distinct_from_zero() -> None:
+    zero = _score_evaluation(score=0.0).provenance()
+    nonzero = _score_evaluation(score=0.7).provenance()
+
+    assert zero.score == 0.0
+    assert zero.score is not None
+    assert nonzero.score == 0.7
+    # A score decision has no option id; an unreported score is None, not 0.0.
+    assert zero.chosen_value is None
+    assert _evaluation().provenance().score is None
+
+
+def test_provenance_rejects_a_chosen_value_not_in_the_candidates() -> None:
+    evaluation = DecisionEvaluation(
+        request_kind=DecisionKind.INTENT_ROUTING,
+        context_hash="a" * 64,
+        context_schema_version="1.0",
+        classification_ceiling="internal",
+        correlation_id="corr-1",
+        provider_name="fake",
+        provider_version="1.0",
+        contract_version="1.0",
+        decision=Decision(
+            kind=DecisionKind.INTENT_ROUTING,
+            outcome=DecisionOutcome.DECIDED,
+            confidence=0.9,
+            choice="not_offered",
+        ),
+        latency_ms=1.0,
+        threshold=0.5,
+        policy_version="1.0",
+        timeout_seconds=20.0,
+        candidates=("administrative_load", "overview"),
+    )
+
+    with pytest.raises(ValidationError):
+        evaluation.provenance()
+
+
+def test_append_rejects_a_decided_choice_without_a_chosen_value() -> None:
+    provenance = DecisionProvenance(
+        decision_type="intent_routing",
+        context_hash="a" * 64,
+        context_schema_version="1.0",
+        classification_ceiling="internal",
+        provider="fake",
+        provider_version="1.0",
+        contract_version="1.0",
+        confidence=0.9,
+        threshold=0.5,
+        policy_version="1.0",
+        timeout_seconds=20.0,
+        outcome="decided",
+        abstention_reason=None,
+        latency_ms=1.0,
+        correlation_id="corr-1",
+        excluded_fields=(),
+        over_cap_fields=(),
+        withheld_fields=(),
+        resource_refs=(),
+        chosen_value=None,
+    )
+
+    with pytest.raises(ValidationError):
+        DecisionAuditRecord.create(
+            audit_id="audit-1",
+            recorded_at=NOW,
+            squadron_id="squadron-1",
+            provenance=provenance,
+        )
+
+
+def test_legacy_decided_row_without_chosen_value_still_reads() -> None:
+    """A pre-v4 row never stored the choice; the mapper must not reject it."""
+    legacy = DecisionProvenance(
+        decision_type="intent_routing",
+        context_hash="a" * 64,
+        context_schema_version="1.0",
+        classification_ceiling="internal",
+        provider="fake",
+        provider_version="1.0",
+        contract_version="1.0",
+        confidence=0.9,
+        threshold=0.5,
+        policy_version="1.0",
+        timeout_seconds=20.0,
+        outcome="decided",
+        abstention_reason=None,
+        latency_ms=1.0,
+        correlation_id="corr-1",
+        excluded_fields=(),
+        over_cap_fields=(),
+        withheld_fields=(),
+        resource_refs=(),
+        chosen_value=None,
+    )
+
+    record = DecisionAuditRecord(
+        audit_id="audit-legacy",
+        recorded_at=NOW,
+        squadron_id="squadron-1",
+        provenance=legacy,
+    )
+
+    assert record.provenance.chosen_value is None
+    assert record.provenance.score is None
+
+
 def test_no_provider_write_is_skipped_not_faked() -> None:
     evaluation = _evaluation()
     evaluation = DecisionEvaluation(
@@ -392,6 +574,7 @@ def test_no_provider_write_is_skipped_not_faked() -> None:
         threshold=evaluation.threshold,
         policy_version=evaluation.policy_version,
         timeout_seconds=evaluation.timeout_seconds,
+        candidates=evaluation.candidates,
     )
     service, uow, _ = _service()
 

@@ -232,3 +232,42 @@ def test_decision_audit_service_cannot_reach_a_concrete_adapter() -> None:
     ]
 
     assert not offenders, offenders
+
+
+def test_decision_audit_dto_cannot_reach_infrastructure() -> None:
+    """The audit contract is application-owned; it must not import storage."""
+    dto = APP / "application" / "dto" / "decision_audit.py"
+    offenders = [
+        module
+        for module in _imported_modules(dto)
+        if "sqlalchemy" in module or "adapters" in module
+    ]
+
+    assert not offenders, offenders
+
+
+def test_decision_provenance_has_no_sensitive_or_authority_fields() -> None:
+    """The new chosen_value/score must not open a path for sensitive data."""
+    from app.application.dto.decisioning import DecisionProvenance
+
+    forbidden = {
+        "actor",
+        "authorization",
+        "connection",
+        "database",
+        "permission",
+        "permissions",
+        "principal",
+        "principal_id",
+        "question",
+        "raw_context",
+        "repository",
+        "secret",
+        "session",
+        "token",
+        "user_id",
+        "withheld_value",
+    }
+
+    assert not forbidden & set(DecisionProvenance.__dataclass_fields__)
+    assert {"chosen_value", "score"} <= set(DecisionProvenance.__dataclass_fields__)

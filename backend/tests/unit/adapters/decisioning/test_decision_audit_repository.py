@@ -19,12 +19,20 @@ from app.adapters.persistence.sqlalchemy.repositories import SqlAlchemyDecisionA
 from app.application.dto.decision_audit import DecisionAuditRecord
 from app.application.dto.decisioning import DecisionProvenance
 from app.application.ports.persistence import PersistenceError
-from app.domain.decisioning.decision import MAX_CORRELATION_LENGTH
+from app.domain.decisioning.decision import MAX_CORRELATION_LENGTH, DecisionKind
 
 NOW = datetime(2026, 3, 10, 13, 0, 0)
 
 
 def _provenance(**overrides) -> DecisionProvenance:
+    decision_type = overrides.get("decision_type", "intent_routing")
+    outcome = overrides.get("outcome", "decided")
+    if outcome == "decided" and DecisionKind(decision_type).is_score:
+        default_chosen, default_score = None, 0.4
+    elif outcome == "decided":
+        default_chosen, default_score = "administrative_load", None
+    else:
+        default_chosen, default_score = None, None
     values: dict[str, Any] = {
         "decision_type": "intent_routing",
         "context_hash": "a" * 64,
@@ -45,6 +53,8 @@ def _provenance(**overrides) -> DecisionProvenance:
         "over_cap_fields": (),
         "withheld_fields": (),
         "resource_refs": (),
+        "chosen_value": default_chosen,
+        "score": default_score,
     }
     values.update(overrides)
     return DecisionProvenance(**values)
@@ -88,6 +98,47 @@ def test_append_round_trips_every_mapped_field(session: Session) -> None:
     assert stored == record
     reloaded = repository.get_by_id("audit-1", "squadron-1")
     assert reloaded == record
+
+
+def test_append_round_trips_chosen_value_and_score(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    choice = _record("audit-choice", chosen_value="delegation")
+    score = _record("audit-score", decision_type="relevance", chosen_value=None, score=0.7)
+
+    repository.append(choice)
+    repository.append(score)
+    session.commit()
+
+    reloaded_choice = repository.get_by_id("audit-choice", "squadron-1")
+    reloaded_score = repository.get_by_id("audit-score", "squadron-1")
+    assert reloaded_choice is not None and reloaded_score is not None
+    assert reloaded_choice.provenance.chosen_value == "delegation"
+    assert reloaded_choice.provenance.score is None
+    assert reloaded_score.provenance.score == 0.7
+    assert reloaded_score.provenance.chosen_value is None
+
+
+def test_score_zero_and_score_absence_are_distinct_in_storage(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    repository.append(_record("audit-zero", decision_type="relevance", chosen_value=None, score=0.0))
+    repository.append(
+        _record("audit-absent", outcome="abstained", abstention_reason="low_confidence")
+    )
+    session.commit()
+
+    zero = repository.get_by_id("audit-zero", "squadron-1")
+    absent = repository.get_by_id("audit-absent", "squadron-1")
+    assert zero is not None and zero.provenance.score == 0.0
+    assert absent is not None and absent.provenance.score is None
+
+
+def test_append_refuses_to_overwrite_a_differing_chosen_value(session: Session) -> None:
+    repository = SqlAlchemyDecisionAuditRepository(session)
+    repository.append(_record("audit-1", chosen_value="administrative_load"))
+    session.commit()
+
+    with pytest.raises(PersistenceError):
+        repository.append(_record("audit-1", chosen_value="delegation"))
 
 
 def test_append_is_idempotent_for_identical_content(session: Session) -> None:
@@ -230,7 +281,7 @@ def test_migration_creates_audit_table_and_is_idempotent() -> None:
     assert "decision_audit_records" in inspect(engine).get_table_names()
     with engine.connect() as connection:
         assert (
-            connection.execute(text("SELECT COUNT(*) FROM schema_migrations")).scalar_one() == 3
+            connection.execute(text("SELECT COUNT(*) FROM schema_migrations")).scalar_one() == 4
         )
         assert (
             connection.execute(text("SELECT COUNT(*) FROM tasks")).scalar_one() == 0

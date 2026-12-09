@@ -10,7 +10,6 @@ from __future__ import annotations
 import logging
 from dataclasses import fields
 from datetime import UTC, datetime, timedelta
-from typing import cast
 
 import pytest
 
@@ -72,10 +71,6 @@ class _Principal:
         self.id = user_id
 
 
-class _Roster:
-    squadron_id = "squadron-1"
-
-
 class _SquadronRepo:
     """``SquadronRepository`` double: the audit path only reads the roster.
 
@@ -84,13 +79,13 @@ class _SquadronRepo:
 
     _UNUSED = "the decision-audit path only calls get_roster"
 
-    def __init__(self, roster: _Roster | None) -> None:
+    def __init__(self, roster: SquadronRoster | None) -> None:
         self._roster = roster
         self.lookups: list[str] = []
 
     def get_roster(self, user_id: str) -> SquadronRoster | None:
         self.lookups.append(user_id)
-        return cast(SquadronRoster | None, self._roster)
+        return self._roster
 
     def save_squadron(self, squadron: Squadron) -> Squadron:
         raise AssertionError(self._UNUSED)
@@ -298,7 +293,9 @@ def _evaluation(*, outcome: DecisionOutcome = DecisionOutcome.DECIDED) -> Decisi
 
 def _service(
     *,
-    roster: _Roster | None = _Roster(),
+    roster: SquadronRoster | None = SquadronRoster(
+        squadron_id="squadron-1", squadron_name="1st Detachment"
+    ),
     audit: _AuditRepo | None = None,
     fail_on_commit: bool = False,
     authorizer: _Authorizer | None = None,

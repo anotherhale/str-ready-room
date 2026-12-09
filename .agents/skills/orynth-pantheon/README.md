@@ -7,6 +7,7 @@ These skills use Greek mythology names as mnemonic identities for reusable capab
 | Skill | Role | Primary responsibility |
 |---|---|---|
 | [ATHENA](../athena-coordination/SKILL.md) | Coordinator | Plan, prioritize, delegate, integrate, reconcile, and maintain continuous progress |
+| [ZEUS](../zeus-adjudication/SKILL.md) | Chief architect/adjudicator | Architecture, project/issue/PR disposition, and cross-agent conflicts within delegated authority |
 | [THEMIS](../themis-independent-pr-review/SKILL.md) | Independent critic/reviewer | Adversarial read-only review of exact changes and evidence |
 
 ## Specialist skills

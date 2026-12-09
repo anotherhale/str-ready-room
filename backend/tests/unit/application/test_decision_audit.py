@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from dataclasses import fields
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 import pytest
 
@@ -21,11 +22,24 @@ from app.application.dto.decision_audit import (
     DecisionAuditRecord,
 )
 from app.application.dto.decisioning import DecisionEvaluation
-from app.application.ports.persistence import PersistenceError
+from app.application.ports.persistence import (
+    CalendarEventRepository,
+    CategoryRepository,
+    DatabasePort,
+    EmailSourceRepository,
+    PersistenceError,
+    RecurrenceRuleRepository,
+    SettingsRepository,
+    TaskRepository,
+)
 from app.application.services.decision_audit import (
     AUDIT_WRITE_ATTEMPTS,
     MAX_AUDIT_READ_LIMIT,
     DecisionAuditService,
+)
+from app.domain.authorization.authorization_service import (
+    AuthorizationContext,
+    AuthorizationDecision,
 )
 from app.domain.authorization.permissions import Permission
 from app.domain.decisioning.decision import (
@@ -34,8 +48,12 @@ from app.domain.decisioning.decision import (
     DecisionKind,
     DecisionOutcome,
 )
+from app.domain.identity.principal import Principal
 from app.domain.shared.clock import FixedClock
 from app.domain.shared.errors import AuthorizationError, ValidationError
+from app.domain.squadron.entities import Membership, Squadron
+from app.domain.squadron.roster import SquadronRoster
+from app.domain.squadron.teams import DutyPosition, DutyPositionAssignment, Team, TeamMembership
 
 NOW = datetime(2026, 3, 10, 13, 0, 0)
 
@@ -59,13 +77,46 @@ class _Roster:
 
 
 class _SquadronRepo:
+    """``SquadronRepository`` double: the audit path only reads the roster.
+
+    Unused members raise so this double cannot drift from the port unnoticed.
+    """
+
+    _UNUSED = "the decision-audit path only calls get_roster"
+
     def __init__(self, roster: _Roster | None) -> None:
         self._roster = roster
         self.lookups: list[str] = []
 
-    def get_roster(self, user_id: str) -> _Roster | None:
+    def get_roster(self, user_id: str) -> SquadronRoster | None:
         self.lookups.append(user_id)
-        return self._roster
+        return cast(SquadronRoster | None, self._roster)
+
+    def save_squadron(self, squadron: Squadron) -> Squadron:
+        raise AssertionError(self._UNUSED)
+
+    def save_membership(self, membership: Membership) -> Membership:
+        raise AssertionError(self._UNUSED)
+
+    def save_team(self, team: Team) -> Team:
+        raise AssertionError(self._UNUSED)
+
+    def save_team_membership(self, membership: TeamMembership, *, squadron_id: str) -> TeamMembership:
+        raise AssertionError(self._UNUSED)
+
+    def save_duty_position(self, position: DutyPosition) -> DutyPosition:
+        raise AssertionError(self._UNUSED)
+
+    def save_assignment(
+        self, assignment: DutyPositionAssignment, *, squadron_id: str
+    ) -> DutyPositionAssignment:
+        raise AssertionError(self._UNUSED)
+
+    def exists_any(self) -> bool:
+        raise AssertionError(self._UNUSED)
+
+    def clear(self) -> int:
+        raise AssertionError(self._UNUSED)
 
 
 class _AuditRepo:
@@ -113,8 +164,19 @@ class _AuditRepo:
         self.retention_calls.append((squadron_id, cutoff))
         return self.removed
 
+    def get_by_id(self, audit_id: str, squadron_id: str) -> DecisionAuditRecord | None:
+        raise AssertionError("the decision-audit service never reads a single record")
+
 
 class _UnitOfWork:
+    """Honest ``DatabasePort`` double: the audit service only reaches two repos.
+
+    The unused members raise instead of returning a stub so the double cannot
+    drift from the port without a type error (the #142/#174 gate).
+    """
+
+    _UNUSED = "the decision-audit tests only use squadron and decision_audit"
+
     def __init__(
         self,
         squadron: _SquadronRepo,
@@ -126,24 +188,55 @@ class _UnitOfWork:
         self.decision_audit = audit
         self._fail_on_commit = fail_on_commit
         self.committed = False
+        self.rolled_back = False
+
+    @property
+    def tasks(self) -> TaskRepository:
+        raise AssertionError(self._UNUSED)
+
+    @property
+    def recurrence_rules(self) -> RecurrenceRuleRepository:
+        raise AssertionError(self._UNUSED)
+
+    @property
+    def settings(self) -> SettingsRepository:
+        raise AssertionError(self._UNUSED)
+
+    @property
+    def categories(self) -> CategoryRepository:
+        raise AssertionError(self._UNUSED)
+
+    @property
+    def calendar_events(self) -> CalendarEventRepository:
+        raise AssertionError(self._UNUSED)
+
+    @property
+    def email_sources(self) -> EmailSourceRepository:
+        raise AssertionError(self._UNUSED)
 
     def commit(self) -> None:
         if self._fail_on_commit:
             raise PersistenceError("simulated commit failure")
         self.committed = True
 
+    def rollback(self) -> None:
+        self.rolled_back = True
+
+    def __enter__(self) -> DatabasePort:
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        return None
+
 
 class _Database:
     def __init__(self, uow: _UnitOfWork) -> None:
         self._uow = uow
 
-    def create(self) -> _Database:
-        return self
-
-    def __enter__(self) -> _UnitOfWork:
+    def create(self) -> DatabasePort:
         return self._uow
 
-    def __exit__(self, *_exc) -> None:
+    def init_schema(self) -> None:
         return None
 
 
@@ -154,13 +247,20 @@ class _Authorizer:
         self._code = code
         self.calls: list[object] = []
 
-    def authorize(self, principal, permission):  # noqa: ANN001
+    def authorize(
+        self,
+        principal: Principal,
+        permission: Permission,
+        resource: object | None = None,
+        context: AuthorizationContext | None = None,
+    ) -> AuthorizationDecision:
         self.calls.append(permission)
-        return type(
-            "Decision",
-            (),
-            {"allowed": self._allowed, "reason": self._reason, "code": self._code},
-        )()
+        return AuthorizationDecision(
+            allowed=self._allowed,
+            permission=permission,
+            reason=self._reason,
+            code=self._code,
+        )
 
 
 def _evaluation(*, outcome: DecisionOutcome = DecisionOutcome.DECIDED) -> DecisionEvaluation:
@@ -225,9 +325,11 @@ def test_record_carries_evidence_but_no_subject_text_or_principal() -> None:
     }
     payload = record.to_dict()
     assert set(payload) == {"audit_id", "recorded_at", "squadron_id", "provenance"}
-    assert payload["provenance"]["outcome"] == "decided"
-    assert payload["provenance"]["decision_type"] == "intent_routing"
-    assert "question" not in payload["provenance"]
+    provenance = payload["provenance"]
+    assert isinstance(provenance, dict)
+    assert provenance["outcome"] == "decided"
+    assert provenance["decision_type"] == "intent_routing"
+    assert "question" not in provenance
 
 
 def test_record_rejects_aware_timestamps() -> None:

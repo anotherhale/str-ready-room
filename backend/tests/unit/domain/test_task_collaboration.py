@@ -5,6 +5,7 @@ Pure domain tests: no database, no framework.
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Any
 
 import pytest
 
@@ -25,7 +26,7 @@ LATER = datetime(2026, 3, 10, 17, 0, 0)
 
 
 def make_task(**overrides) -> Task:
-    base = {
+    base: dict[str, Any] = {
         "id": "t1",
         "owner_id": "owner-1",
         "title": "Inspect readiness equipment",

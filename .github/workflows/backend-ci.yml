@@ -47,4 +47,6 @@ jobs:
         run: ruff check app tests
 
       - name: Run mypy
-        run: mypy app
+        # No path argument: a path would override [tool.mypy] files, which
+        # includes the test tree on purpose (#174).
+        run: mypy

@@ -7,9 +7,10 @@ runner against SQLite (or PostgreSQL through ``READY_ROOM_TEST_DATABASE_URL``).
 from __future__ import annotations
 
 from datetime import datetime
+from typing import cast
 
 import pytest
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import Table, create_engine, inspect, text
 from sqlalchemy.schema import CreateTable
 
 from app.adapters.persistence.sqlalchemy.migrations import (
@@ -17,6 +18,8 @@ from app.adapters.persistence.sqlalchemy.migrations import (
     run_additive_migrations,
 )
 from app.adapters.persistence.sqlalchemy.models import DecisionAuditRow
+
+AUDIT_TABLE = cast(Table, DecisionAuditRow.__table__)
 
 
 def _ledger_versions(engine) -> list[int]:
@@ -86,9 +89,9 @@ def test_existing_rows_survive_the_migration(database_url) -> None:
 
 def test_preexisting_audit_table_is_adopted_without_losing_rows(database_url) -> None:
     engine = create_engine(database_url)
-    DecisionAuditRow.__table__.create(engine, checkfirst=True)
+    AUDIT_TABLE.create(engine, checkfirst=True)
     with engine.begin() as connection:
-        connection.execute(DecisionAuditRow.__table__.insert().values(**_audit_row("audit-1", "sq-1")))
+        connection.execute(AUDIT_TABLE.insert().values(**_audit_row("audit-1", "sq-1")))
 
     changed = run_additive_migrations(engine)
 
@@ -104,9 +107,9 @@ def test_preexisting_audit_table_is_adopted_without_losing_rows(database_url) ->
 
 def test_adopting_a_preexisting_table_restores_its_missing_indexes(database_url) -> None:
     engine = create_engine(database_url)
-    DecisionAuditRow.__table__.create(engine, checkfirst=True)
+    AUDIT_TABLE.create(engine, checkfirst=True)
     with engine.begin() as connection:
-        for index in DecisionAuditRow.__table__.indexes:
+        for index in AUDIT_TABLE.indexes:
             connection.execute(text(f"DROP INDEX {index.name}"))
     assert inspect(engine).get_indexes("decision_audit_records") == []
 
@@ -152,7 +155,7 @@ def test_adoption_of_a_partial_table_fails_closed(database_url) -> None:
 
 def test_adoption_of_a_narrow_table_fails_closed(database_url) -> None:
     engine = create_engine(database_url)
-    ddl = str(CreateTable(DecisionAuditRow.__table__).compile(engine))
+    ddl = str(CreateTable(AUDIT_TABLE).compile(engine))
     ddl = ddl.replace("policy_version VARCHAR(120)", "policy_version VARCHAR(32)")
     assert "policy_version VARCHAR(32)" in ddl
     with engine.begin() as connection:

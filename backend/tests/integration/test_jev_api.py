@@ -1,6 +1,8 @@
 """End-to-end ASK GOOSE tests through the real API and SQLAlchemy adapter."""
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -17,7 +19,7 @@ DEMO_QUESTIONS = (
 
 
 def _settings(tmp_path, **overrides) -> Settings:
-    values = {
+    values: dict[str, Any] = {
         "database_url": f"sqlite:///{tmp_path}/jev_test.db",
         "operator_id": "maverick",
         "operator_display_name": "Maverick",

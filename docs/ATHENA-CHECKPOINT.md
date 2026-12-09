@@ -7,10 +7,116 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U21 block is current**; every block below it is history.
+   anything else. The **U22 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U22 — 2026-12-09T04:12Z, scheduled ATHENA run)
+
+> **Writer note.** Written by the scheduled ATHENA run that started
+> 2026-12-08T21:01Z local (America/Denver), run `809d8dde`. Supersedes U21;
+> U21 and every earlier block are retained unmodified below as history.
+
+- **Timestamp:** 2026-12-09T04:12Z, unit U22.
+- **main SHA:** `5cc55c883e3268d94bfaaafbbd9f8216fc7ffdd5` — the merge commit of
+  PR #170 (`feat/166-decision-audit-provenance`), owner-merged
+  2026-12-09T04:00:23Z.
+- **Active branch / PR:** none new. This commit updates PR #168
+  (`athena/checkpoint-init`), still based on `dd46db9` (docs-only; mergeable; no
+  CI because no workflow path matches docs).
+- **PR #170:** **MERGED**. Reviewed head `45679837d9f14bc1c0a9edba1754b6ab775aadc1`.
+- **PR #171 (Issue #157):** OPEN, head `e5639b8e9dea44d4d372553dd972574e4028e7d5`,
+  base `dd46db9`, mergeable, no CI (path-filtered). Unchanged this run.
+- **PR #168 (this checkpoint):** OPEN; head becomes this commit.
+
+### What U22 did
+
+1. Reconciled GitHub: #170 merged; #169 closed as superseded; **#166 closed** at
+   04:05:30Z with verification evidence. The closing comment was posted by a
+   *concurrent duplicate run* (see defect below), not by this run; its content
+   matches this run's independent verification.
+2. **Verified #166 on merged `main` (`5cc55c8`), this run:**
+   - `git diff 4567983 5cc55c8` is empty across every path, so the merged tree is
+     exactly the reviewed head and the SHA-bound APOLLO/THEMIS verdicts apply.
+   - `cd backend && python3 -m pytest -q` -> **491 passed**, exit 0.
+   - `python3 -m ruff check app tests` -> clean.
+   - `python3 -m mypy app` -> clean (116 files).
+   - CI `Backend tests and quality` on `5cc55c8` -> success.
+   - Spot-checked the shipped shapes: `DecisionAuditRecord` is frozen and holds
+     only `audit_id`/`recorded_at`/`squadron_id`/`provenance`;
+     `DecisionAuditPort` is append-only with no update path; the
+     `decision_audit_records` indexes lead with `squadron_id`; migration v3 is
+     present; `GET /api/jev/decisions/audit` resolves the squadron from the
+     principal's roster and requires `audit:read`.
+3. **Opened the B2 follow-up:** Issue #173 — persist the chosen intent and score.
+4. **Fixed a duplicate-coordinator defect.** `🧑‍✈️WINGMAN Automation`
+   (`62f80fd6-d621-4a7d-afb4-5924638f81c2`) was **ACTIVE** with a byte-identical
+   copy of the ATHENA directive (prompt sha256 prefix `1ca9f2abe6ba1c43`,
+   `*/30 * * * *`, America/Denver) and started run `f09b7823` at 04:00:54Z, one
+   second after this run. That run closed #166 at 04:05:25Z, which is the
+   concurrent write observed above. The automation was disabled again at
+   04:03:17Z (`enabled=false`, state `INACTIVE`, `disabled_reason=manual`). No
+   duplicate branch or PR was created.
+   - U17 already recorded WINGMAN as disabled; something re-enabled it between
+     02:08Z and 04:00Z. Every automation on the server shows an `updated_at` of
+     04:02:48Z, so a service-side touch is the likely cause, but that is not
+     proven. **Owner: confirm you did not deliberately re-enable WINGMAN.**
+
+### Decisions and sources
+
+- Close #166 now: merged and independently verified — Issue #166 closure rule and
+  directive section 10.
+- B2 as a separate ticket: owner directive persist list plus the THEMIS major.
+- Disable the duplicate coordinator: directive section 4 ("one persistent ATHENA
+  coordination agent") and the AGENTS.md duplicate-work rule.
+
+### Validation evidence
+
+- 491 passed / ruff clean / mypy clean / CI green at `5cc55c8` (commands above).
+- PR #170 comment `#issuecomment-7539940443` (duplicate run) and this run's
+  independent re-run agree on every number.
+
+### Known blockers
+
+- Owner merge authority: #168 and #171 await owner action. ATHENA does not merge.
+- #171 has no CI: `backend-ci.yml` path filters exclude `scripts/wingman/**`, so
+  APOLLO must execute the wingman tests and record the exact command and result.
+- The checkpoint still lives only on PR #168, not `main` — duplicate-work risk
+  until it is merged.
+- Duplicate-coordinator cause unconfirmed (see the defect above).
+
+### Next eligible backlog item / exact next safe action
+
+- **Next eligible:** PR #171 (Issue #157) — retire the append-at-EOF execution
+  log and derive the index from per-run logs. Files: `docs/WINGMAN/*`,
+  `scripts/wingman/coordination.py`, `scripts/wingman/tests/test_coordination.py`.
+- **Exact next safe action:**
+  1. Confirm `origin/athena/checkpoint-init` head is this commit, and that no
+     second coordinator is active (`GET /api/automation/v1` on
+     `http://127.0.0.1:18001`; expect WINGMAN `INACTIVE`).
+  2. Confirm #171 is still open at `e5639b8e...`; if the head moved, re-read the
+     diff first.
+  3. Run APOLLO in a fresh worktree at `e5639b8e`: `cd scripts/wingman &&
+     python3 -m pytest tests -q` (add the repo root to `PYTHONPATH` if the
+     package import fails), plus the backend suite for regression. Record the
+     exact commands and counts.
+  4. Dispatch THEMIS for the same SHA (independent, read-only) and post both
+     verdicts on #171.
+  5. Update this checkpoint and report merge readiness to the owner. Do not
+     merge.
+
+### Workspace / environment assumptions
+
+- This run: `automation-runs/809d8dde-5e39-420f-bace-8671211c70fc/str-ready-room`
+  (grafted clone; `git diff` against an older SHA works once the object is
+  present — `4567983` was fetched).
+- Automation API on `http://127.0.0.1:18001` (`/api/automation/v1`) works with
+  `X-Session-API-Key` from `~/.openhands/agent-canvas/api-key.txt`;
+  `/api/conversations/search` returns 404 on that port.
+- Export `GH_PAGER=cat PAGER=cat GIT_PAGER=cat` before `gh`/`git` output.
+- Checkpoint worktree used this run: `/tmp/athena-ckpt-u22` (disposable).
+  `/tmp/athena-ckpt` is a stale clone from an earlier run — do not reuse it.
 
 ## Current checkpoint (U21 — 2026-12-09T03:31Z, scheduled ATHENA run)
 

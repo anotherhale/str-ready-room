@@ -1,14 +1,18 @@
 """ASK GOOSE endpoints: status, grounded question answering, and decisions."""
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
+from ...application.dto.decision_audit import DecisionAuditRecord
 from ...application.dto.decisioning import DecisionProvenance
 from ...application.dto.jev import IntentRouting
 from ...schemas.requests import JevAskRequest, JevIntentRequest, JevProposalRequest
 from ...schemas.responses import (
     JevAnswerResponse,
     JevCitationResponse,
+    JevDecisionAuditListResponse,
+    JevDecisionAuditRecordResponse,
+    JevDecisionAuditResponse,
     JevDecisionProvenanceResponse,
     JevDecisionStatusResponse,
     JevIntentRoutingResponse,
@@ -59,6 +63,24 @@ def _routing_response(routing: IntentRouting) -> JevIntentRoutingResponse:
             if routing.provenance is not None
             else None
         ),
+        audit=(
+            JevDecisionAuditResponse(
+                persisted=routing.audit.persisted,
+                audit_id=routing.audit.audit_id,
+                failure=routing.audit.failure,
+            )
+            if routing.audit is not None
+            else None
+        ),
+    )
+
+
+def _audit_record_response(record: DecisionAuditRecord) -> JevDecisionAuditRecordResponse:
+    return JevDecisionAuditRecordResponse(
+        audit_id=record.audit_id,
+        recorded_at=record.recorded_at,
+        squadron_id=record.squadron_id,
+        provenance=_provenance_response(record.provenance),
     )
 
 
@@ -128,6 +150,22 @@ def route_intent(
 ) -> JevIntentRoutingResponse:
     routing = container.jev_decisions.route_intent(principal, payload.question)
     return _routing_response(routing)
+
+
+@router.get("/decisions/audit", response_model=JevDecisionAuditListResponse)
+def list_decision_audit(
+    container: ContainerDep,
+    principal: CurrentPrincipal,
+    limit: int = Query(50, ge=1, le=200),
+    decision_type: str | None = Query(None),
+) -> JevDecisionAuditListResponse:
+    records = container.decision_audit.list_recent(
+        principal, limit=limit, decision_type=decision_type
+    )
+    return JevDecisionAuditListResponse(
+        records=[_audit_record_response(record) for record in records],
+        count=len(records),
+    )
 
 
 @router.post("/proposals", response_model=JevProposalResponse)

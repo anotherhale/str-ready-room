@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -17,7 +18,7 @@ ADMIN_QUESTION = (
 
 
 def _settings(tmp_path, **overrides) -> Settings:
-    values = {
+    values: dict[str, Any] = {
         "database_url": f"sqlite:///{tmp_path}/decision_test.db",
         "operator_id": "maverick",
         "operator_display_name": "Maverick",

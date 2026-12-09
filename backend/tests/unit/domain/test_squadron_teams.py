@@ -105,9 +105,9 @@ def test_team_membership_cannot_end_twice_or_before_start():
     assert exc.value.code == INVALID_ASSIGNMENT
 
     fresh = TeamMembership.join(id="tm-2", team_id="team-1", user_id="u2", now=NOW)
-    with pytest.raises(ValidationError) as exc:
+    with pytest.raises(ValidationError) as validation_exc:
         fresh.end(EARLIER)
-    assert exc.value.code == INVALID_ASSIGNMENT
+    assert validation_exc.value.code == INVALID_ASSIGNMENT
 
 
 def test_team_membership_requires_ids():

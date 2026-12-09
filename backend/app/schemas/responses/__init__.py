@@ -322,6 +322,14 @@ class JevDecisionProvenanceResponse(BaseModel):
     resource_refs: list[str]
 
 
+class JevDecisionAuditResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    persisted: bool
+    audit_id: str | None = None
+    failure: str | None = None
+
+
 class JevIntentRoutingResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -330,6 +338,21 @@ class JevIntentRoutingResponse(BaseModel):
     confidence: float | None
     abstention_reason: str | None
     provenance: JevDecisionProvenanceResponse | None
+    audit: JevDecisionAuditResponse | None = None
+
+
+class JevDecisionAuditRecordResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    audit_id: str
+    recorded_at: datetime
+    squadron_id: str
+    provenance: JevDecisionProvenanceResponse
+
+
+class JevDecisionAuditListResponse(BaseModel):
+    records: list[JevDecisionAuditRecordResponse]
+    count: int
 
 
 class JevDecisionStatusResponse(BaseModel):

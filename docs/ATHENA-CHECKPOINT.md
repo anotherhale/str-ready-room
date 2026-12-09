@@ -19,10 +19,11 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 ## Current checkpoint (U30 — 2026-12-09T06:52Z, local 23:52 MST)
 
 > **Writer note.** Additive; supersedes nothing. Read U30, then U29, then U28.
-> U30 records a merge executed under the owner-delegated gate (PR #168; PR #176
-> was the first gate merge, recorded in U28) and the correction that preceded
-> it. It does **not** restate U29's analysis; read U29 for the PR #171 gate
-> refusal and the #178 escalation.
+> U30 records a merge executed under the owner-delegated gate (PR #168) and the
+> correction that preceded it. The first merge executed under that gate was
+> PR #175 (gate comment `7541276721`, merge `3e0ce2e6…`, 05:21:22Z); #176 and
+> #168 followed. It does **not** restate U29's analysis; read U29 for the PR #171
+> gate refusal and the #178 escalation.
 >
 > **Location change.** This file is now on `main`. The `athena/checkpoint-init`
 > branch is gone. The U29 hazards about working from
@@ -152,6 +153,33 @@ first-merge and timestamp claims are corrected, the amendment attribution is
 fixed, a U30 "Recovery verification" section is added, and the PR body stat is
 updated. The remediation SHA invalidates both reports and needs fresh independent
 review before any merge.
+
+### Review record — PR #181 third cycle
+
+Head `0ee52da7ab7c728ca7e397b85239ca433bcec245` (the commit that gates G1 on the
+owner and corrects the cycle-2 findings). Both reports were posted on the PR and
+both are bound to that SHA.
+
+- **APOLLO — `VERIFIED_WITH_GAPS`, not acceptance.** F1: the writer note said
+  "PR #176 was the first gate merge", but PR #175 was merged under the nine-
+  condition gate first (gate comment `7541276721`, merge `3e0ce2e6…`, 05:21:22Z);
+  #176 merged at 06:10:00Z, #168 at 06:45:09Z. Non-blocking, but
+  `VERIFIED_WITH_GAPS` is never acceptance.
+- **THEMIS — `APPROVE_WITH_NOTES`.** The same #175/#176 point as a MEDIUM, plus a
+  LOW note that the block does not name its own head SHA. THEMIS found no
+  blocking condition and confirmed the cycle-2 HIGH is remediated: G1 is
+  owner-gated, step 3 of the next-safe-action list is conditional, and no added
+  instruction is unsafe.
+
+**Remediation in the commit that carries this paragraph.** The first-ness claim
+is replaced with the verified order (#175, then #176, then #168) with citations,
+so no unverifiable "first" assertion remains.
+
+**Standing instruction.** This is the third review cycle on this PR. If a fourth
+cycle produces another non-accepting verdict on the block's *history prose*, stop
+amending prose, merge nothing, and escalate to the owner: the block's
+self-referential narrative, not the work it records, is generating the findings.
+Never merge without two accepting verdicts on the exact head.
 
 ### Live state after U30
 

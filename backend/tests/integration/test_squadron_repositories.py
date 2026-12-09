@@ -5,8 +5,9 @@ work against a real temporary SQLite database: entity round-trip through the
 repository, squadron-bounded reads, transaction ownership, the duplicate
 membership constraint, and the aggregate's single-holder rule as it reaches
 persistence.  A duplicate open assignment is rejected by ``DutyPosition.assign``;
-the repository has no database constraint for it yet, which is tracked as a
-follow-up to this issue.
+the repository and database enforce no single-holder constraint yet, so
+``save_assignment`` accepts overlapping open rows when called directly.  That
+persistence-layer gap is tracked in #204, not closed by this suite.
 """
 
 from __future__ import annotations
@@ -283,6 +284,73 @@ def test_roster_does_not_leak_cross_squadron_duty_positions(engine: Engine) -> N
     member_b = roster_b.member("user-b")
     assert member_b is not None
     assert member_b.duty_position_ids == ("position-b",)
+
+
+def test_roster_scoping_drops_foreign_squadron_assignments_and_team_memberships(
+    engine: Engine,
+) -> None:
+    """A cross-squadron row for a user must not leak into their roster.
+
+    The assignment and team-membership reads in ``get_roster`` are scoped by
+    ``squadron_id``.  Seed two squadrons, then plant foreign rows that record
+    ``user-a`` (a member of squadron-a only) into squadron-b's team and duty
+    position.  Because ``user-a`` is only a member of squadron-a, their roster
+    resolves unambiguously to squadron-a; an unscoped assignment or
+    team-membership query would surface the squadron-b rows here.
+    """
+    with Session(engine) as session:
+        repository = SqlAlchemySquadronRepository(session)
+        for squadron_id, name, user_id, team_id, position_id in (
+            ("squadron-a", "Alpha", "user-a", "team-a", "position-a"),
+            ("squadron-b", "Bravo", "user-b", "team-b", "position-b"),
+        ):
+            repository.save_squadron(_squadron(squadron_id, name))
+            repository.save_membership(_membership(f"m-{user_id}", squadron_id, user_id))
+            repository.save_team(Team.create(id=team_id, squadron_id=squadron_id, name=f"{name} Ops", now=NOW))
+            repository.save_duty_position(
+                DutyPosition.create(id=position_id, squadron_id=squadron_id, name="Duty Officer", now=NOW)
+            )
+            repository.save_team_membership(
+                TeamMembership.join(id=f"tm-{user_id}", team_id=team_id, user_id=user_id, now=NOW),
+                squadron_id=squadron_id,
+            )
+            repository.save_assignment(
+                DutyPositionAssignment(
+                    id=f"assignment-{user_id}",
+                    duty_position_id=position_id,
+                    user_id=user_id,
+                    started_at=NOW,
+                ),
+                squadron_id=squadron_id,
+            )
+        # Foreign rows: user-a is a member of squadron-a only, but is recorded
+        # into squadron-b's team and position.
+        repository.save_team_membership(
+            TeamMembership.join(id="tm-foreign", team_id="team-b", user_id="user-a", now=NOW),
+            squadron_id="squadron-b",
+        )
+        repository.save_assignment(
+            DutyPositionAssignment(
+                id="assignment-foreign",
+                duty_position_id="position-b",
+                user_id="user-a",
+                started_at=NOW,
+            ),
+            squadron_id="squadron-b",
+        )
+        session.commit()
+
+        roster_a = repository.get_roster("user-a")
+
+    assert roster_a is not None
+    assert roster_a.squadron_id == "squadron-a"
+    member_a = roster_a.member("user-a")
+    assert member_a is not None
+    # The squadron-b rows must not leak into user-a's squadron-a projection.
+    assert member_a.team_ids == ("team-a",)
+    assert member_a.duty_position_ids == ("position-a",)
+    assert {team.id for team in roster_a.teams} == {"team-a"}
+    assert [position.id for position in roster_a.duty_positions] == ["position-a"]
 
 
 def test_repository_methods_never_commit(engine: Engine) -> None:

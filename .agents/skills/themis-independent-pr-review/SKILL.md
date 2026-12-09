@@ -147,7 +147,7 @@ If there are no findings or notes, explicitly say `None`.
 4. Every changed SHA requires fresh THEMIS review. Never carry approval forward.
 5. APPROVE_WITH_NOTES/APPROVE permits integration only after required project validation and head-SHA match are verified.
 6. Limit remediation/re-review to three cycles; unresolved findings then escalate with a concise report.
-7. THEMIS never merges. Integration/merge authority follows Orynth branch policy and explicit authorization.
+7. THEMIS never merges. Integration/merge authority follows `AGENTS.md` "Authority and merge controls" and the `athena-coordination` skill's merge gate, and only under explicit owner authorization.
 
 ## Review principles
 

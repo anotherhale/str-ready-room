@@ -31,9 +31,9 @@ ATHENA owns coordination and integrated delivery accountability. Specialists are
 These skills are reusable role practices. STR Ready Room's own governance is
 authoritative, and this catalog defers to it:
 
-- **`AGENTS.md` "Project-specific precedence" is the authority** for what applies
-  in this repository. Its ADRs, architecture documents, issues, and approved
-  owner decisions govern.
+- **`AGENTS.md` "Project-specific precedence" states the rule**: the repository's
+  `AGENTS.md`, ADRs, architecture, issues, and approved owner decisions are
+  authoritative for STR Ready Room, and this catalog defers to them.
 - Orynth-specific roadmap phases, runtime semantics, and project assumptions do
   not apply here unless independently adopted in this repository, and Orynth
   architecture is not transplanted into STR Ready Room.

@@ -260,6 +260,17 @@ def test_failure_log_carries_no_question_or_principal(client, monkeypatch, caplo
     assert "maverick" not in caplog.text
 
 
+def test_unwired_audit_service_is_reported_as_not_configured(client, monkeypatch):
+    container = client.app.state.container
+    monkeypatch.setattr(container.jev_decisions, "_audit", None)
+
+    body = client.post("/api/jev/decisions/intent", json={"question": QUESTION}).json()
+
+    assert body["audit"]["persisted"] is False
+    assert body["audit"]["failure"] == "audit_not_configured"
+    assert body["audit"]["audit_id"] is None
+
+
 def test_high_confidence_decision_is_audited_as_decided(client, monkeypatch):
     container = client.app.state.container
     monkeypatch.setattr(container.decision, "_provider", FakeDecisionProvider(confidence=0.9))

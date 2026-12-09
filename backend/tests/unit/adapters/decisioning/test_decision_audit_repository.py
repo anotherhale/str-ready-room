@@ -77,6 +77,7 @@ def test_append_round_trips_every_mapped_field(session: Session) -> None:
         "audit-1",
         excluded_fields=("question",),
         over_cap_fields=("notes",),
+        resource_refs=("task:1", "team:2"),
     )
 
     stored = repository.append(record)

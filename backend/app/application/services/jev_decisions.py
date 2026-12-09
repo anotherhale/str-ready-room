@@ -22,7 +22,10 @@ from ...domain.decisioning.decision import (
     DecisionRequest,
 )
 from ...domain.shared.errors import AuthorizationError, ValidationError
-from ..dto.decision_audit import AuditWriteResult
+from ..dto.decision_audit import (
+    AUDIT_FAILURE_NOT_CONFIGURED,
+    AuditWriteResult,
+)
 from ..dto.decisioning import DecisionEvaluation, DecisionStatus
 from ..dto.jev import IntentRouting
 from ..ports.clock import IdGenerator
@@ -116,7 +119,12 @@ class JevDecisionService:
             timeout_seconds=self._timeout_seconds,
         )
         evaluation = self._decisions.evaluate(request)
-        audit = self._audit.record(principal, evaluation) if self._audit is not None else None
+        if self._audit is None:
+            audit: AuditWriteResult | None = AuditWriteResult.not_persisted(
+                AUDIT_FAILURE_NOT_CONFIGURED
+            )
+        else:
+            audit = self._audit.record(principal, evaluation)
         return self._routing(cleaned, evaluation, audit)
 
     @staticmethod

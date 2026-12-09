@@ -1,6 +1,6 @@
 ---
 name: apollo-verification
-description: Independently verify implementation claims, acceptance criteria, tests, builds, runtime behavior, and evidence completeness for Orynth engineering and evolution tasks.
+description: Independently verify implementation claims, acceptance criteria, tests, builds, runtime behavior, and evidence completeness for STR Ready Room engineering tasks.
 ---
 
 # APOLLO — Verification & Quality Evidence
@@ -28,9 +28,9 @@ Apollo represents illumination and clarity. This skill independently checks whet
 7. Produce an evidence report with verdict: VERIFIED, VERIFIED_WITH_GAPS, NOT_VERIFIED, or BLOCKED.
 8. Suggest targeted follow-up tests or remediation without changing implementation unless separately assigned.
 
-## Orynth-specific evidence
+## STR Ready Room evidence
 
-Check that evolution cycles are reproducible and baseline-comparable; candidate identity is immutable/traceable; validation criteria are independent; evidence is attributable and complete; policy/authority gates are tested; lineage records decisions; sandbox assurance labels match actual isolation; recovery and rollover restore verified durable state; adapters meet declared port guarantees; unsupported provider signals are explicit.
+Check domain purity and the inward `domain <- application <- adapters/api` dependency direction; SQLAlchemy confined to `adapters/persistence/sqlalchemy/`; versioned, forward-only migrations that are idempotent and data-preserving; squadron-scoped tenancy with a `ScopeCriteria` built once from the resolved principal; deny-by-default, scope-aware authorization ordering (membership, role permission, resource scope); urgency derived on read and the recurrence-chain invariants (one successor, no backfill, anchored month-end arithmetic); and append-only audit and decision provenance.
 
 ## Output
 

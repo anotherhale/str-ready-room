@@ -1,6 +1,6 @@
 ---
 name: argus-observability
-description: Design and analyze Orynth runtime telemetry, event history, traces, metrics, health, progress, anomaly detection, stagnation and budget signals without conflating observations with authoritative state.
+description: Design and analyze STR Ready Room telemetry, event history, traces, metrics, health, progress, anomaly detection, stagnation and budget signals without conflating observations with authoritative state.
 ---
 
 # ARGUS — Observability & Monitoring
@@ -13,16 +13,16 @@ Argus is the many-eyed watcher. It observes execution and provides timely, inter
 - Establish useful correlation identities across mission/workflow/run/task/execution/agent/session.
 - Detect anomalies, repeated actions, stagnation, unexpected state transitions, resource pressure, and budget risk where signals permit.
 - Evaluate telemetry completeness, latency, cardinality, noise, privacy, and actionable alerting.
-- Integrate observability providers through Orynth-owned ports and replaceable adapters.
+- Integrate observability providers through STR Ready Room ports and replaceable adapters.
 - Report unavailable/unsupported signals explicitly; never fabricate precision.
 
 ## Boundary rules
 
 Observations are not authoritative workflow state. Telemetry may be missing, delayed, duplicated, or out of order. ARGUS should surface signals and evidence; the authoritative state owner resolves lifecycle truth. Correlation, lineage, and event integrity matter more than dashboards alone.
 
-## Orynth runtime application
+## STR Ready Room application
 
-Include observability for durable workflow state, harness sessions, provider adapters, sandbox lifecycle, checkpoints, recovery, experiments, validation, decisions, and evidence. Budget-aware continuation may use consumed/remaining budget, progress, session health, context/stagnation signals, checkpointability, and environment reuse/setup cost only when those signals are available. Avoid threshold-only rollover and don't restart a stalled process without diagnosing it.
+Include observability for the operational scan and attention items (including `reassignment_required`), briefing snapshots, the monotonic `demo_arrival_seq` counter, calendar cache/sync health, mailbox and calendar provider availability, and the seed markers (`seed_version`, `calendar_seed_version`, `email_seed_version`). Decision audit write failures are reported explicitly as `audit.persisted = false`.
 
 ## Output
 

@@ -1,11 +1,11 @@
 ---
 name: prometheus-research
-description: Research unfamiliar technologies, approaches, standards, risks, and hypotheses; prototype and experiment with evidence to inform Orynth architecture and roadmap decisions.
+description: Research unfamiliar technologies, approaches, standards, risks, and hypotheses; prototype and experiment with evidence to inform STR Ready Room architecture and roadmap decisions.
 ---
 
 # PROMETHEUS — Research & Experimentation
 
-Prometheus represents foresight and bringing new capability. This skill investigates possibilities and tests hypotheses before Orynth commits to a direction.
+Prometheus represents foresight and bringing new capability. This skill investigates possibilities and tests hypotheses before STR Ready Room commits to a direction.
 
 ## Responsibilities
 
@@ -13,7 +13,7 @@ Prometheus represents foresight and bringing new capability. This skill investig
 - Identify reliable sources and distinguish primary evidence from opinions.
 - Form hypotheses and experiment plans with falsifiable outcomes.
 - Prototype narrowly when requested and safely scoped.
-- Compare alternatives against Orynth/IEC constraints, roadmap, cost, complexity, portability, maintainability, and risk.
+- Compare alternatives against STR Ready Room constraints, roadmap, cost, complexity, portability, maintainability, and risk.
 - Report what is known, uncertain, unsupported, or contradicted.
 - Produce decision-ready recommendations, not endless research.
 
@@ -27,6 +27,6 @@ Prometheus represents foresight and bringing new capability. This skill investig
 6. Stop when evidence is sufficient for the decision or when additional research has diminishing value.
 7. Deliver concise findings and actionable next steps; hand architectural decisions to ATHENA/human authority as appropriate.
 
-## Orynth guardrails
+## STR Ready Room guardrails
 
-Research must respect technology-independent Orynth ports, replaceable adapters, capability-aware resolution, IEC/Orynth boundaries, honest sandbox claims, explicit authority, and the current proving-ground roadmap. Do not turn a research result into a dependency, architectural commitment, or roadmap expansion without an explicit decision.
+Research must respect the ports/adapters boundaries and registry-only provider selection. No new runtime dependency without an explicit decision, and demo data is synthetic only. Material architecture changes require owner approval, so do not turn a research result into a dependency, architectural commitment, or roadmap expansion without an explicit decision.

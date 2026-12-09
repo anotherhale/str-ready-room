@@ -7,10 +7,144 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U22b block is current**; every block below it is history.
+   anything else. The **U23 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U23 — 2026-12-09T04:28Z, run `3044ade3`)
+
+> **Writer note.** Third run resident in this window (see "Three concurrent
+> runs"). Additive: supersedes nothing in U22b or U22. Read U23, then U22b, then
+> U22. U22b's note that its `EXECUTION_LOG.md` regeneration is idempotent stands;
+> this run did not re-review PR #171.
+
+- **Timestamp:** 2026-12-09T04:28Z (local 21:28 MST).
+- **main SHA:** `5cc55c883e3268d94bfaaafbbd9f8216fc7ffdd5` (unchanged).
+- **PR #171 (Issue #157):** `OPEN` @ `e5639b8e9dea44d4d372553dd972574e4028e7d5`,
+  `MERGEABLE`. **The head did not move** during this window (re-checked 04:26Z),
+  so U22b's APOLLO PASS and THEMIS `APPROVE_WITH_NOTES` still bind to the exact
+  shipped head. Merge-ready; owner action only.
+- **Issue #166:** `CLOSED` (verified). **#172:** `CLOSED` by this run. **#173:**
+  `OPEN`, canonical B2 follow-up.
+- **Active branch / PR:** none new; this commit updates PR #168.
+
+### What U23 did
+
+1. Read the durable checkpoint first (PR #168 branch, not `main`), then
+   reconciled live GitHub state before writing anything.
+2. **Independently corroborated #166** on `main` @ `5cc55c8`:
+   `cd backend && python3 -m pytest -q` -> **491 tests, 0 failures, 0 errors, 0
+   skipped**, counted from `--junitxml` because `addopts = "-q"` suppresses the
+   terminal summary. Matches U22's number. **No duplicate evidence comment was
+   posted on #166** — U22's is stronger (merge-fidelity diff plus ruff/mypy).
+3. **Closed #172 as a duplicate of #173** — `#issuecomment-7540020090`, reason
+   `NOT_PLANNED`, recording the mapping and why #173 is canonical.
+   *Correction to U22b:* U22b credits the canonical run with closing #172 at
+   04:09:48Z. **This run closed it.** Comment-id order proves it: this run's
+   #172 comment `7540020090` precedes U22b's #173 comment `7540032977`.
+4. **Did not touch PR #171.** The only open notes are non-blocking, and any
+   change would invalidate a SHA-bound `APPROVE_WITH_NOTES`.
+5. **Verified exactly one coordinator is enabled for this repository** (live
+   API read): ATHENA `ACTIVE` `*/30`; WINGMAN `INACTIVE`; ICS and Orynth `ACTIVE`
+   `*/30` but neither references `str-ready-room`; `OH Cleanup` `ACTIVE` hourly.
+
+### Three concurrent runs in one window (ARGUS / owner)
+
+`809d8dde` (ATHENA, U22), `f09b7823` (duplicate WINGMAN, U22b) and `3044ade3`
+(this run, U23) were all resident. No branch was clobbered and nothing was lost,
+but the window demonstrates the need for a single-writer lease.
+
+- **Escalated to owner:** approve implementing U22b's proposed lease (a
+  checkpoint-embedded `run_id`/`started_at`/`expires_at`; a run that finds a live
+  lease logs "skipped" and exits without writing).
+- ATHENA must not implement the lease while other runs are resident, and must
+  not change automation configuration (enable/disable) without owner approval.
+
+### Operational hazards discovered (durable)
+
+- **The hourly `OH Cleanup Automation` deleted this run's
+  `automation-runs/3044ade3-…/str-ready-room` workspace mid-run.** No commits or
+  pushes were lost, but uncommitted work would have been. **Mitigation: work
+  from `~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room`
+  (outside `automation-runs/`) and push early.** That clone survived intact.
+- **A multi-line `cat > file <<'EOF'` heredoc corrupted the shell session** (the
+  body was re-echoed into the prompt, the command never ran, and the session
+  stopped responding to `C-c`; `reset=true` recovered it). Write multi-line
+  GitHub bodies with the file editor and pass `--body-file`.
+
+### Decisions and sources
+
+- Do not re-post #166 evidence: AGENTS.md duplicate-work rule, directive §6.
+- Do not modify PR #171: directive §8 (fresh review for every changed SHA) — a
+  docs nit is not worth invalidating an APPROVE_WITH_NOTES.
+- Close #172, keep #173: one source of truth for the B2 follow-up.
+- Treat the three concurrent runs as a defect to escalate, not to patch
+  unilaterally: directive §11 (escalate when authority is ambiguous).
+
+### Validation evidence
+
+- `main` @ `5cc55c8`: 491 tests, 0 failures, 0 errors, 0 skipped (this run).
+- PR #171 head unchanged at `e5639b8e…` (this run, 04:26Z).
+- Automation inventory above (this run, live API).
+- GitHub reconciliation: #166 `CLOSED`, #172 `CLOSED`, #173 `OPEN`, #168 `OPEN`,
+  #171 `OPEN`/`MERGEABLE`, `main` unchanged.
+
+### Known blockers
+
+- **Owner merge authority:** #171, #168 and #143 all await owner action. ATHENA
+  does not merge.
+- **The checkpoint lives only on PR #168,** not on `main` — every run must read
+  the PR branch first. Largest remaining duplicate-work risk.
+- **No single-writer lease** (see above); owner decision requested.
+- **WINGMAN re-enable cause unproven** (something turned it back on between
+  02:08Z and 04:00Z). Owner confirmation still requested.
+
+### Next eligible backlog item / exact next safe action
+
+- **Merge-ready, awaiting owner:** PR #171 (#157), PR #168 (checkpoint),
+  PR #143 (#142, mypy over the test tree).
+- **Next eligible implementation work:** **Issue #173** — persist the chosen
+  closed-set intent and the uncalibrated provider score on `DECIDED` audit rows.
+  `P2-normal`, `backend`/`security`/`ai`, no blocking dependency (`#166`
+  merged), no existing branch, and the acceptance criteria are already complete
+  in the ticket, so no further design gate is needed.
+- **Exact next safe action:**
+  1. Read U23 -> U22b -> U22. Confirm `origin/athena/checkpoint-init` head is the
+     latest commit and ATHENA is `ACTIVE` / WINGMAN `INACTIVE`
+     (`GET http://127.0.0.1:18001/api/automation/v1`).
+  2. If PR #168 has been merged, move the checkpoint to `main` before writing.
+  3. If PR #171 has been merged, close #157 citing the merge SHA.
+  4. Branch `feat/173-decision-audit-chosen-intent` from `main`. Add a nullable
+     `chosen_option_id` and a nullable provider-reported `provider_score`
+     (explicitly uncalibrated; absence must be distinguishable from `0`) to
+     `DecisionProvenance`/`DecisionAuditRecord`. Add migration `v4`
+     (forward-only, nullable, fixture-tested for row-for-row survival and
+     idempotency). The port must gain no update path.
+  5. Run the backend and architecture suites, then request APOLLO verification
+     and an independent THEMIS review of the exact head SHA. Report merge
+     readiness. Never merge.
+
+### Deferred follow-up candidates (from the #171 review, non-blocking)
+
+- **LOW-1** — the new docs advertise `python3 -m wingman.coordination index`
+  bare, but `main()` builds `Coordinator(...)` unconditionally, so `index`
+  raises unless `WINGMAN_RUN_ID` (and `GITHUB_TOKEN`) are set. Doc-only fix.
+- **LOW-2** — "create-only" per-run logs are a convention, not a code guard.
+- **LOW-3** — the derived index sorts run ids lexically, assuming chronological
+  sortability.
+
+### Workspace / environment assumptions
+
+- Durable clone: `~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room`
+  (`main` @ `5cc55c8`; `origin` carries a token URL so fetch/push work).
+- Checkpoint worktree this run: `/tmp/athena-ckpt-u23` (disposable).
+- Automation API: `http://127.0.0.1:18001/api/automation/v1` with
+  `X-Session-API-Key` from `~/.openhands/agent-canvas/api-key.txt`. The list
+  response key is `automations` (not `items`); prompts appear only on the detail
+  endpoint. Port `8001` returns non-JSON here.
+- Export `GH_PAGER=cat PAGER=cat GIT_PAGER=cat`. Backend interpreter: `uv`
+  Python 3.13.
 
 ## Current checkpoint (U22b — 2026-12-09T04:20Z, run `f09b7823`)
 
@@ -1960,9 +2094,12 @@ No issue or PR was closed, relabelled, or re-scoped by the error.
 ## Recovery verification
 
 Before trusting this checkpoint: `git log --oneline -1 main`,
-`gh pr view 167`, `gh pr view 170 --json headRefOid,isDraft,state,mergeable`,
-`gh pr view 169 --json state` (expect `CLOSED`), and `gh issue view 166` should
-agree with the facts above.
+`gh pr view 167 --json state` (expect `MERGED`), `gh pr view 170 --json state`
+(expect `MERGED`), `gh pr view 171 --json headRefOid,state,mergeable` (expect
+`e5639b8e…` / `OPEN` / `MERGEABLE`), `gh issue view 166 --json state` (expect
+`CLOSED`), `gh issue view 172 --json state` (expect `CLOSED`), and
+`gh issue view 173 --json state` (expect `OPEN`) should agree with the facts
+above.
 If `main` has advanced, re-read the diff before continuing.
 
 ## Evidence appended by run `e5a82422` (U8b, 2026-12-09T01:00Z)

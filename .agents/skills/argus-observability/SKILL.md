@@ -22,7 +22,7 @@ Observations are not authoritative workflow state. Telemetry may be missing, del
 
 ## STR Ready Room application
 
-Include observability for the operational scan and attention items (including `reassignment_required`), briefing snapshots, the monotonic `demo_arrival_seq` counter, calendar cache/sync health, mailbox and calendar provider availability, and the seed markers (`seed_version`, `calendar_seed_version`, `email_seed_version`). Decision audit write failures are reported explicitly as `audit.persisted = false`.
+Include observability for the operational scan and attention items (including `reassignment_required`), briefing generation (computed on read; there is no briefing snapshot store yet), the monotonic `demo_arrival_seq` counter, calendar cache/sync health, mailbox and calendar provider availability, and the seed markers (`seed_version`, `calendar_seed_version`, `email_seed_version`). Decision audit write failures are reported explicitly as `audit.persisted = false`.
 
 ## Output
 

@@ -22,6 +22,6 @@ A recovery checkpoint should capture authoritative workflow state, objective, co
 
 ## STR Ready Room lineage
 
-Preserve ADR decisions and their authoritative sources; append-only `decision_audit_records`, series rule revisions, and per-occurrence exceptions; and the ATHENA checkpoint at `docs/ATHENA-CHECKPOINT.md`. A transcript is not a checkpoint.
+Preserve ADR decisions and their authoritative sources; append-only `decision_audit_records`, series rule revisions, and per-occurrence exceptions; and the ATHENA checkpoint at `docs/ATHENA-CHECKPOINT.md`.
 
 Memory is a reference and evidence capability; it does not override current source code, authoritative state, governance, or human instructions. Reconcile before relying on stale knowledge.

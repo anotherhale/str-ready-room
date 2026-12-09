@@ -182,6 +182,44 @@ is never arbitrary provider text. An `ABSTAINED` or provider-error row records n
 decision records `score`. `score` is uncalibrated and `NULL` is distinguishable
 from a reported `0.0`.
 
+**Enforcement and accepted behaviours.** The invariant — a decided choice records
+`chosen_value` and no score, a decided score records `score` and no chosen value,
+an abstention records neither — is defined once in a shared validator
+(`validate_decision_audit_invariant`) and called from both
+`DecisionAuditRecord.create()` and `SqlAlchemyDecisionAuditRepository.append()`,
+so no write path can persist an inconsistent *new* row. The repository call is a
+second line of defence: it runs only when inserting a new row, never on read and
+never on an idempotent re-append of an existing row. The following are accepted,
+deliberate behaviours:
+
+- **The read path tolerates a legacy decided row with a null `chosen_value`.**
+  A pre-v4 row never stored the chosen value, so the direct constructor and the
+  row mapper must read it back with `chosen_value = NULL` rather than reject it.
+  The stricter "decided ⇒ non-null" rule applies only to new writes.
+- **`DecisionProvenance` validation runs on read.** `row_to_decision_audit`
+  builds a `DecisionProvenance` directly, so an out-of-band row with an unknown
+  `decision_type` or an `outcome` other than `decided`/`abstained` now fails to
+  read. Rows written by this application always satisfy this. A decision-kind
+  rename is therefore a **data migration**, not merely a code change.
+- **A v3-shaped table with no v3 ledger row fails closed.** Migration 3 verifies
+  an adopted `decision_audit_records` table against the current model, which now
+  includes the v4 columns. A hand-provisioned table shaped like v3 but missing a
+  v3 ledger entry is rejected with `MigrationSchemaMismatchError` rather than
+  silently adopted. The normal upgrade path is unaffected because the runner
+  ledgers v3 when it creates the table.
+- **There is no SQL `CHECK` constraint, by design.** The project's migration
+  policy is forward-only and data-preserving (AGENTS.md "Persistence"). A `CHECK`
+  encoding the invariant would reject existing legacy rows that carry a decided
+  outcome with a `NULL` `chosen_value`, so enforcing it in the schema would
+  require rewriting rows. The code boundary is the enforcement point; the schema
+  is not.
+- **Closed-candidate membership is compositional.** The shared validator checks
+  presence and mutual exclusivity at the write boundary but does not carry the
+  request's candidate set, so it cannot re-check membership on its own. The only
+  production writer is `DecisionEvaluation.provenance()`, which rejects a choice
+  that is not one of the offered candidates; that single writer keeps the
+  membership guarantee.
+
 **Audit-write failure semantics (design gate, Issue #166).** The decision and
 the audit outcome are reported separately. A failed append never changes the
 decision, never turns an abstention into a decision, and never grants

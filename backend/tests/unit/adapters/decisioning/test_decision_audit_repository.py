@@ -20,6 +20,7 @@ from app.application.dto.decision_audit import DecisionAuditRecord
 from app.application.dto.decisioning import DecisionProvenance
 from app.application.ports.persistence import PersistenceError
 from app.domain.decisioning.decision import MAX_CORRELATION_LENGTH, DecisionKind
+from app.domain.shared.errors import ValidationError
 
 NOW = datetime(2026, 3, 10, 13, 0, 0)
 
@@ -160,6 +161,36 @@ def test_append_refuses_to_overwrite_with_different_content(session: Session) ->
 
     with pytest.raises(PersistenceError):
         repository.append(_record("audit-1", confidence=0.4))
+
+
+@pytest.mark.parametrize(
+    "provenance",
+    [
+        # A decided choice that names no option (the pre-v4 legacy shape).
+        _provenance(decision_type="intent_routing", outcome="decided", chosen_value=None),
+        # A decided score that records no score.
+        _provenance(decision_type="relevance", outcome="decided", chosen_value=None, score=None),
+    ],
+    ids=["decided-choice-null", "decided-score-null"],
+)
+def test_append_rejects_a_directly_constructed_inconsistent_record(
+    session: Session, provenance: DecisionProvenance
+) -> None:
+    # The direct constructor tolerates these shapes so legacy rows still read
+    # back; the repository is the second line of defence and must refuse to
+    # persist them as new evidence.
+    record = DecisionAuditRecord(
+        audit_id="audit-bad",
+        recorded_at=NOW,
+        squadron_id="squadron-1",
+        provenance=provenance,
+    )
+    repository = SqlAlchemyDecisionAuditRepository(session)
+
+    with pytest.raises(ValidationError):
+        repository.append(record)
+
+    assert session.query(DecisionAuditRow).count() == 0
 
 
 def test_repository_exposes_no_mutating_path(session: Session) -> None:

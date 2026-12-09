@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from dataclasses import fields
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -55,6 +56,34 @@ from app.domain.squadron.roster import SquadronRoster
 from app.domain.squadron.teams import DutyPosition, DutyPositionAssignment, Team, TeamMembership
 
 NOW = datetime(2026, 3, 10, 13, 0, 0)
+
+
+def _raw_provenance(**overrides: Any) -> DecisionProvenance:
+    values: dict[str, Any] = {
+        "decision_type": "intent_routing",
+        "context_hash": "a" * 64,
+        "context_schema_version": "1.0",
+        "classification_ceiling": "internal",
+        "provider": "fake",
+        "provider_version": "1.0",
+        "contract_version": "1.0",
+        "confidence": 0.9,
+        "threshold": 0.5,
+        "policy_version": "1.0",
+        "timeout_seconds": 20.0,
+        "outcome": "decided",
+        "abstention_reason": None,
+        "latency_ms": 1.0,
+        "correlation_id": "corr-1",
+        "excluded_fields": (),
+        "over_cap_fields": (),
+        "withheld_fields": (),
+        "resource_refs": (),
+        "chosen_value": "administrative_load",
+        "score": None,
+    }
+    values.update(overrides)
+    return DecisionProvenance(**values)
 
 
 class _SequentialIds:
@@ -556,6 +585,42 @@ def test_legacy_decided_row_without_chosen_value_still_reads() -> None:
 
     assert record.provenance.chosen_value is None
     assert record.provenance.score is None
+
+
+def test_create_rejects_a_decided_score_without_a_score() -> None:
+    # A decided score decision with no score is a valid *legacy* read shape but
+    # must never be written as new evidence.
+    provenance = _raw_provenance(
+        decision_type="relevance", outcome="decided", chosen_value=None, score=None
+    )
+
+    with pytest.raises(ValidationError):
+        DecisionAuditRecord.create(
+            audit_id="audit-1",
+            recorded_at=NOW,
+            squadron_id="squadron-1",
+            provenance=provenance,
+        )
+
+
+def test_provenance_rejects_a_decided_choice_that_carries_a_score() -> None:
+    with pytest.raises(ValidationError):
+        _raw_provenance(
+            decision_type="intent_routing",
+            outcome="decided",
+            chosen_value="administrative_load",
+            score=0.4,
+        )
+
+
+def test_provenance_rejects_a_decided_score_that_carries_a_chosen_value() -> None:
+    with pytest.raises(ValidationError):
+        _raw_provenance(
+            decision_type="relevance",
+            outcome="decided",
+            chosen_value="administrative_load",
+            score=0.4,
+        )
 
 
 def test_no_provider_write_is_skipped_not_faked() -> None:

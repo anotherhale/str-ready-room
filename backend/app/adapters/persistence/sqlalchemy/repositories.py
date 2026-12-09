@@ -13,7 +13,10 @@ from sqlalchemy import CursorResult, delete, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from ....application.dto.decision_audit import DecisionAuditRecord
+from ....application.dto.decision_audit import (
+    DecisionAuditRecord,
+    validate_decision_audit_invariant,
+)
 from ....application.ports.persistence import PersistenceError, TaskQuery
 from ....calendar.entities import CalendarEventRecord
 from ....domain.settings.entities import Category, OperatorSettings
@@ -612,6 +615,11 @@ class SqlAlchemyDecisionAuditRepository:
                     "decision audit record id already exists with different content"
                 )
             return stored
+        # Second line of defence: the repository re-checks the write invariant so
+        # a directly constructed record cannot persist an inconsistent *new* row.
+        # It runs only for a new row, never on read, so a legacy pre-v4 row still
+        # reads back and re-appends idempotently.
+        validate_decision_audit_invariant(record.provenance)
         try:
             self._session.add(decision_audit_to_row(record))
             self._session.flush()

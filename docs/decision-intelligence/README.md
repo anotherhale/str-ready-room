@@ -102,6 +102,37 @@ retained indefinitely by default; the only destructive control is an explicit,
 authorized `purge_before` (`squadron:manage`) that deletes whole expired
 records and never rewrites provenance.
 
+## Enforcement and accepted behaviours
+
+The write invariant — a decided choice records `chosen_value` and no score, a
+decided score records `score` and no chosen value, an abstention records
+neither — is defined once (`validate_decision_audit_invariant`) and called from
+both `DecisionAuditRecord.create()` and the append-only repository's `append()`,
+so no write path can persist an inconsistent new row. `append` re-checks it only
+when inserting a new row, never on read or an idempotent re-append. These are
+accepted, deliberate behaviours:
+
+- **A legacy decided row with a null `chosen_value` still reads.** A pre-v4 row
+  never stored the chosen value, so the row mapper and the direct constructor
+  read it back with `chosen_value = NULL`; the stricter "decided ⇒ non-null" rule
+  applies only to new writes.
+- **`DecisionProvenance` validation runs on read.** An out-of-band row with an
+  unknown `decision_type` or an `outcome` other than `decided`/`abstained` fails
+  to read. Rows this application writes always satisfy it, so a decision-kind
+  rename is a data migration, not just a code change.
+- **A v3-shaped table with no v3 ledger row fails closed** at v3 adoption
+  (`MigrationSchemaMismatchError`): migration 3 verifies the adopted table against
+  the current model, which now includes the v4 columns. The normal upgrade path
+  is unaffected because the runner ledgers v3 when it creates the table.
+- **No SQL `CHECK` constraint.** The migration policy is forward-only and
+  data-preserving, and a `CHECK` would reject existing legacy rows with a decided
+  outcome and a `NULL` `chosen_value`, so enforcing it in the schema would
+  require rewriting rows. The code boundary is the enforcement point.
+- **Closed-candidate membership is compositional.** The shared validator checks
+  presence and mutual exclusivity but not candidate membership; the only
+  production writer, `DecisionEvaluation.provenance()`, rejects an unoffered
+  choice.
+
 ## Context minimization
 
 The intent-routing use case sends only the current question, classified

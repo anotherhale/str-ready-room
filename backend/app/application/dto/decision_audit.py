@@ -37,6 +37,36 @@ AUDIT_FAILURE_CODES: frozenset[str] = frozenset(
 )
 
 
+def validate_decision_audit_invariant(provenance: DecisionProvenance) -> None:
+    """Enforce the invariant a *newly written* audit row must satisfy.
+
+    A decided choice decision names the option it chose and no score; a decided
+    score decision records its score and no chosen value; an abstention carries
+    neither.  This is the single definition shared by ``DecisionAuditRecord``
+    (built through ``create``) and the append-only repository (called from
+    ``append``), so no write path can persist an inconsistent new row.
+
+    It is deliberately **not** called on the read path.  A legacy (pre-v4) row
+    may carry a decided outcome with a null ``chosen_value`` because the value
+    was never stored, and ``DecisionAuditRecord`` must still read it back.
+    """
+    kind = DecisionKind(provenance.decision_type)
+    if provenance.outcome == DecisionOutcome.DECIDED.value:
+        if kind.is_choice:
+            if provenance.chosen_value is None:
+                raise ValidationError("a decided choice evaluation must record chosen_value")
+            if provenance.score is not None:
+                raise ValidationError("a decided choice evaluation cannot carry a score")
+        else:
+            if provenance.score is None:
+                raise ValidationError("a decided score evaluation must record a score")
+            if provenance.chosen_value is not None:
+                raise ValidationError("a decided score evaluation cannot carry a chosen_value")
+    else:
+        if provenance.chosen_value is not None or provenance.score is not None:
+            raise ValidationError("an abstained evaluation carries no chosen_value and no score")
+
+
 @dataclass(frozen=True, slots=True)
 class DecisionAuditRecord:
     """One immutable, tenant-scoped decision audit record."""
@@ -77,12 +107,7 @@ class DecisionAuditRecord:
         # must name the option it chose, and a decided score decision must
         # record its score.  The direct constructor stays tolerant so a legacy
         # (pre-v4) row, which never stored the chosen value, still reads back.
-        kind = DecisionKind(provenance.decision_type)
-        if provenance.outcome == DecisionOutcome.DECIDED.value:
-            if kind.is_choice and provenance.chosen_value is None:
-                raise ValidationError("a decided choice evaluation must record chosen_value")
-            if kind.is_score and provenance.score is None:
-                raise ValidationError("a decided score evaluation must record a score")
+        validate_decision_audit_invariant(provenance)
         return cls(
             audit_id=audit_id,
             recorded_at=recorded_at,
@@ -141,4 +166,5 @@ __all__ = [
     "AUDIT_FAILURE_PERSISTENCE",
     "AuditWriteResult",
     "DecisionAuditRecord",
+    "validate_decision_audit_invariant",
 ]

@@ -7,10 +7,121 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U24 block is current**; every block below it is history.
+   anything else. The **U25 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+
+## Current checkpoint (U25 — 2026-12-09T05:12Z, local 22:12 MST)
+
+> **Writer note.** Additive. Supersedes nothing in U24 or below. Read U25, then
+> U24, then U23. All U23/U24 hazards still apply: work from
+> `~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room`, never
+> from `automation-runs/`; write multi-line GitHub bodies with the file editor
+> plus `--body-file` (heredocs corrupted this shell twice more this run).
+
+- **Timestamp:** 2026-12-09T05:12Z (local 22:12 MST). Run U25 of the
+  `🏛️ATHENA Wingman Automation` (active, `*/30`, 1800 s timeout).
+- **main SHA:** `60d3c4a5` (unchanged; re-fetched, not moved).
+- **Active branch / PR:** `athena/issue-174-mypy-test-tree` -> **PR #176**
+  @ `abd91c9c05c43a58c060dfc742810ecf4e5677a0`. `OPEN`, non-draft, `CLEAN`,
+  `MERGEABLE`. CI job "Backend tests and quality" **pass** (45 s, run
+  48231396311 / job 148055859292).
+- **Issue #174:** `OPEN` (`P1-high`). Stays open until #176 merges and the merged
+  SHA is verified.
+
+### What U25 did (one bounded unit: independent verification of #176)
+
+No code was changed. The unit closed the outstanding review gap on #176.
+
+1. Re-derived the diff myself before delegating: `backend/app` unchanged, zero
+   added `type: ignore`, no `skip`/`xfail`, and every removed assertion replaced
+   by an equal-or-stricter one (`is not None` guards, `isinstance(..., String)`,
+   `isinstance(provenance, dict)`). CI step is bare `run: mypy`.
+2. **APOLLO** (fresh conversation `2ceb63d6`, isolated worktree
+   `/tmp/athena-u25-apollo`, detached at `abd91c9`): **PASS**. Ran
+   `mypy` -> 168 files clean, `mypy app` -> 116, `pytest` -> **495 passed**,
+   architecture -> **23 passed**, `ruff` -> clean, gate-probe file -> 4 passed,
+   probe cleaned up. Confirmed base CI was `mypy app`.
+3. **THEMIS** (fresh conversation `3b236795`, isolated worktree
+   `/tmp/athena-u25-themis`): **APPROVE_WITH_NOTES**, **no blocking findings**.
+   Reproduced base `Found 56 errors in 8 files (checked 167 source files)`;
+   head `Success ... 168 source files`; proved the gate bites with an injected
+   mistyped double (exit 1) and proved one residual `cast` hole (see notes).
+4. Posted the combined evidence on **PR #176**
+   (`#issuecomment-7541081569`) and a status update on **issue #174**
+   (`#issuecomment-7541085865`). Neither closed anything; ATHENA did not merge.
+5. **Did not** touch PR #171, #175 or #168 — each is SHA-bound and owner-gated.
+
+### THEMIS non-blocking notes (carry forward, in priority order)
+
+1. `backend/tests/unit/application/test_decision_audit.py:93` still
+   `cast`s a partial `_Roster` fixture to `SquadronRoster`. `cast` is unchecked,
+   so that one fixture can drift. Fix: delete `_Roster` and the `cast` import;
+   type `_SquadronRepo.__init__(roster: SquadronRoster | None)` and return it;
+   build a real `SquadronRoster(squadron_id="squadron-1", squadron_name="1st
+   Detachment")` in `_service`. **This is the strongest follow-up** — it is the
+   one hole left in the guarantee #174 exists to provide.
+2. `backend/app/application/services/decision_audit.py` declares `principal`
+   untyped (`# noqa: ANN001`) at three call sites, so the `_Principal` double is
+   never checked. Pre-existing production code; needs its own tests+app PR.
+3. `tests/architecture/test_quality_gate.py` parses only the `run:` line, so a
+   future `continue-on-error: true` would evade it. Recommend asserting the step
+   block contains no `continue-on-error` / `|| true` / `; true`.
+4. `dict[str, Any]` kwargs in test helpers (`test_jev_api.py:22`,
+   `test_jev_decision_audit.py:32`, `test_jev_decisions.py:21`,
+   `test_decision_audit_repository.py:28`, `test_task_collaboration.py:29`)
+   weaken checking; a `TypedDict` would preserve it.
+5. The gate probe needs a writable source tree and an installed mypy; it errors
+   (not skips) in a read-only checkout.
+6. `mypy==2.4.1` is an exact pin; needs manual bumps.
+
+### Validation evidence
+
+- APOLLO and THEMIS both executed the commands above against `abd91c9` in
+  separate worktrees; neither modified tracked files. Their transcripts are the
+  evidence — do not restate ATHENA's own runs as independent.
+- CI on `abd91c9`: pass. Local gate on `abd91c9`: green (U24 block).
+- **Residual risk:** branch protection is not verifiable from the repo, so it is
+  unknown whether "Backend tests and quality" is a *required* check. Only SQLite
+  was exercised; PostgreSQL was not run.
+
+### GitHub state reconciled this run
+
+- PR #176 (#174) — `OPEN`, **merge-ready** (CI green + APOLLO PASS + THEMIS
+  APPROVE_WITH_NOTES on `abd91c9`). Owner action only.
+- PR #171 (#157) — `OPEN`, merge-ready, unchanged this run.
+- PR #175 (docs authority) — `OPEN`, **draft**, awaiting APOLLO + THEMIS.
+- PR #168 (this checkpoint) — `OPEN`, awaiting owner.
+- Open issues: #173, #174 (and #157 until #171 merges).
+
+### Known blockers
+
+- **Owner merge authority** for #168, #171, #175, #176. ATHENA does not merge.
+- **Checkpoint still lives only on PR #168**, not `main` — the largest
+  duplicate-work risk. Read the PR branch first every run.
+- **No single-writer lease** (escalated in U23, unresolved). No concurrent writer
+  was observed this run.
+
+### Next eligible backlog item / exact next safe action
+
+1. **Report #176 as merge-ready to the owner** (done via PR + issue comments).
+   Do not merge. If the owner asks for the note-1 fix first, make it on
+   `athena/issue-174-mypy-test-tree`, re-run the gate, and re-obtain THEMIS on
+   the new SHA — the current verdict dies with `abd91c9`.
+2. **Then take issue #173** (`P2-normal`) from then-current `main`: branch
+   `feat/173-decision-audit-chosen-intent`. Persist the chosen closed-set intent
+   and the uncalibrated provider score on `DECIDED` audit rows: nullable
+   `chosen_option_id` and nullable `provider_score` on
+   `DecisionProvenance`/`DecisionAuditRecord` (absence distinguishable from `0`),
+   forward-only migration `v4` (nullable, fixture-tested for row-for-row survival
+   and idempotency). The audit port gains no update path.
+3. Do not bundle PR #175 into the #173 unit — separate owner-visible docs change,
+   separate SHA binding.
+4. Run backend + architecture suites, then APOLLO + THEMIS on the exact head
+   SHA. Never merge; report readiness.
+
 
 ## Current checkpoint (U24 — 2026-12-09T04:50Z, local 21:50 MST)
 

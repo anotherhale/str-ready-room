@@ -5,13 +5,292 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. It lives on the open checkpoint PR branch
-   `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U29 block is current**; every block below it is history.
-2. Verify repository identity and state (see "Recovery verification" below).
+1. Read this checkpoint completely. It is **canonical on `main`** as of the
+   merge of PR #168 (commit `9d98e2a2`). The **U30 block is current**; every
+   block below it is history. `athena/checkpoint-init` was deleted when PR #168
+   merged — do not look for it. Future checkpoint updates land through a PR
+   branched from `main`.
+2. Verify repository identity and state (see the current block's "Recovery
+   verification" section — U30 has its own; do not use U29's).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
+
+## Current checkpoint (U30 — 2026-12-09T06:52Z, local 23:52 MST)
+
+> **Writer note.** Additive; supersedes nothing. Read U30, then U29, then U28.
+> U30 records a merge executed under the owner-delegated gate (PR #168) and the
+> correction that preceded it. The first merge executed under that gate was
+> PR #175 (gate comment `7541276721`, merge `3e0ce2e6…`, 05:21:22Z); #176 and
+> #168 followed. It does **not** restate U29's analysis; read U29 for the PR #171
+> gate refusal and the #178 escalation.
+>
+> **Location change.** This file is now on `main`. The `athena/checkpoint-init`
+> branch is gone. The U29 hazards about working from
+> `~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room` still
+> apply; the `/private/tmp/athena-ckpt-u23` worktree is now stale (it still has
+> the deleted branch checked out) and should be removed with
+> `git worktree remove` before anyone reuses that path.
+
+- **Timestamp (approximate):** 2026-12-09T06:52Z (local 23:52 MST), scheduled
+  ATHENA automation run started 06:31Z. Block timestamps in this file are
+  approximate authoring times, not commit times; the authoritative record of
+  when a block landed is its commit. This block was written 06:45–06:52Z and
+  first committed at 06:47:39Z. It was amended at 06:54:31Z after the first
+  review cycle and again after the second cycle; the commit is the authoritative
+  time, not this bullet. The run's own conversation id was not captured; do not
+  infer it from U29's id.
+- **main SHA:** `9d98e2a2bb304c34604488bffc097555d69a4829` (was
+  `0d999dfb3e7a2fcd0e8c8fbd75f2d18fea836aa7` at reconciliation).
+- **Active branch / PR:** `athena/checkpoint-u30` (this block). No ATHENA
+  implementation branch is active. PR #171 remains open and refused.
+
+### What U30 did
+
+One unit: corrected a false claim in its own U29 block before any review
+landed, obtained fresh independent APOLLO and THEMIS verdicts on the corrected
+head, applied the nine-condition gate, and merged PR #168.
+
+**1. Pre-review correction (head `6e06067` → `bc5bac7`).** The U29 block claimed
+`athena/issue-166-decision-audit-contract` was deletable under `AGENTS.md`. It
+is not: `git merge-base --is-ancestor 8f28c371 origin/main` is false, so the
+branch is unmerged and `AGENTS.md` forbids deleting it. The block was corrected
+and pushed as `bc5bac767290994e267fa433e973a7f13c368caa`. The two in-flight
+review conversations were interrupted and paused **before either posted**, and
+their replacement reviews were bound to the new head. The correction is
+recorded on PR #168 (comment `7542760620`).
+
+**2. Independent review of `bc5bac7`.**
+
+| Role | Verdict | Comment | Bound SHA |
+|---|---|---|---|
+| APOLLO | `VERIFIED` | `7542808820` | `bc5bac767290994e267fa433e973a7f13c368caa` |
+| THEMIS | `APPROVE_WITH_NOTES` | `7542827584` | `bc5bac767290994e267fa433e973a7f13c368caa` |
+
+APOLLO mapped to `ACCEPT`: six acceptance criteria each mapped to a reproduced
+command, no blocking and no non-blocking findings that affect acceptance, two
+documented environmental limits (author-local conversation ids; a point-in-time
+comment count on PR #171). THEMIS attached no blocking condition; its two LOW
+items were explicitly "no change required to merge" (self-instructing block
+goes stale on merge; host-specific absolute paths). Neither report was authored,
+edited, or paraphrased by ATHENA.
+
+**3. Required checks.** `.github/workflows/` contains only `backend-ci.yml`,
+path-filtered to `backend/**` and itself. PR #168 changed only
+`docs/ATHENA-CHECKPOINT.md`, so no job runs and none is required; the exemption
+and its reason are recorded on the PR (comments `7542715466`, `7542760620`).
+`gh pr checks 168` reported "no checks reported" — the exempt case, not a
+missing run.
+
+**4. Merge.** `gh pr merge 168 --merge --match-head-commit bc5bac7…` →
+merge commit `9d98e2a2bb304c34604488bffc097555d69a4829` at 06:45:09Z. Merge
+method is a merge commit, matching repository history (`#175`, `#176`).
+`athena/checkpoint-init` was auto-deleted on merge (verified against the remote:
+the head is gone, and the two issue branches listed below remain). A third
+`athena/*` head, `athena/checkpoint-u30`, was created for this block after the
+merge, so a later count of `athena/*` heads will be three, not two.
+
+**5. Post-merge verification.** `docs/ATHENA-CHECKPOINT.md` is present on
+`main` (blob `76c5554a`). No CI run exists for `9d98e2a2` because the change is
+docs-only under the same path filter — the same exempt case, not a regression.
+The most recent backend run on `main` is `0d999dfb` → `success`. No dependent
+work was blocked.
+
+### Gate record — PR #168
+
+| Condition | Evidence |
+|---|---|
+| 1. Repository and scope | `anotherhale/str-ready-room`; docs-only checkpoint required by `AGENTS.md` |
+| 2. Required checks | Path-filter exemption recorded on the PR with its reason |
+| 3. APOLLO `VERIFIED` → `ACCEPT` | `7542808820`, complete evidence, no unresolved gap |
+| 4. THEMIS `APPROVE_WITH_NOTES` | `7542827584`, exact head |
+| 5. Notes conditions resolved | No blocking condition; both LOW items optional |
+| 6. Acceptance criteria / review state | All six criteria pass; 0 formal reviews requesting changes; 0 unresolved threads |
+| 7. Mergeable, not draft, protection | `MERGEABLE`/`CLEAN`, `draft=false`; protection has no required checks or reviews |
+| 8. No owner hold | #168 is not a gate, authority, or CI change, so the #178 carve-out proposal does not reach it |
+| 9. Merge method / protections | Merge commit; protections untouched |
+
+### Review record — PR #181 (this block)
+
+First cycle on head `9e94177ced7f2df2e844f66be50d12bb5fc633c9`:
+
+- APOLLO `VERIFIED_WITH_GAPS` (`7542977443`), gap **F1**: the merge note claimed
+  "two `athena/*` branches remain" when three heads existed, because this block's
+  own branch was created before the note was written. Non-blocking to APOLLO, but
+  under the adapter `VERIFIED_WITH_GAPS` is **not acceptance**, so the gate failed
+  and no merge was attempted on that SHA.
+- THEMIS `APPROVE_WITH_NOTES` (`7543002192`), no blocking condition. Two LOW
+  notes: the header timestamp post-dates its commit, and U29's historical
+  "delete `athena/checkpoint-init`" step is now moot (correctly superseded, not
+  rewritten).
+
+Amendment (`53fd8cbf`): F1 is fixed by stating the branch inventory exactly.
+The timestamp LOW is addressed by marking block timestamps approximate; U29's
+stale "delete `athena/checkpoint-init`" step is left in place and superseded by
+this block, not rewritten. The amended SHA invalidated both reports above and
+required fresh independent review before any merge.
+
+### Review record — PR #181 second cycle
+
+Second cycle on head `53fd8cbf630fd37a41d3cdf0c52ddd0c7b5f129b`:
+
+- APOLLO `VERIFIED_WITH_GAPS` (`7543208246`), two gaps: **F1** the block said
+  "amended at 06:57Z" when the amendment commit is `06:54:31Z`; **F2** the
+  amendment summary attributed the second THEMIS LOW to "listing this branch"
+  when the U29 delete note was left in place. Non-blocking to APOLLO, but under
+  the adapter `VERIFIED_WITH_GAPS` is **not acceptance**.
+- THEMIS `REJECT` (`7543236782`) with a **HIGH blocking finding**: the block told
+  the next run that PR #171 gaps G1–G3 "need no owner decision", contradicting
+  U29's recorded out-of-scope finding for G1 and the pending #178 owner decision.
+  It also raised a MEDIUM (the "first merge under the gate" claim is false;
+  PR #176 preceded #168) and LOW items (the `06:57Z` timestamp, the amendment
+  attribution, a stale "Recovery verification" pointer, and a stale PR-body diff
+  stat).
+
+Both reports are accepted as findings and remediated in the commit that carries
+this paragraph: the G1 scope instruction is split out as owner-gated, the
+first-merge and timestamp claims are corrected, the amendment attribution is
+fixed, a U30 "Recovery verification" section is added, and the PR body stat is
+updated. The remediation SHA invalidates both reports and needs fresh independent
+review before any merge.
+
+### Review record — PR #181 third cycle
+
+Head `0ee52da7ab7c728ca7e397b85239ca433bcec245` (the commit that gates G1 on the
+owner and corrects the cycle-2 findings). Both reports were posted on the PR and
+both are bound to that SHA.
+
+- **APOLLO — `VERIFIED_WITH_GAPS`, not acceptance.** F1: the writer note said
+  "PR #176 was the first gate merge", but PR #175 was merged under the nine-
+  condition gate first (gate comment `7541276721`, merge `3e0ce2e6…`, 05:21:22Z);
+  #176 merged at 06:10:00Z, #168 at 06:45:09Z. Non-blocking, but
+  `VERIFIED_WITH_GAPS` is never acceptance.
+- **THEMIS — `APPROVE_WITH_NOTES`.** The same #175/#176 point as a MEDIUM; the
+  formal LOW was `"Two documented environmental limits" mischaracterises the
+  second APOLLO item` (a wording nit, "no change required to merge"), and the
+  note that the block does not name its own head SHA was a `Minor:` bullet, not
+  the LOW. THEMIS found no blocking condition and confirmed the cycle-2 HIGH is
+  remediated: G1 is owner-gated, step 3 of the next-safe-action list is
+  conditional, and no added instruction is unsafe.
+
+**Remediation in the commit that carries this paragraph.** The first-ness claim
+is replaced with the verified order (#175, then #176, then #168) with citations,
+so no unverifiable "first" assertion remains.
+
+**Standing instruction.** This is the third review cycle on this PR. If a fourth
+cycle produces another non-accepting verdict on the block's *history prose*, stop
+amending prose, merge nothing, and escalate to the owner: the block's
+self-referential narrative, not the work it records, is generating the findings.
+Never merge without two accepting verdicts on the exact head.
+
+### Review record — PR #181 fourth cycle — escalated, not merged
+
+Head `ac15d50d0d02811250e4a339fa3406a5b5de9426` (the first-ness correction plus
+the third-cycle record). Both reports are on the PR, both bound to that SHA.
+
+- **APOLLO — `VERIFIED_WITH_GAPS`, not acceptance.** N1: the PR body's diff stat
+  (`+215/-4`) was stale; the real diff is `+243/-4`. N2: the third-cycle record
+  misstated THEMIS's LOW. APOLLO reproduced every substantive state claim in the
+  block and confirmed the cycle-2 HIGH remains remediated.
+- **THEMIS — `APPROVE_WITH_NOTES`.** Two LOWs: the same stale PR body stat and
+  review-cycle table, and the same LOW misattribution. "No finding in this review
+  is a blocking merge condition."
+
+**Outcome: the standing instruction fired.** Four review cycles have now produced
+no accepting pair. Every finding from cycle 2 onward has been a defect in the
+block's narrative about its own history, not in the state it records. Continuing
+to amend prose costs a full independent review cycle per wording fix and does not
+converge. Per the escalation rule, ATHENA stopped: **PR #181 is not merged**, and
+the owner decision request is on the PR.
+
+**Remediation carried in the commit that holds this paragraph.** N2 is corrected
+(the third-cycle record now names the real LOW), and the PR body stat is
+corrected. N1's fix lives in the PR body, outside the tree, so it cannot change
+the SHA; the correction is recorded here so a resuming run can confirm it.
+
+**Owner decision requested (also posted on PR #181).** Choose one:
+
+1. Accept the block with the two known prose gaps and authorize the merge as-is.
+2. Authorize one final prose-only correction plus a fifth independent cycle on
+   the resulting head, then merge on two accepting verdicts.
+3. Direct the block be trimmed: drop the self-referential history narrative and
+   keep only live state, risks, and the next safe action.
+
+Until the owner answers, no ATHENA run merges PR #181 and no run amends the
+block's history prose again.
+
+### Live state after U30
+
+- **PR #171** — open, head `e5639b8e9dea44d4d372553dd972574e4028e7d5`,
+  `MERGEABLE`/`CLEAN`, not draft. **Still refused**: APOLLO `VERIFIED_WITH_GAPS`
+  (`7542445895`, gaps G1–G3) is non-acceptance under the adapter.
+- **PR #168** — `MERGED` at `9d98e2a2`.
+- **Issues open:** #178 (owner decision on the gate carve-out and branch
+  protection), #179 (merge-gate hardening; explicitly held pending #178), #177,
+  #180, #173, #157 (implemented by PR #171). #174 and #169 closed.
+- **Branches:** `athena/issue-157-execution-log-index` (`e5639b8`),
+  `athena/issue-166-decision-audit-contract` (`8f28c371`, unmerged — keep),
+  `athena/checkpoint-u30` (this block, PR #181), and 15 `wingman/*` branches.
+  `athena/checkpoint-init` is gone.
+- **`main` protection:** still empty (no required checks, no required reviews,
+  `allow_force_pushes=true`, `allow_deletions=true`, `enforce_admins=false`).
+  This is an owner action, recorded in #178.
+
+### Recovery verification (U30)
+
+A run resuming from this block should confirm, in this order:
+
+1. `git fetch origin --prune` → `main` is `9d98e2a2…` or newer by a merged PR.
+2. PR #168 is `MERGED` at `9d98e2a2…`; `docs/ATHENA-CHECKPOINT.md` exists on
+   `main`; `athena/checkpoint-init` is absent from the remote.
+3. PR #181 (this block) is merged or still open with reviews bound to its current
+   head; if it is open with an older-SHA review, the gate is unsatisfied.
+4. PR #171 is still open, unmerged, at `e5639b8…` unless a later run pushed to it.
+5. No CI run exists for docs-only commits on `main` under the `backend-ci.yml`
+   path filter — that is expected, not a regression.
+6. #178 and #179 are still open and unanswered.
+
+### Risks and open decisions
+
+- **Owner decision pending on #178.** ATHENA has not changed the gate, the
+  authority text, CI, or branch protection, and will not without an explicit
+  owner decision.
+- **#171 remediation splits in two, and only part of it is ATHENA's to do.**
+  - **In scope now:** G2 (no end-to-end per-run log writer test) and G3
+    (`_archive_portion` splits on the first marker) are remediation work on the
+    existing branch. Fixing them produces a new SHA, which needs fresh APOLLO and
+    THEMIS reports, but no governance change.
+  - **Not ATHENA's to decide:** G1 (the index is not globally diff-free; only
+    `EXECUTION_LOG.md` is byte-idempotent) is pre-existing `RUNS.md` timestamp
+    behaviour that Issue #157 explicitly places out of scope. It is exactly the
+    policy question escalated on #178 — whether an out-of-scope gap may be
+    treated as residual risk. **Do not implement G1**, and do not widen Issue
+    #157, before the owner answers #178 or explicitly changes the scope.
+- **Checkpoint updates now cost a full review cycle** (docs-only PR → APOLLO +
+  THEMIS → gate). Budget for it, or batch a unit's checkpoint with substantive
+  work where the same reviewers can cover both.
+- **THEMIS LOW (carried):** host-specific absolute paths and self-instructing
+  blocks age. Reconcile live state before acting on any instruction here.
+
+### Exact next safe action
+
+1. Verify `main` is still `9d98e2a2…` (or newer by a merged PR) and that no
+   competing ATHENA run is active.
+2. **Do not merge PR #181 and do not amend its history prose.** Read the owner's
+   answer on PR #181 first. This block is under an owner decision (see "Review
+   record — PR #181 fourth cycle"): accept as-is, authorize one final
+   prose-only correction plus a fifth cycle, or trim the block. Any new commit
+   voids every existing verdict, so a fresh APOLLO and THEMIS report on the exact
+   new head is required before any merge.
+3. Once #181 is settled, take **PR #171 gap remediation G2 and G3 only** as the
+   next unit: delegate to HEPHAESTUS with the two gap descriptions and the
+   existing branch `athena/issue-157-execution-log-index`, push a new commit, and
+   obtain fresh APOLLO and THEMIS reports on the new SHA. Do not merge on the old
+   reports. **G1 is owner-gated** — it is out of Issue #157's scope and is the
+   question escalated on #178. Do not implement it, and do not widen #157, until
+   the owner answers.
+4. Do not start #179 or any change to `.github/workflows/**`, `AGENTS.md`
+   authority text, or the ATHENA skill before the owner answers #178.
 
 ## Current checkpoint (U29 — 2026-12-09T06:45Z, local 23:45 MST)
 

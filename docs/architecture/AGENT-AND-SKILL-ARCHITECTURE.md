@@ -43,7 +43,7 @@ Specialist skills are composable capabilities, not necessarily autonomous agents
 7. Request THEMIS review for substantial, security-sensitive, or architecture-sensitive changes.
 8. Remediate findings; re-review every changed SHA. Escalate after three unsuccessful review/remediation cycles.
 9. Apply ATHENA's exact-SHA merge gate only after required CI passes, APOLLO accepts, and THEMIS independently approves; verify post-merge health.\n10. Update authoritative issue/PR/checkpoint state and select the next eligible task.
-10. Pause and request human direction for ambiguous authority, destructive or irreversible actions, material architectural choices not already decided, or unresolved high-risk findings.
+11. Pause and request human direction for ambiguous authority, destructive or irreversible actions, material architectural choices not already decided, or unresolved high-risk findings.
 
 ## Reporting
 Every completed work unit reports issue/task, objective, owner, branch/PR/commit, changed files/contracts, validation actually performed, THEMIS verdict and reviewed SHA, APOLLO evidence, blockers/risks, checkpoint, and next eligible task. Never report activity as progress without a verifiable artifact or state change.

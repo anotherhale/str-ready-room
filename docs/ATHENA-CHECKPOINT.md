@@ -63,6 +63,14 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   **owner-escalated**; #181 (`athena/checkpoint-u30`) — `CONFLICTING`/`DIRTY`,
   owner-escalated; #171 (#157 execution-log index) — latest APOLLO
   `VERIFIED_WITH_GAPS`, not mergeable under the gate.
+- **Run overrun (operational fact for #182):** this run started 16:07Z and the
+  productive unit (merge of PR #194) completed at 16:20Z, but the mandatory
+  fresh-review pair for the corrected SHA plus the checkpoint commit pushed the
+  run to ~16:32Z, about 25 minutes past its 30-minute slot. The SHA-change rule
+  ("any new commit invalidates both reviews") is the cause: one remediation
+  cycle costs one extra full review pair. Mitigation for a successor: reserve
+  the review pair only for a SHA that has never been reviewed, and keep
+  remediation edits batched into a single commit.
 - **Issue #177 status:** deliberately **still open**. The remaining item — the
   merge-authority sentence in `themis-independent-pr-review/SKILL.md:150`, left
   byte-identical to `main` — is owner-gated (#178). PR #194 says "Part of #177"

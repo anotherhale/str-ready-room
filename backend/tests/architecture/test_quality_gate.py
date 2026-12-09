@@ -32,6 +32,26 @@ BARE_MYPY = {"mypy", "python -m mypy", "python3 -m mypy"}
 _WRAPPERS = {"command", "env", "exec", "nice", "nohup", "sudo", "time"}
 _RUNNERS = {"hatch", "pdm", "poetry", "rye", "uv"}
 
+# Commands that only *mention* mypy instead of executing it, so an unrecognised
+# form of theirs is not treated as a mypy invocation.
+_MENTION_ONLY = {
+    "awk",
+    "cat",
+    "echo",
+    "egrep",
+    "fgrep",
+    "find",
+    "grep",
+    "head",
+    "ls",
+    "printf",
+    "rg",
+    "sed",
+    "tail",
+    "test",
+    "[",
+}
+
 # A probe older than this is swept even if its owner pid still resolves, so a
 # reused pid cannot strand a type-erroring probe.
 PROBE_MAX_AGE_SECONDS = 6 * 60 * 60
@@ -117,6 +137,11 @@ def _split_commands(line: str) -> list[str]:
             current = ""
             index += 1
             continue
+        if pair == "$(" or char in "()`":
+            parts.append(current)
+            current = ""
+            index += 2 if pair == "$(" else 1
+            continue
         current += char
         index += 1
     parts.append(current)
@@ -164,6 +189,25 @@ def _canonical_invocation(command: str) -> str | None:
     return None
 
 
+def _unmodelled_mypy_invocation(command: str) -> bool:
+    """Whether a simple command may run mypy in a form ``_canonical_invocation`` misses.
+
+    The guard fails closed: an unrecognised construct that names mypy, such as
+    ``timeout 600 mypy app`` or ``eval mypy app``, is treated as a mypy
+    invocation so a path argument cannot hide behind it. A command that only
+    mentions the word (``grep -r mypy .``) is still not selected.
+    """
+    try:
+        tokens = shlex.split(command)
+    except ValueError:
+        return True
+    if not tokens:
+        return False
+    if pathlib.PurePosixPath(tokens[0]).name in _MENTION_ONLY:
+        return False
+    return any("mypy" in token for token in tokens)
+
+
 def _mypy_commands(workflow_text: str) -> list[str]:
     commands: list[str] = []
     for line in _run_commands(workflow_text):
@@ -171,6 +215,8 @@ def _mypy_commands(workflow_text: str) -> list[str]:
             invocation = _canonical_invocation(part)
             if invocation is not None:
                 commands.append(invocation)
+            elif _unmodelled_mypy_invocation(part):
+                commands.append(part)
     return commands
 
 
@@ -309,6 +355,46 @@ def test_guard_accepts_bare_mypy_behind_a_prefix() -> None:
 def test_guard_tolerates_an_inline_comment_and_extra_spacing() -> None:
     for run in ("mypy  # check the whole tree", "python  -m  mypy"):
         _assert_bare_mypy(_mypy_commands(_workflow_with_run(run)))
+
+
+def test_guard_fails_closed_on_an_unmodelled_construct() -> None:
+    # An unrecognised wrapper must not hide a path argument: the guard rejects
+    # any form it does not model rather than dropping it.
+    for run in (
+        "timeout 600 mypy app",
+        "xargs mypy app",
+        "eval mypy app",
+        "nice -n 10 mypy app",
+        "sudo -u root mypy app",
+        "env -u CI mypy app",
+        "( mypy app )",
+        "{ mypy app; }",
+        "echo $(mypy app)",
+        "if mypy app; then :; fi",
+        "bash -c 'mypy; mypy app'",
+    ):
+        commands = _mypy_commands(_workflow_with_run(run))
+        assert commands, run
+        try:
+            _assert_bare_mypy(commands)
+        except AssertionError:
+            continue
+        raise AssertionError(f"guard accepted a path argument: {run!r}")
+
+
+def test_guard_accepts_bare_mypy_beside_an_unmodelled_construct() -> None:
+    # A bare `mypy` plus a hidden path argument in one step must still fail.
+    run = "mypy\ntimeout 600 mypy app"
+    try:
+        _assert_bare_mypy(_mypy_commands(_workflow_with_run(run)))
+    except AssertionError:
+        return
+    raise AssertionError("guard accepted a hidden path argument")
+
+
+def test_guard_still_ignores_a_plain_mention() -> None:
+    for run in ("grep -r mypy .", "echo mypy", "rg mypy", "cat mypy.ini"):
+        assert _mypy_commands(_workflow_with_run(run)) == [], run
 
 
 def _mypy_command() -> list[str]:

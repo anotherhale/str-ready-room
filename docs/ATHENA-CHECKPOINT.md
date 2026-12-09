@@ -15,7 +15,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the U45 block's "Exact next safe action". Do not restart
+4. Continue from the **U55** block's "Exact next safe action". Do not restart
    completed work.
 
 ## Current checkpoint (U55 — 2026-12-09T22:31Z)

@@ -20,6 +20,17 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > **Writer note.** Additive. Records the U40 reconciliation, post-merge
 > verification of PR #187 on `main`, and the content changes listed below.
 > Nothing was merged in U40.
+>
+> **R8 remediation (2026-12-09T12:20Z).** THEMIS round R8 on
+> `cd48ddf8497eebc2fc34a0ccd495b5c6e73b0347` raised one blocking condition: the
+> next-eligible list named the `#168 checkpoint-init` reconciliation, but PR #168
+> merged at 2026-12-09T06:45:09Z (merge commit `9d98e2a2`) and its branch is
+> deleted. U40 item 5 now states the surviving work as what it is — an
+> owner-gated correction of the stale `#168` / `athena/checkpoint-init` pointers
+> in `AGENTS.md` and the ATHENA skill, which are gate/authority files and need an
+> owner ruling under #178. The same list was corrected in the U38 and U37 blocks,
+> and the U37 phrase "once it lands" became "if and when #186 merges under the
+> gate". No historical fact, verdict record, or recovery pointer was removed.
 
 ### State (observed live during this run from 2026-12-09T11:31Z)
 
@@ -101,8 +112,13 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 4. Keep #184 gated pending an owner reply. Do not touch #171 or #181. Take #188
    only after the owner rules on #178, since #188 edits the quality-gate guard.
 5. **Next eligible backlog:** #188 (after an owner ruling on #178); otherwise the
-   #171 rebase (bounded, changes its SHA) or the #168 checkpoint-init
-   reconciliation.
+   #171 rebase (bounded, changes its SHA). One related item is *not* ordinary
+   backlog: `AGENTS.md` §"Durable coordinator checkpoint" and
+   `.agents/skills/athena-coordination/SKILL.md` §"Checkpoint and recovery" still
+   name `athena/checkpoint-init` / PR #168, which merged 2026-12-09T06:45:09Z
+   (merge commit `9d98e2a2`) and whose branch is deleted. Correcting those
+   pointers edits gate/authority files, so it needs an owner ruling under #178 and
+   must not be taken as a bounded unit without one.
 
 ### Workspace assumptions
 
@@ -246,7 +262,8 @@ SHA. The PR comment list is the authoritative log and is not duplicated here.
 
 - **Next eligible backlog:** #184 (blocked on owner decision); otherwise **#171
   rebase** (bounded, changes its SHA → fresh APOLLO + THEMIS required) or the
-  #168 checkpoint-init reconciliation.
+  owner-gated stale `#168` pointer cleanup in `AGENTS.md` and the ATHENA skill
+  (see U40 item 5; needs an owner ruling under #178).
 - **Exact next safe action (next run):**
   1. Verify `main` and reconcile live PR/issue state against this block; record
      the #186 merge commit (or its absence) in the new block.
@@ -396,14 +413,15 @@ SHA. The PR comment list is the authoritative log and is not duplicated here.
 ### Next eligible backlog item and exact next safe action
 
 - **Next eligible backlog:** #184 decision audit (blocked on owner decision);
-  otherwise #171 rebase (bounded, changes SHA → fresh reviews) or #168
-  checkpoint-init reconciliation.
+  otherwise #171 rebase (bounded, changes SHA → fresh reviews) or the
+  owner-gated stale `#168` pointer cleanup in `AGENTS.md` and the ATHENA skill
+  (see U40 item 5).
 - **Exact next safe action (next run):**
   1. Verify `main` = `e30fdef5a12fe40926289eea361998ea5e7b5ad9` and post-merge CI
      still reports 0 runs (docs-only). Reconcile live PR/issue state.
   2. Apply the merge gate in `AGENTS.md` §"Authority and merge controls" to this
-     checkpoint PR (#186); once it lands, persist the next block as a new
-     checkpoint PR (one per cycle).
+     checkpoint PR (#186); if and when #186 merges under the gate, persist the
+     next block as a new checkpoint PR (one per cycle).
   3. Check PR #184 for an owner reply. If none, leave it gated — do **not**
      re-dispatch or merge. If the owner replies, follow the decision exactly.
   4. If #184 stays blocked and time remains, take **#171 rebase** as the next

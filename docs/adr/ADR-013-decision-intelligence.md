@@ -126,7 +126,10 @@ by the field cap; a question over the cap is withheld and named, not truncated.
 provider and version, contract version, confidence, threshold, policy version,
 deadline, outcome, abstention reason, latency, correlation id, excluded and
 over-cap field names with their withholding reasons, and application resource
-references. It
+references. For a choice decision it also records the accepted option id
+(`chosen_value`), validated against the closed candidate set the provider was
+offered; for a score decision it records the provider-reported `score`, which is
+**uncalibrated**. A reported `0.0` is distinct from an absent score (`NULL`). It
 never records field values, message text, secrets, or a principal.
 
 ### 7. First use case: intent routing
@@ -167,6 +170,17 @@ occurred, so there is nothing to record. The
 record is built from the same bounded `DecisionProvenance`, so it never contains
 raw context, secrets, prompts, or a principal identifier. Provenance remains
 evidence and never an authority input.
+
+**Chosen value and score (Issue #173, migration v4).** The durable row also
+stores what was chosen: `chosen_value` is the accepted option id for a choice
+decision and `score` is the provider-reported value for a score decision. Both
+are nullable, additive columns added by forward-only migration v4; a v3 row keeps
+its data and adopts them as `NULL`. `chosen_value` is a closed-set identifier —
+it must be one of the request's offered candidates (or the kind's fixed set) and
+is never arbitrary provider text. An `ABSTAINED` or provider-error row records no
+`chosen_value`. A decided choice decision records `chosen_value`; a decided score
+decision records `score`. `score` is uncalibrated and `NULL` is distinguishable
+from a reported `0.0`.
 
 **Audit-write failure semantics (design gate, Issue #166).** The decision and
 the audit outcome are reported separately. A failed append never changes the

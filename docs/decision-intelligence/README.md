@@ -24,7 +24,7 @@ deferred.
 | Application | `app/application/dto/decision_audit.py` | `DecisionAuditRecord`, `AuditWriteResult`, bounded failure codes |
 | Application | `app/application/ports/decision_audit.py` | `DecisionAuditPort` (append + scoped reads) |
 | Infrastructure | `app/decisioning/providers/{base,fake,registry}.py` | Deterministic offline adapter and registry |
-| Infrastructure | `app/adapters/persistence/sqlalchemy/` | `decision_audit_records` table, mapper, append-only repository, migration v3 |
+| Infrastructure | `app/adapters/persistence/sqlalchemy/` | `decision_audit_records` table, mapper, append-only repository, migrations v3-v4 |
 
 The decision core does not import authorization, persistence, FastAPI,
 SQLAlchemy, or any vendor SDK. `tests/architecture/test_decisioning_boundaries.py`
@@ -62,8 +62,10 @@ must opt its kind into the policy.
   and detail. Requires `JEV_READ`; returns no secrets.
 - `GET /api/jev/decisions/audit` — recent durable audit records for the
   caller's squadron, newest first. Requires `AUDIT_READ` and an ACTIVE
-  membership; `limit` is bounded to 200. Never returns question text, raw
-  context, or principal identifiers.
+  membership; `limit` is bounded to 200. Each record's `provenance` includes the
+  chosen option id (`chosen_value`, a closed-set candidate id or `null`) and the
+  provider-reported, uncalibrated `score` (or `null`, distinct from `0.0`). Never
+  returns question text, raw context, or principal identifiers.
 
 `routing.audit` reports the write outcome for the evaluation: `persisted`,
 `audit_id`, and a bounded `failure` code when the record was not stored. It is
@@ -81,9 +83,14 @@ evaluation occurred, so there is nothing to record and `routing.audit` is
 `audit.persisted = false`, never claimed as durably audited. The record wraps
 the already-bounded
 `DecisionProvenance`; it stores no question text, raw context value, withheld
-value, secret, permission, or principal id. Tenant scope comes from the
-principal's ACTIVE membership, never a request field, and reads are
-tenant-filtered in SQL.
+value, secret, permission, or principal id. It additionally stores the chosen
+option id (`chosen_value`) for a choice decision and the provider-reported,
+uncalibrated `score` for a score decision. Both are nullable and additive
+(migration v4); a v3 row adopts them as `NULL`. `chosen_value` is a closed-set
+identifier validated against the request's offered candidates, and an abstention
+or provider error records no `chosen_value`. `score` absence is distinct from a
+reported `0.0`. Tenant scope comes from the principal's ACTIVE membership, never
+a request field, and reads are tenant-filtered in SQL.
 
 Writes are append-only: the adapter exposes no update path.
 `append` is idempotent on `audit_id` and refuses to overwrite an existing id

@@ -264,7 +264,15 @@ here. Keep this file current when a durable invariant or boundary changes.
   (`provider_name == "none"`): no provider evaluation occurred, so there is
   nothing to record.
   It stores no question text, raw context, withheld value, secret, or principal
-  id. Appends are idempotent on `audit_id` and never overwrite; the adapter has
+  id. It does store what was chosen: `chosen_value` is the accepted option id for
+  a choice decision, validated against the request's closed candidate set and
+  never arbitrary provider text, and `score` is the provider-reported value for a
+  score decision, deliberately **uncalibrated**. Both are nullable additive
+  columns (migration v4); a v3 row adopts them as `NULL`. A decided choice
+  decision records `chosen_value` and a decided score decision records `score`;
+  an `ABSTAINED` or provider-error row records neither. A `NULL` score is
+  distinguishable from a reported `0.0`. Appends are idempotent on `audit_id` and
+  never overwrite; the adapter has
   no update path. A persistence failure is reported explicitly as
   `audit.persisted = false` and never changes the decision, grants authority, or
   turns an abstention into a decision. Reads require `audit:read` and are

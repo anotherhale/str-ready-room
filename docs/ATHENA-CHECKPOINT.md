@@ -7,10 +7,159 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U25 block is current**; every block below it is history.
+   anything else. The **U26 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+
+## Current checkpoint (U26 — 2026-12-09T05:22Z, local 22:22 MST)
+
+> **Writer note.** Additive. Supersedes nothing in U25 or below. Read U26, then
+> U25, then U24. All U23/U24 hazards still apply: work from
+> `~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room`, never
+> from `automation-runs/`; write multi-line GitHub bodies with the file editor
+> plus `--body-file` (heredocs corrupted this shell twice more this run).
+>
+> **Authority change.** The owner-delegated conditional merge gate is now on
+> `main`. ATHENA may merge, but only under the nine conditions in
+> `.agents/skills/athena-coordination/SKILL.md`. U25's "ATHENA does not merge /
+> owner merge authority" line is superseded by that gate.
+
+- **Timestamp:** 2026-12-09T05:22Z (local 22:22 MST).
+- **main SHA:** `3e0ce2e61144f936062a775604ae38aef23f634d` (merge of PR #175;
+  moved from `60d3c4a5` this unit).
+- **Active branch / PR:** none for ATHENA itself. PR #175 is merged and its head
+  branch was auto-deleted.
+
+### What U26 did
+
+A directive-driven session, not an automation run. One unit, three parts.
+
+1. **Reconciled live GitHub state** instead of trusting U25.
+   - PR #175 (`docs/athena-ready-room-coordination-authority`) — was `OPEN`,
+     **draft**, head `6f10085`, base `main` @ `60d3c4a5`, no CI runs, no reviews.
+   - PR #168 (this checkpoint) — `OPEN`, head `2c95496` -> `60688cd`, base stale
+     at `dd46db9`; contains `docs/ATHENA-CHECKPOINT.md` (the only copy).
+   - PR #171 (#157) — `OPEN`, head `e5639b8`, base stale at `dd46db9`, no CI.
+   - PR #176 (#174) — `OPEN`, head `abd91c9`, base `60d3c4a5`, CI green.
+   - Issues #173 and #174 — both `OPEN` (verified as issues, not inferred from
+     same-numbered PRs). #166 `CLOSED` via merged #170. #167 merged.
+   - No stale/conflicting/superseded PR was closed or merged by this unit.
+
+2. **Completed the PR #175 merge-authority contract and merged it** under the
+   gate it establishes.
+   - `13a260c` added the APOLLO-to-ATHENA verdict adapter
+     (`VERIFIED` -> `ACCEPT` only with complete evidence and no unresolved gap;
+     `VERIFIED_WITH_GAPS` never acceptance; `NOT_VERIFIED` -> `REJECT`;
+     `BLOCKED` -> `BLOCKED`), the required-check set, operational independence,
+     the non-draft condition, the canonical checkpoint path, and the WINGMAN
+     supersession. APOLLO's own verdict vocabulary was left unchanged.
+   - `13a260c` also remediated three MEDIUM THEMIS findings from the first cycle.
+   - Merged with a merge commit (repository practice), head branch auto-deleted.
+
+3. **Reconciled the existing OpenHands ATHENA automation** and ran one bounded
+   operational validation (details below).
+
+### APOLLO / THEMIS evidence (exact-SHA, two cycles)
+
+Cycle 1 — head `ab1e80e2b665225c51027e714a6a9cacd4166cff`:
+- APOLLO `VERIFIED` (independent conversation `6b0d7d93`, worktree isolation).
+- THEMIS `APPROVE_WITH_NOTES` (independent conversation `24206e33`), 3 MEDIUM +
+  4 LOW, none CRITICAL/HIGH.
+- Both invalidated when the head moved to `13a260c`.
+
+Cycle 2 — head `13a260c584ce815af714e099a5f32df843990c1d`:
+- APOLLO `VERIFIED` (conversation `a98cd39b`), all nine criteria mapped to
+  evidence, limitations L1–L8 recorded as non-contradicting.
+- THEMIS `APPROVE_WITH_NOTES` (conversation `5851702f`), 2 MEDIUM + 5 LOW, none
+  CRITICAL/HIGH; THEMIS stated explicitly that none of its findings is a merge
+  condition.
+- Reports posted as their own PR comments with the full 40-character SHA.
+
+Merge: PR #175 merged `2026-12-09T05:21:22Z` as
+`3e0ce2e61144f936062a775604ae38aef23f634d`. Post-merge CI: **no run applies** —
+the only workflow is path-filtered to `backend/**` and
+`.github/workflows/backend-ci.yml`, and this diff touches neither. Last `main`
+run (`60d3c4a`) was success. `check-runs` on the merge commit = 0.
+
+### ATHENA automation reconciliation
+
+- Target: `d08f2cc2-60c6-401e-b3f3-d89a58a15df2` — "🏛️ATHENA Wingman
+  Automation", the only STR Ready Room ATHENA automation.
+- Schedule preserved: `*/30 * * * *`, `America/Denver`. Timeout preserved:
+  `1800` s. Enabled/ACTIVE preserved.
+- Stored prompt replaced (HTTP 200, 11,997 chars). It now reads `AGENTS.md`,
+  `.agents/skills/athena-coordination/SKILL.md`, and the checkpoint each run;
+  reconciles live state; encodes the nine-condition gate, the APOLLO adapter, the
+  required-check set, independent review execution, and the 20–25-minute unit.
+- Obsolete blanket prohibition removed: no "no agent may merge", no "Do not
+  merge / after a human merges it", no "unattended integration remains disabled".
+- Checkpoint continuity preserved: U24/U25 content untouched; this U26 block
+  added.
+
+### Operational validation (bounded, no merge)
+
+Ran the updated instructions against live state. Next eligible backlog item is
+**#174 / PR #176**. The gate correctly **refused** to merge it:
+
+- Condition 2 passes (CI "Backend tests and quality" green on `abd91c9`).
+- Condition 3 fails: the recorded APOLLO verdict is `PASS`, which is not in
+  APOLLO's vocabulary (`VERIFIED` / `VERIFIED_WITH_GAPS` / `NOT_VERIFIED` /
+  `BLOCKED`), so the adapter cannot map it to `ACCEPT`.
+- Condition 4 is unsatisfied as recorded: both verdicts live in one comment
+  authored by ATHENA, not in independent APOLLO and THEMIS comments. The gate
+  forbids ATHENA authoring or paraphrasing those reports.
+- Status posted on PR #176 (`#issuecomment-7541305075`). Nothing merged.
+
+This is the gate working as designed: the old model called #176 "merge-ready",
+the new contract does not.
+
+### GitHub state after this unit
+
+- PR #175 — **MERGED** (`3e0ce2e`), branch deleted.
+- PR #176 (#174) — `OPEN`, `CLEAN`, `MERGEABLE`, CI green on `abd91c9`; **blocked
+  on fresh independent APOLLO `VERIFIED` + THEMIS `APPROVE`/`APPROVE_WITH_NOTES`
+  reports in their own comments**.
+- PR #171 (#157) — `OPEN`, head `e5639b8`, base stale at `dd46db9`, no CI runs.
+  Needs a rebase onto current `main` (which changes its SHA, so reviews must
+  follow the rebase) before the gate can be evaluated.
+- PR #168 (this checkpoint) — `OPEN`, head advanced to this commit, base stale at
+  `dd46db9`.
+- Open issues: #173, #174, #177 (port remaining Pantheon skills), #178 (owner
+  carve-out for governance-path PRs), #179 (merge-gate hardening).
+
+### Owner decisions outstanding
+
+1. **Branch protection.** `main` has no required status checks, no required
+   reviews, `allow_force_pushes=true`, `allow_deletions=true`,
+   `enforce_admins=false`. The delegation excludes changing protections. Tracked
+   in #178. Without it the gate is policy-enforced only and a force-push can
+   rewrite the SHA evidence is bound to.
+2. **Governance-path carve-out.** #178: PRs that change the merge gate, agent
+   authority, or CI should require explicit owner approval and an owner merge.
+3. **Dormant duplicate automation.** `62f80fd6` ("🧑‍✈️WINGMAN Automation") is
+   **inactive**, targets the same repo, and carries a stale prompt. It is not an
+   active duplicate, but it should be deleted or repurposed by the owner. The
+   ICS (`f869248e`) and Orynth (`98ed4099`) automations target different repos and
+   are out of scope.
+4. **PR #168 base.** It is based on `dd46db9`; rebasing it onto current `main`
+   would make the checkpoint reachable without a merge conflict later.
+
+### Next eligible backlog item / exact next safe action
+
+1. **#174 / PR #176**: obtain fresh independent **APOLLO** (`VERIFIED`) and
+   **THEMIS** (`APPROVE`/`APPROVE_WITH_NOTES`) reports on `abd91c9` as separate
+   PR comments with the full SHA, then re-run the nine-condition gate. Do not
+   merge on the existing combined ATHENA summary. If a note-1 fix is taken first
+   (the residual `cast` in `test_decision_audit.py`), the SHA changes and both
+   reports are required again.
+2. **Then #173** (`P2-normal`): chosen closed-set intent + uncalibrated provider
+   score on `DECIDED` audit rows; nullable columns, forward-only migration `v4`,
+   fixture-tested for row-for-row survival and idempotency.
+3. **Then #177 / #178 / #179** as owner decisions and backlog allow.
+4. Rebase PR #171 and PR #168 onto current `main` in their own bounded units;
+   a rebase changes the SHA, so #171 needs fresh reviews afterwards.
 
 
 ## Current checkpoint (U25 — 2026-12-09T05:12Z, local 22:12 MST)

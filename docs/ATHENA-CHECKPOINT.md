@@ -5,14 +5,111 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U33 block is current**; every block
-   below it is history. U33 lives on PR #185 (`athena/checkpoint-u32`) until it
+1. Read this checkpoint completely. The **U34 block is current**; every block
+   below it is history. U34 lives on PR #185 (`athena/checkpoint-u32`) until it
    merges; `main` still carries U32. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
+## Current checkpoint (U34 — 2026-12-09T09:20Z, local 02:20 MST)
+
+> **Writer note.** Additive. Records the **second refused** gate on PR #184, the
+> verification evidence for `ccda69f`, and remediation cycle 2 (dispatched,
+> still running at handoff). Nothing was merged in U34.
+
+### State
+
+- **Timestamp:** 2026-12-09T09:20Z (local 02:20 MST).
+- **`main` SHA:** `492f7da91c234b28e13d8259d3b2b295a3109ff2` — unchanged; U34
+  merged nothing.
+- **PR #184** (#173 decision audit) — head
+  `ccda69f6c1833eab6303283bcf41edd192d21d23`, **OPEN, not merged, gate REFUSED**:
+  - `Backend tests and quality` **SUCCESS** for that exact SHA (run
+    48264243914). Required-check set satisfied.
+  - `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, not draft.
+  - **APOLLO: `VERIFIED_WITH_GAPS`** — comment
+    [#issuecomment-7546104095](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7546104095),
+    reviewed SHA `ccda69f6…`. Residual gaps G1–G4; G1 (closed-set membership not
+    enforced at the append boundary) is the only substantive one.
+  - **THEMIS: `APPROVE_WITH_NOTES`** — comment
+    [#issuecomment-7546162359](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7546162359),
+    reviewed SHA `ccda69f6…`. No CRITICAL/HIGH/MEDIUM; N1 and N5 resolved; one
+    LOW (same G1) explicitly non-blocking.
+  - **Gate decision: REFUSED on condition 3.** `VERIFIED_WITH_GAPS` is not
+    acceptance under the APOLLO adapter. Recorded on the PR:
+    [#issuecomment-7546251999](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7546251999).
+- **Branch protection (`main`), read successfully this run (HTTP 200):**
+  `enforce_admins=false`, `required_signatures=false`,
+  `required_linear_history=false`, `allow_force_pushes=true`,
+  `allow_deletions=true`, `required_conversation_resolution=false`,
+  `lock_branch=false`. No required status checks and no required PR reviews are
+  configured, so condition 7 is satisfied trivially while the required-check set
+  is still derived from `.github/workflows/` per the skill. **Correction to the
+  U32/U33 note that this endpoint returned 403:** the 403 was a transient
+  credential/scope condition, not a permanent restriction. Do not treat a 403
+  here as "no protection"; re-read it.
+
+### Work performed
+
+- Reconciled live state: `main` unchanged, PR #184 head `ccda69f6`, PR #185 head
+  `0cd2b8a` (`athena/checkpoint-u32`), PR #181 (U30 narrative) still open.
+- Read both round-2 reviews in full and mapped them to the gate:
+  APOLLO `VERIFIED_WITH_GAPS` → not accepted; THEMIS `APPROVE_WITH_NOTES` → would
+  have been acceptable, but the gate needs both.
+- Confirmed the gap is closable in code rather than only philosophical: the
+  closed set for `intent_routing` already exists as `INTENT_CANDIDATES`
+  (`backend/app/application/services/jev_decisions.py:39`) and `DecisionKind`
+  (`backend/app/domain/decisioning/decision.py:83`) already knows which kinds are
+  choice kinds. No new architecture is required.
+- Dispatched **remediation cycle 2** as `HEPH-2026-12-09-173-R2` in an
+  independent conversation `0c2ddf8f-36e3-4f36-a69a-bc217d42c849`
+  (workspace `.../automation-runs/35411528-…/hephaestus-173-r2`). Assignment
+  requires: membership enforcement in the shared validator from a single
+  canonical closed set, fail-closed for a choice kind with no defined set,
+  legacy `NULL` read tolerance, symmetric negative tests, ADR-013/README text
+  corrected, no CI/gate/authority/port/table change, push to the existing branch,
+  no new PR, no merge.
+- No code, CI, gate, or protection change was made by ATHENA.
+
+### Validation evidence actually performed (U34)
+
+- `gh pr view 184 --json headRefOid,mergeable,mergeStateStatus,isDraft,state` →
+  `ccda69f6…`, `MERGEABLE`, `CLEAN`, `false`, `OPEN`.
+- `gh pr checks 184` → `Backend tests and quality SUCCESS`
+  (`/actions/runs/48264243914/job/148165493119`).
+- `gh api …/branches/main/protection` → 200, fields above.
+- Comment audit: the two review comments and the gate comment are the only
+  #184 comments after 09:05Z; their SHAs match the PR head.
+
+### Blockers and risks
+
+- PR #184 cannot merge until a fresh APOLLO `VERIFIED` and THEMIS
+  `APPROVE`/`APPROVE_WITH_NOTES` exist for the **new** head. Any push by HEPH
+  invalidates both current verdicts.
+- This is remediation cycle 2 of a maximum of 3. If cycle 3 verification still
+  returns `VERIFIED_WITH_GAPS` for a gap that cannot be closed without an owner
+  decision, escalate the interpretation to the owner (do not merge, do not press
+  the verifier).
+- Issue #182 (overlapping coordinator runs) remains unactioned; two ATHENA runs
+  are not currently overlapping, but the dispatch pattern used here (dispatch at
+  handoff, poll next run) depends on it staying that way.
+
+### Exact next safe action
+
+1. Poll conversation `0c2ddf8f-36e3-4f36-a69a-bc217d42c849`. If `running`, do not
+   dispatch a second implementer on this branch; wait or hand off.
+2. When it reports a new head SHA, confirm the push landed on
+   `athena/issue-173-decision-audit-chosen-value` and that PR #184's head equals
+   it; wait for `Backend tests and quality` to pass for that exact SHA.
+3. Dispatch fresh, independent APOLLO and THEMIS reviews of the new SHA, each
+   posting its own comment with the full 40-character SHA. Do not author or edit
+   either report.
+4. Merge only if all nine conditions hold. Otherwise repeat once, then escalate.
+5. Keep PR #185 (checkpoint) separate: it is docs-only, so record the path-filter
+   exemption on it with its reason and obtain APOLLO + THEMIS evidence for its
+   head before merging.
 
 ## Current checkpoint (U33 — 2026-12-09T08:52Z, local 01:52 MST)
 

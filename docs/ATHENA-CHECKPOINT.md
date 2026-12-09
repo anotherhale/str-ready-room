@@ -5,14 +5,160 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. It may live only on the open checkpoint PR
-   branch, not on `main` — check both before doing anything else. The U15
-   addendum comes first; the U14 block below it is the current PR-state block.
+1. Read this checkpoint completely. It lives on the open checkpoint PR branch
+   `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
+   anything else. The **U17 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
-## U15 addendum (2026-12-09T01:33Z) — review bookkeeping for `9bc6e40`
+## Current checkpoint (U17 — 2026-12-09T02:08Z, scheduled ATHENA run)
+
+> **Writer note.** Written by the scheduled ATHENA run that started
+> 2026-12-08T19:0xZ local (America/Denver). Supersedes U15; U15 and earlier
+> blocks are retained unmodified below as history. Read this block, then stop.
+
+- **Timestamp:** 2026-12-09T02:08Z, unit U17.
+- **main SHA:** `dd46db92c26701689228da192007fe7d8ede4806`. **Prerequisite
+  satisfied:** PR #167 (Pantheon skills) is merged into `main`; `AGENTS.md`
+  coordination section and all nine skill directories are present at this SHA.
+- **Active branch / PR:** `feat/166-decision-audit-provenance` → **PR #170**,
+  head **`45679837d9f14bc1c0a9edba1754b6ab775aadc1`** (open, non-draft,
+  `MERGEABLE`). CI `Backend tests and quality` **SUCCESS** on this head.
+- **Current issue / task:** Issue #166 (durable decision provenance), unit U17.
+- **Checkpoint PR:** #168, branch `athena/checkpoint-init`.
+- Every APOLLO/THEMIS artifact naming `9bc6e40`, `ba33fde`, `5c219c0`,
+  `19b5dd5`, `8ee12b1`, `e96cf575`, or `a5ef268` is **void** for `4567983`.
+
+### What U17 did
+
+1. Reconciled real state: `main` unchanged and ancestor of the PR head; no
+   other agent or PR owns #166; PR #170 clean and CI-green at `4567983`; no
+   owner reply to the B1/B2 escalation posted at 01:30Z (issue #166 comments
+   last touched 01:30:03Z, none from a human afterwards).
+2. **Fixed the durable-checkpoint gap.** The checkpoint had only existed in
+   `/tmp` (and in commits on this branch that were never refreshed), so a new
+   sandbox could not recover. It is now maintained in the repository on
+   `athena/checkpoint-init` (PR #168) and this block is its first real update
+   since U15.
+3. Posted the collected THEMIS verdict for the (now superseded) `ba33fde` head
+   with the disposition table:
+   https://github.com/anotherhale/str-ready-room/pull/170#issuecomment-7537804974
+   It is explicitly marked void for `4567983`.
+4. Dispatched **exactly one** fresh APOLLO and **exactly one** fresh THEMIS
+   review at `4567983`, both with full isolation instructions (fresh clone,
+   exact SHA, do not modify/push, at most one PR comment, verdict must name the
+   SHA):
+   - APOLLO `04840004-44fc-452c-9c65-23056e8cafe0`, workspace
+     `/tmp/athena-u17-apollo`. Scope: full SQLite + PostgreSQL 16 suites,
+     architecture/ruff/mypy, criterion→test mapping, live probes of the v3
+     adoption path (compatible table, missing column, narrow `policy_version`),
+     and a grep proving authorization never reads the audit store.
+   - THEMIS `0578a6de-57cd-4f3a-aba3-0e9dfc39fe3c`, workspace
+     `/tmp/athena-u17-themis`. Scope: adversarial review of
+     `dd46db9..4567983` covering the authority boundary, tenant isolation,
+     append-only/idempotency, sensitive-data exclusion, failure-semantics
+     honesty, migration fail-closed behaviour, and whether B1/B2 remain owner
+     decisions.
+   - Both were `running` with `terminal`, `file_editor`, `task_tracker` at
+     dispatch time. Do **not** re-dispatch them; they post their own PR comment.
+5. **Removed the duplicate-run hazard at its source.** Two automations were
+   enabled with **byte-identical prompts** (sha256 prefix `1ca9f2abe6ba`,
+   13,971 chars) and the same `*/30 * * * *` cron:
+   - `🏛️ATHENA Automation` `d08f2cc2-60c6-401e-b3f3-d89a58a15df2` (kept,
+     enabled) — the single coordinator this directive requires.
+   - `🧑‍✈️WINGMAN Automation` `62f80fd6-d621-4a7d-afb4-5924638f81c2`
+     (**disabled this run**, reversible `PATCH {"enabled": false}`; not
+     deleted). This explains the overlapping U13 runs and the earlier
+     conflicting pushes. Multi-writer is still possible if the owner re-enables
+     it, so the lease in "Known hazards" is still unbuilt.
+   - Automation API base is `http://localhost:18001` (the `/api/automation/v1`
+     route is **not** served on `:18000`; that port is the agent-server API).
+     `:8000` also proxies it.
+
+### Validation evidence
+
+- Independent for `4567983`: **pending** (APOLLO and THEMIS dispatched above).
+- ATHENA's own execution at `4567983` (not independent, carried from U16):
+  full backend suite 491 passed on SQLite **and** PostgreSQL 16, 19
+  architecture tests passed, `ruff check app tests` clean, `mypy app` clean
+  (116 files). CI on `4567983`: `Backend tests and quality` SUCCESS.
+
+### Open owner decisions (blocking merge, not code defects)
+
+Unchanged from U14/U15; **no owner answer yet**. ATHENA must not self-approve
+these:
+
+1. **B1 — audit-write policy:** ratify best-effort audit
+   (`AUDIT-WRITE-FAILURE-SEMANTICS.md`) or authorize fail-closed mode with its
+   own threshold and tests.
+2. **B2 — audit payload scope:** accept that the chosen intent/score stays out
+   of the audit row, or authorize a contract change to persist it.
+3. **M1 — retention:** accept unbounded append-only retention with no
+   in-product purge caller, or authorize a retention job/route. U15 recorded
+   ATHENA as owning M1 unless the owner says otherwise.
+4. **M2 — PostgreSQL evidence:** accept out-of-band PostgreSQL evidence, or
+   authorize a PostgreSQL CI job and driver dependency. Same ownership note.
+
+### Known hazards (still open)
+
+- **Duplicate-run hazard:** mitigated this run by disabling the duplicate
+  WINGMAN automation, but the checkpoint-branch write lease is still **not**
+  implemented. If two runs overlap, reconcile before pushing; never force-push.
+- **Stale-branch gotcha:** fresh clones are single-branch/grafted; always run
+  `git rev-parse --abbrev-ref HEAD` and `git rev-parse HEAD`.
+- **Review-infrastructure outage:** the Agent Canvas backend went unreachable
+  from ~01:24Z and only recovered later; a delegated review can be lost. A lost
+  reviewer is re-dispatched **once** at the same SHA, then reported as blocked.
+- **Do not put the checkpoint on the PR branch.** Changing PR #170's SHA voids
+  every verdict; the checkpoint belongs only on `athena/checkpoint-init`.
+
+### Exact next safe action
+
+1. Collect the APOLLO (`04840004…`) and THEMIS (`0578a6de…`) verdicts for
+   `4567983` from their PR #170 comments or conversation events. If one is
+   missing after its run finishes, re-dispatch **once** at the same SHA.
+2. Record both verdicts verbatim (with reviewed SHA) in PR #170 and Issue #166.
+3. If THEMIS returns REJECT with a blocking code defect: remediate within
+   implementer authority, re-run SQLite **and** PostgreSQL suites plus
+   architecture/ruff/mypy, push a new SHA, and request one fresh THEMIS review
+   (remediation cycle count: 2 of a maximum of 3).
+4. If THEMIS is APPROVE/APPROVE_WITH_NOTES and APOLLO PASS/PASS_WITH_NOTES and
+   no code change is needed: **do not merge.** Present PR #170 to the owner as
+   awaiting B1/B2 (and M1/M2) decisions, with the verdict links.
+5. Do not start another backlog item while #166 is one decision from merge,
+   unless the owner asks.
+
+### Recovery verification
+
+```
+git rev-parse HEAD                        # 4567983... in /tmp/athena-u16-pr
+git rev-parse --abbrev-ref HEAD           # feat/166-decision-audit-provenance
+gh pr view 170 --json headRefOid,state,isDraft,mergeable
+gh pr checks 170                          # expect SUCCESS on 4567983
+gh pr view 168 --json state,headRefOid    # checkpoint PR, branch athena/checkpoint-init
+gh issue view 166 --json state,comments --jq '.comments[-3:]'
+```
+
+### Environment assumptions
+
+- PR clone `/tmp/athena-u16-pr`; checkpoint clone `/tmp/athena-u17-state`
+  (branch `athena/checkpoint-init`). Both are `/tmp` scratch; re-clone if lost.
+- Python: `/tmp/apollo-u12/.venv/bin/python` (pytest 8.4.2, SQLAlchemy 2.1.10,
+  psycopg 3.3.10). Recreate with `uv` if absent.
+- PostgreSQL 16 container `athena-pg166` at `127.0.0.1:55433` (postgres/pg,
+  database `ready_room_test`). Second container `nex146-pg` on 55432 is for a
+  different PR; do not reuse it.
+- Agent-server API `http://127.0.0.1:18000`; automation API
+  `http://localhost:18001`. Session key in `~/.openhands/agent-canvas/api-key.txt`
+  (never echoed).
+- ATHENA automation `d08f2cc2-60c6-401e-b3f3-d89a58a15df2`, enabled, cron
+  `*/30 * * * *` America/Denver, timeout 1800 s, one bounded unit per run.
+- Scratch artifacts under `/tmp` are disposable; nothing durable lives there.
+
+---
+
+## Previous checkpoint (U15 — 2026-12-09T01:33Z) — review bookkeeping for `9bc6e40`
 
 Addendum only. The U14 block below remains the current PR-state block; this
 records what the U13 review dispatches actually produced, so no future run

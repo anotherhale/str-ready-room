@@ -849,3 +849,43 @@ appended as decisions are made. Each entry is tagged with its category:
   and still fails on a path argument. A killed run no longer poisons the gate.
   `pytest`, bare `mypy`, and `ruff check app tests` stay green.
 
+## D-043 — Single-holder duty positions are enforced in the database and at the repository (2026-12-09)
+
+- **Category:** ED
+- **Context:** `DutyPosition.assign` rejects overlapping assignments, but
+  `SqlAlchemySquadronRepository.save_assignment` was a plain `merge` + `flush`
+  and `duty_position_assignments` carried only the non-unique index
+  `ix_duty_assignment_position_start (duty_position_id, started_at)`. APOLLO
+  showed on PR #203 that two overlapping open holders persist when the
+  repository is called directly, so any path that skips the aggregate — a
+  backfill, a seed or import, or two concurrent writers — could create two open
+  holders (issue #204).
+- **Decision:** ZEUS (`ZEUS-2026-12-09-01`, within delegated authority)
+  selected enforcement at both layers. (1) A partial unique index
+  `ux_duty_assignment_open_holder` on `duty_position_assignments
+  (duty_position_id)` `WHERE ended_at IS NULL`, declared with `sqlite_where`
+  and `postgresql_where` so both supported dialects emit the same DDL, and
+  added to existing deployments by forward migration version 4. (2) A
+  repository pre-write overlap check in `save_assignment` that raises the
+  domain `ConflictError` with code `overlapping_duty_assignment` for any
+  interval overlap, matching the aggregate's half-open semantics. The index is
+  the concurrency backstop the pre-check cannot provide; the pre-check is the
+  portable, domain-shaped error the index cannot provide.
+- **Alternatives:** (a) Partial index only — rejected: it constrains only rows
+  with `ended_at IS NULL`, so a closed interval overlapping an open holder
+  would still pass, and a violation surfaces as an opaque `PersistenceError`.
+  (b) Repository check only — rejected: the check-then-flush window lets two
+  concurrent writers persist two open holders. (c) A generated
+  `open_holder_key` column with a plain unique index — rejected: a second
+  derived column to keep in sync on every write, and it still covers only open
+  rows. (d) A PostgreSQL `btree_gist` exclusion constraint — rejected: not
+  portable to SQLite, which the suite also runs.
+- **Consequences:** A direct `save_assignment` overlap now fails before the
+  write with `ConflictError`, and two open holders cannot coexist even under
+  concurrency. Ending a holder and assigning the next one still succeeds.
+  SQLite and PostgreSQL both get the partial index; on any other dialect the
+  index degrades to an unconditional unique index, which is stricter, so the
+  repository pre-check remains the portable guarantee. Migration version 4
+  fails closed with `MigrationDataConflictError` naming the offending
+  positions when existing data already violates the invariant, and never
+  rewrites a row.

@@ -230,7 +230,7 @@ def test_migration_creates_audit_table_and_is_idempotent() -> None:
     assert "decision_audit_records" in inspect(engine).get_table_names()
     with engine.connect() as connection:
         assert (
-            connection.execute(text("SELECT COUNT(*) FROM schema_migrations")).scalar_one() == 3
+            connection.execute(text("SELECT COUNT(*) FROM schema_migrations")).scalar_one() == 4
         )
         assert (
             connection.execute(text("SELECT COUNT(*) FROM tasks")).scalar_one() == 0

@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -245,6 +246,18 @@ class DutyPositionRow(Base):
     __table_args__ = (Index("ix_duty_positions_squadron_name", "squadron_id", "name", unique=True),)
 
 
+#: The database-level single-open-holder guarantee.  A partial unique index is
+#: the concurrency backstop a repository pre-check cannot provide; the pre-check
+#: covers interval overlap and dialects without partial-index support.
+DUTY_ASSIGNMENT_OPEN_HOLDER_INDEX = Index(
+    "ux_duty_assignment_open_holder",
+    "duty_position_id",
+    unique=True,
+    sqlite_where=text("ended_at IS NULL"),
+    postgresql_where=text("ended_at IS NULL"),
+)
+
+
 class DutyPositionAssignmentRow(Base):
     __tablename__ = "duty_position_assignments"
 
@@ -255,7 +268,10 @@ class DutyPositionAssignmentRow(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
-    __table_args__ = (Index("ix_duty_assignment_position_start", "duty_position_id", "started_at"),)
+    __table_args__ = (
+        Index("ix_duty_assignment_position_start", "duty_position_id", "started_at"),
+        DUTY_ASSIGNMENT_OPEN_HOLDER_INDEX,
+    )
 
 
 class DecisionAuditRow(Base):

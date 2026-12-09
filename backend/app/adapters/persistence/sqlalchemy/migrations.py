@@ -2,17 +2,23 @@
 
 This release performs the expand phase only. Existing owner-scoped data is
 preserved and squadron assignment is deferred to the audited backfill (#32).
+
+The runner applies each pending version in its own transaction.  A version may
+add columns, create tables, declare indexes, and run read-only preconditions;
+preconditions run first so a deployment fails closed before any DDL when the
+existing data cannot satisfy the version.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import cast
 
-from sqlalchemy import Table, inspect, text
+from sqlalchemy import Index, Table, inspect, text
 from sqlalchemy.engine import Connection, Engine
 
-from .models import DecisionAuditRow, SchemaMigrationRow
+from .models import DUTY_ASSIGNMENT_OPEN_HOLDER_INDEX, DecisionAuditRow, SchemaMigrationRow
 
 VERSION_1_COLUMNS: tuple[tuple[str, str, str], ...] = (
     ("calendar_events", "task_id", "VARCHAR(36)"),
@@ -40,19 +46,66 @@ VERSION_2_COLUMNS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+class MigrationSchemaMismatchError(RuntimeError):
+    """An adopted pre-existing table does not match the expected schema.
+
+    Raised before the version is ledgered so a deployment fails closed rather
+    than recording a schema step it did not actually complete.
+    """
+
+
+class MigrationDataConflictError(RuntimeError):
+    """Existing rows cannot satisfy the invariant a migration is about to enforce.
+
+    Raised by a precondition before any DDL in that version, so a deployment
+    fails closed with an actionable message instead of failing midway through
+    or leaving the schema half-migrated.  The check is read-only; it never
+    rewrites data.
+    """
+
+
+def _ensure_single_open_holder(connection: Connection) -> None:
+    """Fail closed if any duty position already has more than one open holder.
+
+    Read-only guard for the partial unique index added in version 4.  It names
+    the offending positions so an operator can end the extra holders and retry;
+    it never modifies a row.
+    """
+    if not inspect(connection).has_table("duty_position_assignments"):
+        return
+    duplicates = connection.execute(
+        text(
+            "SELECT duty_position_id, COUNT(*) FROM duty_position_assignments "
+            "WHERE ended_at IS NULL GROUP BY duty_position_id HAVING COUNT(*) > 1"
+        )
+    ).all()
+    if duplicates:
+        offenders = ", ".join(f"{row[0]!r} ({row[1]} open holders)" for row in duplicates)
+        raise MigrationDataConflictError(
+            "cannot enforce a single open holder per duty position: "
+            f"positions with more than one open assignment: {offenders}. "
+            "End the extra holders before retrying this migration."
+        )
+
+
 @dataclass(frozen=True)
 class Migration:
     """One ordered, forward-only schema step.
 
     ``columns`` expands an existing table; ``tables`` creates a new one.  Both
     are idempotent on their own (presence check / ``checkfirst``) and the
-    version ledger records completion so a step never runs twice.
+    version ledger records completion so a step never runs twice.  ``indexes``
+    declares indexes to create only when their table already exists, and
+    ``preconditions`` are read-only guards that run before any DDL in this
+    version so a deployment fails closed with an actionable message.
     """
 
     version: int
     description: str
     columns: tuple[tuple[str, str, str], ...] = field(default_factory=tuple)
     tables: tuple[Table, ...] = field(default_factory=tuple)
+    indexes: tuple[Index, ...] = field(default_factory=tuple)
+    preconditions: tuple[Callable[[Connection], None], ...] = field(default_factory=tuple)
 
 
 MIGRATIONS: tuple[Migration, ...] = (
@@ -71,15 +124,13 @@ MIGRATIONS: tuple[Migration, ...] = (
         "Create the append-only decision audit record table",
         tables=(cast(Table, DecisionAuditRow.__table__),),
     ),
+    Migration(
+        4,
+        "Enforce a single open holder per duty position",
+        indexes=(DUTY_ASSIGNMENT_OPEN_HOLDER_INDEX,),
+        preconditions=(_ensure_single_open_holder,),
+    ),
 )
-
-
-class MigrationSchemaMismatchError(RuntimeError):
-    """An adopted pre-existing table does not match the expected schema.
-
-    Raised before the version is ledgered so a deployment fails closed rather
-    than recording a schema step it did not actually complete.
-    """
 
 
 def _ensure_ledger(engine: Engine) -> None:
@@ -140,6 +191,9 @@ def run_additive_migrations(engine: Engine) -> list[str]:
     Run before Base.metadata.create_all so existing tables are expanded before
     SQLAlchemy attempts to create tenant-leading indexes.  A step that creates a
     table also runs before ``create_all``; ``create_all`` then finds it present.
+    Declared indexes are created only when their table already exists, so a
+    fresh database gets them from the model and an existing one from its
+    forward version.
     """
     _ensure_ledger(engine)
     changed: list[str] = []
@@ -151,6 +205,8 @@ def run_additive_migrations(engine: Engine) -> list[str]:
             ).first()
             if already_applied:
                 continue
+            for precondition in migration.preconditions:
+                precondition(connection)
             changed.extend(_apply_columns(connection, migration.columns))
             for table in migration.tables:
                 existed = inspect(connection).has_table(table.name)
@@ -163,6 +219,18 @@ def run_additive_migrations(engine: Engine) -> list[str]:
                 # adopted table would otherwise keep missing its indexes forever.
                 for index in sorted(table.indexes, key=lambda item: item.name or ""):
                     index.create(connection, checkfirst=True)
+            for index in migration.indexes:
+                index_table = index.table
+                if index_table is None:
+                    continue
+                table_name = index_table.name
+                if not inspect(connection).has_table(table_name):
+                    continue
+                present = {item["name"] for item in inspect(connection).get_indexes(table_name)}
+                if index.name in present:
+                    continue
+                index.create(connection, checkfirst=True)
+                changed.append(f"index {index.name}")
             connection.execute(
                 cast(Table, SchemaMigrationRow.__table__).insert().values(
                     version=migration.version,

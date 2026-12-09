@@ -17,10 +17,17 @@ from ....application.dto.decision_audit import DecisionAuditRecord
 from ....application.ports.persistence import PersistenceError, TaskQuery
 from ....calendar.entities import CalendarEventRecord
 from ....domain.settings.entities import Category, OperatorSettings
+from ....domain.shared.errors import ConflictError
 from ....domain.squadron.entities import Membership, Squadron
 from ....domain.squadron.enums import MembershipStatus
 from ....domain.squadron.roster import RosterDutyPosition, RosterMember, RosterTeam, SquadronRoster
-from ....domain.squadron.teams import DutyPosition, DutyPositionAssignment, Team, TeamMembership
+from ....domain.squadron.teams import (
+    OVERLAPPING_ASSIGNMENT,
+    DutyPosition,
+    DutyPositionAssignment,
+    Team,
+    TeamMembership,
+)
 from ....domain.tasks.entities import RecurrenceRule, Task
 from ....domain.tasks.enums import TaskStatus
 from ....domain.tasks.value_objects import category_key
@@ -561,6 +568,24 @@ class SqlAlchemySquadronRepository:
         return position
 
     def save_assignment(self, assignment: DutyPositionAssignment, *, squadron_id: str) -> DutyPositionAssignment:
+        # Half-open overlap check across every row of the position, not only open
+        # ones, so a closed interval overlapping an open holder is still rejected.
+        overlap = select(DutyPositionAssignmentRow.id).where(
+            DutyPositionAssignmentRow.squadron_id == squadron_id,
+            DutyPositionAssignmentRow.duty_position_id == assignment.duty_position_id,
+            DutyPositionAssignmentRow.id != assignment.id,
+            or_(
+                DutyPositionAssignmentRow.ended_at.is_(None),
+                DutyPositionAssignmentRow.ended_at > assignment.started_at,
+            ),
+        )
+        if assignment.ended_at is not None:
+            overlap = overlap.where(DutyPositionAssignmentRow.started_at < assignment.ended_at)
+        if self._session.execute(overlap).first() is not None:
+            raise ConflictError(
+                "Duty position already has a holder covering this interval",
+                code=OVERLAPPING_ASSIGNMENT,
+            )
         try:
             self._session.merge(duty_position_assignment_to_row(assignment, squadron_id=squadron_id))
             self._session.flush()

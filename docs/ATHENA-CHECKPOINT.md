@@ -5,15 +5,81 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U38 block is current**; every block
-   below it is history. `main` (`e30fdef`) carries the checkpoint only up to
-   **U36** (PR #185 merged the U33–U36 blocks in U37). **U37 and U38 both live
-   only on PR #186** (`athena/checkpoint-u37`) until it merges — if you are
-   reading this on `main`, PR #186 has merged. PR #181 carries a longer U30
-   narrative and is owner-escalated; it is not required reading for recovery.
+1. Read this checkpoint completely. The **U39 block is current**; every block
+   below it is history. `main` (`a511956`, merge of PR #187) carries the
+   checkpoint only up to **U36**. **U37, U38, and U39 all live only on PR #186**
+   (`athena/checkpoint-u37`) until it merges — if you are reading this on `main`,
+   PR #186 has merged. PR #181 carries a longer U30 narrative and is
+   owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U39 — 2026-12-09T11:20Z, local 04:20 MST)
+
+> **Writer note.** Additive. Records the U39 reconciliation and the #180 gate
+> cycle. **#180 is merged** (PR #187) under the nine-condition gate with
+> independent APOLLO and THEMIS evidence. Nothing else was merged. This block
+> lives on PR #186 (`athena/checkpoint-u37`); #186 itself remains unmerged and
+> owner-escalated.
+
+### State
+
+- **Timestamp:** 2026-12-09T11:20Z (local 04:20 MST). **`main` SHA:**
+  `a511956538084679dedc46dfbb41c6e7a8722f90` (merge commit of PR #187).
+- **Active run:** ATHENA scheduled run 2026-12-09T04:01 local, unit U39.
+  **Active branch/PR:** this checkpoint PR — #186 (`athena/checkpoint-u37`).
+- **Concurrency:** one ATHENA coordinator run in this slot. Two independent
+  review conversations were spawned on the local agent-server for this unit
+  (APOLLO `ece683a4-…`, THEMIS `a5946106-…`); both finished and posted to #187.
+
+### Completed this unit — Issue #180 / PR #187 (MERGED)
+
+- **Issue #180** closed. **PR #187** merged 2026-12-09T11:17:09Z as merge commit
+  `a511956538084679dedc46dfbb41c6e7a8722f90`; head branch deleted.
+- Reviewed head SHA: `f4fad68838b98e46951d374fb09c148d64c21852`.
+- Files: `backend/tests/architecture/test_quality_gate.py` (structural YAML guard
+  + stale-probe sweep), new `backend/.gitignore`, `AI-DECISIONS.md` D-042. No
+  `app/` code, no workflow change.
+- **CI:** "Backend tests and quality" success for the exact head SHA; post-merge
+  CI on `main` @ `a511956` success (run 48289825664).
+- **APOLLO:** `VERIFIED` for `f4fad68…` — all five acceptance criteria mapped to
+  reproducible evidence (498 pytest, bare mypy 168 files, ruff clean, guard
+  probes). Mapped to `ACCEPT`.
+- **THEMIS:** `APPROVE_WITH_NOTES` for `f4fad68…` — LOW/NOTE only, no blocking
+  finding or required change.
+- **Gate:** all nine conditions satisfied at merge; repository-approved method
+  (merge commit) used; branch protections untouched.
+- **Follow-up:** issue #188 created for the non-blocking THEMIS LOW notes
+  (comment/continuation parsing, undeclared `pyyaml`, literal `run: |` test,
+  try/finally cleanup, sweep scope).
+
+### Open / escalated (unchanged, live-reconciled)
+
+- **PR #186** (this checkpoint PR, docs-only) — head `97b6aaf…`; carries U37/U38
+  plus this U39 block. **Not merged; owner-escalated** (long review history).
+  Requires APOLLO + THEMIS for its current head SHA before any merge.
+- **PR #184** (#173 decision audit) — gated on condition 3 (APOLLO
+  `VERIFIED_WITH_GAPS`); owner escalation from 09:53Z unanswered; not merged.
+- **PR #181** — conflicting; owner-escalated; no action.
+- **PR #171** (#157) — open, mergeable; #157 closes only with it.
+- **Issues #178, #182** — open, no owner reply. **Issue #188** — new, non-blocking
+  hardening follow-up from #187.
+
+### Next safe action
+
+- Do **not** merge #186 this cycle (docs-only; needs fresh APOLLO + THEMIS on its
+  current head SHA). Next eligible backlog item: triage #188 (non-blocking
+  hardening) only if no higher-priority open item is ready; otherwise continue
+  the #173/#184 owner-gated thread only on an owner decision. Reconcile live
+  state first; live state wins.
+
+### Workspace assumptions
+
+- Local checkout: repo at `.../automation-runs/7bf2d3f8-…/str-ready-room`, now on
+  `athena/checkpoint-u37`; `main` synced to `a511956`.
+- Local agent-server at `http://127.0.0.1:18000`; `GITHUB_TOKEN` available via
+  `/api/settings/secrets/GITHUB_TOKEN` for delegated review conversations.
 
 ## Current checkpoint (U38 — 2026-12-09T10:35Z, revised 11:05Z, local 04:05 MST)
 

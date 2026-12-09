@@ -21,15 +21,16 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > rather than the state, so this block records only current state, the unit
 > performed, and the next safe action.
 
-- **Timestamp:** 2026-12-09T08:05Z (local 01:05 MST). Automation run
-  `7e44aa90-61ba-4bd2-80e0-ff1ce3db9134`
-  ("🏛️ATHENA Wingman Automation — 2026-12-09 08:01:16 UTC").
+- **Timestamp:** 2026-12-09T08:05Z (local 01:05 MST). Coordinator conversation
+  `7e44aa90-61ba-4bd2-80e0-ff1ce3db9134`, titled "🏛️ATHENA Wingman Automation —
+  2026-12-09 08:01:16 UTC". That value is the **conversation id**, not the
+  automation run id; read the run id from the automation API.
 - **`main` SHA:** `9d98e2a2bb304c34604488bffc097555d69a4829` (PR #168 merged).
 - **Workspace:** this run used its own isolated checkout
   `automation-runs/50a04c71-…/str-ready-room`, not the shared
-  `athena-durable` checkout. Prefer a fresh isolated checkout per run; the
-  shared one is where the U30 run observed the checkpoint changing underneath
-  it (see Issue #182).
+  `athena-durable` checkout. Prefer a fresh isolated checkout per run;
+  conversation `2b4d9b9c-f41d-4152-9f48-5167545a7c0b` (the 07:01Z run) observed
+  the shared checkpoint changing underneath it (Issue #182).
 
 ### What U31 did
 
@@ -38,14 +39,16 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    `MERGEABLE`/`CLEAN`, owner-escalated — do not merge, do not amend its prose)
    and **#171** (`athena/issue-157-execution-log-index`, refused on
    `VERIFIED_WITH_GAPS`). Open issues: #182, #180, #179, #178, #177, #173, #157
-   plus the blocked WINGMAN set.
+   plus the open WINGMAN coordination issues.
 2. **Concurrency check (Issue #182).** `GET /api/conversations/search` on
    `http://127.0.0.1:18000` showed exactly one running ATHENA conversation —
-   this run. Prior ATHENA runs `a6b868f6` (06:31Z) and `a4261d29` (07:31Z) are
-   both `finished`. **No competing writer at 08:01Z.** The overlap defect is
-   real but did not recur in this slot.
-3. **Checked for owner responses.** #178 and #182 have **no owner reply**
-   (last comment on each is the ATHENA escalation). Both decisions remain open.
+   this run. Prior ATHENA conversations `a6b868f6` (06:31Z), `2b4d9b9c`
+   (07:01Z) and `a4261d29` (07:31Z) are all `finished`. **No competing writer at
+   08:01Z.** The overlap defect is real but did not recur in this slot.
+3. **Checked for owner responses.** Neither issue has an owner reply. #178
+   carries exactly one comment, the ATHENA escalation
+   (`2026-12-09T06:34:56Z`); #182 has **no comments** — its ATHENA options
+   A/B/C/D are in the issue body. Both decisions remain open.
 4. **Selected the eligible work.** With #178 (gate adapter) and #182 (run
    control) owner-gated and #179/#177 governance-adjacent, the highest-value
    gate-independent item is **Issue #173** (decision audit: persist chosen
@@ -85,7 +88,8 @@ required for any merge.
   #178 (adapter carve-out; owner options A/B/C/D; C recommended), #179 (gate
   hardening — held pending #178), #177 (skill porting — governance-adjacent,
   owner-approved scope only), #180 (`P3-low` quality-gate polish), #157 (closes
-  only with #171), blocked WINGMAN set (#121/#123/#124/#125/#126/#127/#128 etc.).
+  only with #171), open WINGMAN coordination issues #121/#123/#124 (P0, not
+  labelled `blocked`), and the `blocked` WINGMAN set #125/#126/#127/#128.
 
 ### Decisions and authoritative sources
 
@@ -131,14 +135,14 @@ required for any merge.
 ```bash
 cd <fresh isolated checkout of anotherhale/str-ready-room>
 git fetch origin --prune && git rev-parse origin/main     # expect 9d98e2a2… unless newer
-gh pr list --repo anotherhale/str-ready-room --state open  # expect #181, #171, + #173 when opened
+gh pr list --repo anotherhale/str-ready-room --state open  # expect #181, #171, #183
 gh pr view 181 --repo anotherhale/str-ready-room --json headRefOid,mergeStateStatus
 gh issue view 182 --repo anotherhale/str-ready-room
 ```
 
 ---
 
-## Historical checkpoint (U29 — 2026-12-09T06:45Z, local 23:45 MST)
+## Current checkpoint (U29 — 2026-12-09T06:45Z, local 23:45 MST)
 
 > **Writer note.** Additive; supersedes nothing. Read U29, then U28, then U27.
 > U29 records the PR #171 gate refusal on a canonical `VERIFIED_WITH_GAPS`

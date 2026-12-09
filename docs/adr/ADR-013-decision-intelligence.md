@@ -158,9 +158,12 @@ live tests before this ADR's Phase 4 is marked complete.
 ### 9. Durable decision audit (Issue #166)
 
 Provenance is returned on the decision result and API response, and every
-completed evaluation — including abstentions and provider timeouts/errors — is
-submitted for append to a durable, squadron-scoped audit store; a failed append
-is reported as `audit.persisted = false` and is never claimed as durable. The
+completed provider evaluation — including abstentions and provider
+timeouts/errors — is submitted for append to a durable, squadron-scoped audit
+store; a failed append is reported as `audit.persisted = false` and is never
+claimed as durable. The one case with no audit attempt is the disabled or
+unconfigured provider (`provider_name == "none"`): no provider evaluation
+occurred, so there is nothing to record. The
 record is built from the same bounded `DecisionProvenance`, so it never contains
 raw context, secrets, prompts, or a principal identifier. Provenance remains
 evidence and never an authority input.

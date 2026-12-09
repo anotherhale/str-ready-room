@@ -97,6 +97,24 @@ def test_preexisting_audit_table_is_adopted_without_losing_rows(database_url) ->
     assert rows == [("audit-1", "sq-1")]
 
 
+def test_adopting_a_preexisting_table_restores_its_missing_indexes(database_url) -> None:
+    engine = create_engine(database_url)
+    DecisionAuditRow.__table__.create(engine, checkfirst=True)
+    with engine.begin() as connection:
+        for index in DecisionAuditRow.__table__.indexes:
+            connection.execute(text(f"DROP INDEX {index.name}"))
+    assert inspect(engine).get_indexes("decision_audit_records") == []
+
+    changed = run_additive_migrations(engine)
+
+    assert "table decision_audit_records" not in changed
+    names = {item["name"] for item in inspect(engine).get_indexes("decision_audit_records")}
+    assert {
+        "ix_decision_audit_squadron_recorded",
+        "ix_decision_audit_squadron_type",
+    } <= names
+
+
 def test_migration_ledger_records_each_step_once(database_url) -> None:
     engine = create_engine(database_url)
     run_additive_migrations(engine)

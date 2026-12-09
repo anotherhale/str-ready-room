@@ -95,7 +95,8 @@ class DecisionAuditService:
                 if attempt < AUDIT_WRITE_ATTEMPTS:
                     logger.warning(
                         "decision audit append failed; retrying once: "
-                        "decision_type=%s correlation_id=%s",
+                        "failure_code=%s decision_type=%s correlation_id=%s",
+                        AUDIT_FAILURE_PERSISTENCE,
                         evaluation.request_kind.value,
                         evaluation.correlation_id,
                     )

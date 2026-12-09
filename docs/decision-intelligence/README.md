@@ -20,7 +20,7 @@ deferred.
 | Application | `app/application/dto/decisioning.py` | `DecisionPolicy`, `DecisionEvaluation`, `DecisionProvenance` |
 | Application | `app/application/services/decision_service.py` | Disabled/unsupported handling, provider call, validation, confidence gate, timing |
 | Application | `app/application/services/jev_decisions.py` | First use case: authorized intent routing + deterministic fallback |
-| Application | `app/application/services/decision_audit.py` | Append one audit record per completed evaluation; authorized, tenant-scoped reads |
+| Application | `app/application/services/decision_audit.py` | Append one audit record per completed provider evaluation; authorized, tenant-scoped reads |
 | Application | `app/application/dto/decision_audit.py` | `DecisionAuditRecord`, `AuditWriteResult`, bounded failure codes |
 | Application | `app/application/ports/decision_audit.py` | `DecisionAuditPort` (append + scoped reads) |
 | Infrastructure | `app/decisioning/providers/{base,fake,registry}.py` | Deterministic offline adapter and registry |
@@ -72,9 +72,12 @@ configured). A failed audit never changes the decision.
 
 ## Durable audit
 
-Every completed evaluation — accepted decisions, abstentions, and provider
-timeouts/errors — is submitted for append to an immutable, squadron-scoped
-`decision_audit_records` row. A write that cannot be persisted is reported as
+Every completed provider evaluation — accepted decisions, abstentions, and
+provider timeouts/errors — is submitted for append to an immutable,
+squadron-scoped `decision_audit_records` row. The one case with no attempt is a
+disabled or unconfigured provider (`provider_name == "none"`): no provider
+evaluation occurred, so there is nothing to record and `routing.audit` is
+`null`. A write that cannot be persisted is reported as
 `audit.persisted = false`, never claimed as durably audited. The record wraps
 the already-bounded
 `DecisionProvenance`; it stores no question text, raw context value, withheld
@@ -120,12 +123,14 @@ Adapters may be invoked from a worker thread and must be thread-safe.
 - The `fake` provider is deterministic and useful for tests and local demos; it
   is not an analyser and its confidence is a fixed input.
 - There is no evaluation harness or calibration data yet.
-- Provenance is append-only evidence: each completed evaluation is submitted
-  for append to the audit store and read back through
-  `GET /api/jev/decisions/audit`. A write that cannot be persisted is reported
-  as `audit.persisted = false`; it is never claimed as durable. The store is
-  evidence only and never an authorization input. There is no retention job or
-  cryptographic ledger; both are explicit non-goals for this release.
+- Provenance is append-only evidence: each completed provider evaluation is
+  submitted for append to the audit store and read back through
+  `GET /api/jev/decisions/audit`. A disabled or unconfigured provider performs
+  no evaluation, so nothing is attempted. A write that cannot be persisted is
+  reported as `audit.persisted = false`; it is never claimed as durable. The
+  store is evidence only and never an authorization input. There is no
+  retention job or cryptographic ledger; both are explicit non-goals for this
+  release.
 - TypeSafe JEV is **not implemented**. The authoritative service contract,
   authentication, and integration mechanism are unverified. Do not invent an
   OpenAI-compatible endpoint for it.

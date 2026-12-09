@@ -116,6 +116,10 @@ def run_additive_migrations(engine: Engine) -> list[str]:
                 table.create(connection, checkfirst=True)
                 if not existed:
                     changed.append(f"table {table.name}")
+                # `checkfirst` skips the whole create when the table exists, so an
+                # adopted table would otherwise keep missing its indexes forever.
+                for index in sorted(table.indexes, key=lambda item: item.name or ""):
+                    index.create(connection, checkfirst=True)
             connection.execute(
                 cast(Table, SchemaMigrationRow.__table__).insert().values(
                     version=migration.version,

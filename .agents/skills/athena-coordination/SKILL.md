@@ -288,3 +288,11 @@ ARGUS should detect repeated failures, stalled branches, duplicate work, stuck a
 For each completed unit, report task/issue, objective, specialist, branch/PR/commit, files/contracts changed, validation actually performed, APOLLO evidence, THEMIS verdict and reviewed SHA, merge/post-merge evidence if applicable, risks/blockers, checkpoint, and next eligible task.
 
 Do not report activity as progress without a verifiable artifact or state change.
+
+## ZEUS adjudication integration
+
+Consult `../zeus-adjudication/SKILL.md` whenever a decision involves material architecture, project direction or priority conflicts, disputed issue/PR disposition, cross-agent disagreement, competing interpretations of governing documents, or a decision whose consequences span multiple workstreams. ZEUS is the final adjudicator only within authority explicitly delegated by the repository owner and governing policy.
+
+Provide ZEUS with the current authoritative artifacts, exact PR/commit references, relevant specialist positions, evidence, options, and consequences. Invoke only the specialists relevant to the question; do not require a full-Pantheon review for routine decisions. Record material ZEUS adjudications in the repository's durable decision mechanism and execute the resulting direction through bounded tasks.
+
+ATHENA remains responsible for coordination, delegation, integration, checkpointing, and any authorized merge execution. ZEUS does not replace ATHENA or override owner-reserved decisions. THEMIS remains independent/read-only and APOLLO retains independent verification; their verdicts and exact-SHA gates cannot be waived, rewritten, or self-issued by ZEUS. If authority is ambiguous or the decision is reserved, stop that action and escalate to the designated human while continuing independent work.

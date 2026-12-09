@@ -5,18 +5,84 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U48 block is current**; every block
+1. Read this checkpoint completely. The **U49 block is current**; every block
    below it is history. This PR carries the **corrected U46 block**, the **U47
-   block**, and the new **U48 block**; on merge, `main` carries the checkpoint
-   through **U48**. At run start `main` was `ef26908` (merge of PR #195), carrying
+   block**, the **U48 block**, and the new **U49 block**; on merge, `main`
+   carries the checkpoint through **U49**. At run start `main` was `ef26908` (merge of PR #195), carrying
    through **U45** only — the original U46 checkpoint PR #196 was **not merged**
    and is now **closed as superseded** (see U47, "Superseded PR #196"). PR #181
    carries a longer U30 narrative and is owner-escalated; it is not required
    reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the U48 block's "Exact next safe action". Do not restart
+4. Continue from the U49 block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U49 — 2026-12-09T17:47Z)
+
+> **Writer note.** Additive, newest block. Records the U49 run: a continuation of
+> this same checkpoint PR. It collected fresh independent reviews of the U48 head,
+> found both non-accepting on the same single `[MEDIUM]`, applied that fix plus the
+> LOW/NOTE items, filed the previously untracked README residue as #199, and hands
+> off for fresh reviews of the new SHA. No code, CI, workflow, gate, or authority
+> change.
+
+### State
+
+- **`main` at run start:** `ef2690897b6b9f25793a660cac7f65a24981d958` (unchanged
+  from U47/U48). Remote branches: `main` and `athena/checkpoint-u47` only — no
+  competing ATHENA writer observed.
+- **U48 head `fb132b509204db735ef71cac7fc4a8365a3e39c0` reviews — both
+  non-accepting, both superseded by the commit this block ships with:**
+  - APOLLO — **`VERIFIED_WITH_GAPS`**: one `[MEDIUM]`, the unscoped U46
+    owner-gated "the *only* remaining part of #177" claim. Under the adapter,
+    `VERIFIED_WITH_GAPS` is **never** acceptance.
+  - THEMIS — **`APPROVE_WITH_NOTES`**: the same `[MEDIUM]` as its one blocking
+    required change, plus two `[LOW]` (#171 mislabelled owner-gated; the U45
+    historical bullet keeps the unscoped claim) and one `[NOTE]` ("both
+    next-steps lists" ambiguous).
+  - The two reviewers reached the finding independently; neither relied on the
+    other's verdict.
+- **Required changes applied this run** (this changes the SHA, so both prior
+  verdicts do **not** carry forward):
+  1. U46 owner-gated `#177` bullet scoped — "within #177's skill-port scope this
+     is the *only* remaining part, and … the only *owner-gated* remainder" — with
+     an inline `*(Corrected in U49 …)*` note pointing at the recorded README
+     residue.
+  2. U45 historical bullet now carries a `*(Superseded in U48/U49 …)*` note.
+  3. `#171` reclassified as **gate-blocked**, not owner-gated, in the U48 State
+     line and in both next-step lists.
+  4. U48's "both next-steps lists" now names them explicitly (U46 and U45).
+  5. The catalog README residue is **filed as #199** (`documentation`, `ready`,
+     `P2-normal`) with scope, acceptance criteria, and validation; the U46 Issue
+     paragraph and both next-step lists now point at #199 instead of "untracked".
+- **Open PRs:** #198 (this checkpoint PR), #197 (owner-authored, untouched by this
+  run), #184/#181 (owner-gated), #171 (gate-blocked).
+- **Open issues added this run:** #199.
+
+### Exact next safe action
+
+1. Confirm this PR's head SHA (it changed from `fb132b5…`).
+2. Obtain **fresh** independent APOLLO + THEMIS for the new SHA.
+3. Run the nine-condition gate; merge only if all nine pass. The change is
+   docs-only, so 0 check runs is expected — re-record the path-filter exemption on
+   the PR for the new SHA.
+4. After merge, verify the merge commit and the resulting `main`, verify
+   post-merge CI, then update the next checkpoint block.
+5. Then take the highest-priority non-gated item: #113 (B-001 ADR-001 Q1–Q7),
+   #104 (user-profile timezone), #21 (squadron/team/duty-position repositories;
+   dependency #20 is CLOSED), #199 (catalog README residue), or #101/#100/#99.
+
+### Blockers and risks
+
+- **Review-cycle cost.** Every docs fix changes the SHA and forces two fresh
+  independent reviews; this checkpoint PR has now run three rounds (U47 → U48 →
+  U49) on wording alone. Merge on `APPROVE_WITH_NOTES` only when no blocking
+  required change remains; never on an unresolved `[MEDIUM]`, and never on
+  `VERIFIED_WITH_GAPS`.
+- **Owner holds unchanged:** #178, #179, #173/#184, #182, #191, #188, and the
+  historical WINGMAN line. #177 is CLOSED with its owner-gated remainder under
+  #178 and its non-owner-gated residue under #199.
 
 ## Current checkpoint (U48 — 2026-12-09T17:27Z)
 
@@ -30,7 +96,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 - **`main` at run start:** `ef2690897b6b9f25793a660cac7f65a24981d958` (unchanged
   from U47). Open PRs: #198 (this checkpoint PR), #197 (owner-authored, untouched
-  by this run), and owner-gated #184/#181/#171.
+  by this run), owner-gated #184/#181, and gate-blocked #171.
 - **PR #198 gate attempt on head `2c1ce9b57c0dfeba38b81cbcab433d78e0981c97`:**
   - APOLLO — **`VERIFIED`** (comment `7559816813`), full 40-char SHA, 0 gaps.
   - THEMIS — **`APPROVE_WITH_NOTES`** (comment `7559826755`) with **two
@@ -43,7 +109,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
      only #196/#197).
   2. The #177 "only remainder" claim is scoped to #177's skill-port work, and the
      untracked `.agents/skills/orynth-pantheon/README.md` residue is now recorded
-     (U46 block and both next-steps lists).
+     (U46 block and the U46 and U45 next-step lists).
   - Both `[LOW]` items also addressed: the #196-closed/branch-deleted note and the
     "latest five runs success, one older cancelled" wording.
 - **PR #196:** closed as superseded; branch `athena/checkpoint-u46` deleted.
@@ -219,7 +285,8 @@ merged only if both independent verdicts are clean for the exact head.
   (`themis-independent-pr-review/SKILL.md:150`, tracked by #178). A separate
   residue outside that scope is untracked: `.agents/skills/orynth-pantheon/README.md`
   still asserts Orynth/IEC/v0.1 framing (lines 30–37) and PR #194 did not touch
-  it; no open issue tracks it. This run did not touch any of it. *(Corrected in
+  it; **tracked by #199** (filed in U49; it was untracked when this block was
+  written). This run did not touch any of it. *(Corrected in
   U47: the original text said #177 was "still `OPEN`", which was already false
   when written. Corrected in U48 per THEMIS finding: the "only remainder" claim
   is scoped to the skill-port work and the catalog README residue is now
@@ -264,9 +331,13 @@ history does not lose the holds:
 - **#178** — authority-surface carve-out for the coordinator's own merge
   authority; **#179** waits on it.
 - **#177 merge-authority line** — `themis-independent-pr-review/SKILL.md:150`;
-  the *only* remaining part of #177. #177 is **CLOSED** (auto-closed by PR
-  #195's retained link); the owner-gated remainder is tracked by #178. Reopen
-  #177 only if the owner wants it tracked separately.
+  within #177's skill-port scope this is the *only* remaining part, and it is the
+  only *owner-gated* remainder. #177 is **CLOSED** (auto-closed by PR #195's
+  retained link); this remainder is tracked by #178. Reopen #177 only if the
+  owner wants it tracked separately. *(Corrected in U49: the absolute "only
+  remaining part of #177" wording is scoped here, matching the Issue paragraph
+  above and the separately recorded untracked
+  `.agents/skills/orynth-pantheon/README.md` residue.)*
 - **Stale checkpoint pointers** — `AGENTS.md:460` and the ATHENA skill still
   point at `athena/checkpoint-init` / PR #168.
 - **#173 / #184** — wait on the owner A/B/C/D decision at `7547139847`
@@ -289,9 +360,10 @@ nine-condition gate.
 Then, with no owner decision available:
 
 1. **Eligible product work:** the highest-priority open item that needs no owner
-   ruling. #184/#181/#171 wait on owner decisions; within #177's skill-port scope
-   its only remainder is the owner-gated merge-authority line, with the
-   `.agents/skills/orynth-pantheon/README.md` residue separately recorded above.
+   ruling. #184/#181 wait on owner decisions and #171 is gate-blocked; within
+   #177's skill-port scope its only remainder is the owner-gated merge-authority
+   line, with the `.agents/skills/orynth-pantheon/README.md` residue tracked by
+   #199.
    Candidates to scope via METIS, after
    checking each against the owner-gated list above: **#113** (B-001 ADR-001
    Q1–Q7 confirmation), **#104** (user profile timezone), **#21**
@@ -414,7 +486,9 @@ history does not lose the holds:
 - **#178** — authority-surface carve-out for the coordinator's own merge
   authority; **#179** waits on it.
 - **#177 merge-authority line** — `themis-independent-pr-review/SKILL.md:150`;
-  the *only* remaining part of #177, so #177 stays open.
+  the *only* remaining part of #177, so #177 stays open. *(Superseded in U48/U49:
+  #177 is now CLOSED, and the "only" wording is scoped — see the U46 owner-gated
+  bullet and the corrected U46 Issue paragraph.)*
 - **Stale checkpoint pointers** — `AGENTS.md:460` and the ATHENA skill still
   point at `athena/checkpoint-init` / PR #168.
 - **#173 / #184** — wait on the owner A/B/C/D decision at `7547139847`
@@ -436,9 +510,10 @@ fresh independent APOLLO + THEMIS for its head SHA, then the nine-condition gate
 Then, with no owner decision available:
 
 1. **Eligible product work:** the highest-priority open item that needs no owner
-   ruling. #184/#181/#171 wait on owner decisions; within #177's skill-port scope
-   its only remainder is the owner-gated merge-authority line, with the
-   `.agents/skills/orynth-pantheon/README.md` residue separately recorded above.
+   ruling. #184/#181 wait on owner decisions and #171 is gate-blocked; within
+   #177's skill-port scope its only remainder is the owner-gated merge-authority
+   line, with the `.agents/skills/orynth-pantheon/README.md` residue tracked by
+   #199.
    Candidates to scope via METIS, after
    checking each against the U42 owner-gated list: **#113** (B-001 ADR-001
    Q1–Q7 confirmation), **#104** (user profile timezone), **#21**

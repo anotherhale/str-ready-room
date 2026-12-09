@@ -7,7 +7,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. The **U36 block is current**; every block
    below it is history. U33–U36 live on PR #185 (`athena/checkpoint-u32`) until it
-   merges; `main` still carries U32. PR #181 carries a longer U30 narrative and is
+   merges; `main` still carries U31 (U32 lives only on this branch). PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.

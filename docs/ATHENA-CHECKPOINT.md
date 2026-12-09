@@ -5,13 +5,90 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. This file is canonical on `main` (merged in
-   PR #168). The **U31 block is current**; every block below it is history.
-   PR #181 carries a longer U30 narrative and is owner-escalated; it is not
-   required reading for recovery.
+1. Read this checkpoint completely. This file is canonical on `main`. The **U32
+   block is current**; every block below it is history. PR #181 carries a longer
+   U30 narrative and is owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+
+## Current checkpoint (U32 — 2026-12-09T08:26Z, local 01:26 MST)
+
+> **Writer note.** Additive and short by design. Records the merge of PR #183 and
+> the handoff to the #173 gate review.
+
+### State
+
+- **Timestamp:** 2026-12-09T08:26Z (local 01:26 MST).
+- **`main` SHA:** `492f7da91c234b28e13d8259d3b2b295a3109ff2` — the merge commit of
+  PR #183. U31 is now canonical on `main`.
+- **Open PRs:** **#184** (#173 decision audit; head
+  `eb71d3b804fbf043b0f01fa24bd6e92cabab0161`; `Backend tests and quality` passing
+  in 56 s) and **#181** (owner-escalated U30 checkpoint; do not merge or amend
+  its prose). #171 remains open and refused on `VERIFIED_WITH_GAPS`; it is not
+  required reading.
+- **Open issues unchanged:** #182 and #178 await owner decisions (no owner reply
+  as of this run); #179/#177 stay held behind #178; #173 stays open until #184 is
+  merged and verified; #157 closes only with #171.
+
+### What U32 did
+
+1. **Closed the U31 gate.** PR #183 was refused in cycle 1 (APOLLO
+   `VERIFIED_WITH_GAPS`, THEMIS `APPROVE_WITH_NOTES`). Five distinct defects were
+   verified against live state and corrected in commit `a841232`; APOLLO's two
+   gaps and THEMIS's four findings overlapped on the #182 comment claim. That
+   commit voided both cycle-1 verdicts, so fresh reviews were obtained.
+2. **Merged #183 under the full nine-condition gate** at head
+   `a8412329511137dcee65d5ac9ed90969fd148b90`:
+   - APOLLO `VERIFIED`, same SHA, "Gaps: None" → `ACCEPT`.
+   - THEMIS `APPROVE_WITH_NOTES`, same SHA, all four prior findings `[FIXED]`,
+     notes explicitly "non-blocking, no unmet conditions".
+   - Required-check exemption recorded on the PR: the only workflow,
+     `backend-ci.yml`, is path-filtered to `backend/**` and itself, so a
+     `docs/**`-only change triggers no job.
+   - `MERGEABLE` / `CLEAN` / not draft; no branch protection on `main`; no
+     review threads; no owner hold on #183.
+   - Merge commit `492f7da9…`; head branch auto-deleted.
+3. **Verified post-merge.** `main` is `492f7da9…`. No workflow run was created
+   for it, which is the expected path-filter result, not a missing run. No
+   post-merge regression.
+
+### Decisions and authoritative sources
+
+- Cycle-1 verdicts were void, not downgraded: a head change invalidates both
+  reviews (`athena-coordination` skill, review-validity rule). Re-review was
+  obtained rather than reasoning about whether the gaps were "minor".
+- `VERIFIED_WITH_GAPS` was treated as non-acceptance and drove the fix cycle, not
+  an override.
+- No gate, authority, CI, or branch-protection text was changed by this work.
+
+### Exact next safe action
+
+1. Read `.agents/skills/athena-coordination/SKILL.md` and `AGENTS.md` first.
+2. Verify `main` is `492f7da9…` and PR #183 is `MERGED`.
+3. Gate **PR #184** (#173, `backend/**` change → the full required-check set
+   applies; a passing run for the exact head SHA is mandatory):
+   a. Confirm `Backend tests and quality` passes for head `eb71d3b8…`, or a newer
+      head if HEPHAESTUS amended it. An absent run fails closed.
+   b. Confirm the change matches #173's acceptance criteria: closed-set
+      `chosen_value` (never free text), nullable `chosen_value`/`score` where
+      NULL ≠ 0.0, `DECIDED ⇔ chosen_value set` enforced in the domain
+      constructor, forward-only migration v4, tenant-scoped append-only audit,
+      and no sensitive data stored.
+   c. Dispatch **fresh, independent** APOLLO and THEMIS reviews bound to the
+      exact head SHA. Do not reuse any verdict from this run.
+   d. Merge only if all nine gate conditions hold for that SHA.
+4. Do not implement #179/#177 before the owner answers #178. Do not touch #181.
+   Keep #171 unmerged.
+5. On any failure or ambiguity, stop and record it; keep the branch.
+
+### Workspace assumptions
+
+- Reviews must run in their own clone. In this run one reviewer ran
+  `git checkout <sha>` inside the coordinator's checkout and detached its HEAD;
+  it was recovered by `git checkout <branch> && git reset --hard <commit>`. Give
+  each reviewer an explicit clone path and forbid checkout outside it.
 
 
 ## Current checkpoint (U31 — 2026-12-09T08:05Z, local 01:05 MST)

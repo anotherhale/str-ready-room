@@ -25,9 +25,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   PR #183. U31 is now canonical on `main`.
 - **Open PRs:** **#184** (#173 decision audit; head
   `eb71d3b804fbf043b0f01fa24bd6e92cabab0161`; `Backend tests and quality` passing
-  in 56 s) and **#181** (owner-escalated U30 checkpoint; do not merge or amend
-  its prose). #171 remains open and refused on `VERIFIED_WITH_GAPS`; it is not
-  required reading.
+  in 56 s), **#185** (this block's own checkpoint PR, open until merged), and
+  **#181** (owner-escalated U30 checkpoint; do not merge or amend its prose).
+  #171 remains open and refused on `VERIFIED_WITH_GAPS`; it is not required
+  reading.
 - **Open issues unchanged:** #182 and #178 await owner decisions (no owner reply
   as of this run); #179/#177 stay held behind #178; #173 stays open until #184 is
   merged and verified; #157 closes only with #171.

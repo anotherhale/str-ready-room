@@ -7,10 +7,192 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U27 block is current**; every block below it is history.
+   anything else. The **U28 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+
+## Current checkpoint (U28 — 2026-12-09T06:15Z, local 23:15 MST)
+
+> **Writer note.** Additive; supersedes nothing. Read U28, then U27, then U26.
+> U28 does not correct any prior fact. It records the merge of PR #176, the
+> closure of Issue #174, and the reason PR #171 was **not** merged this run.
+> All U23/U24 hazards still apply: work from
+> `~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room`, never
+> from `automation-runs/`; write multi-line GitHub bodies with the file editor
+> plus `--body-file` — a heredoc whose body contains `|` table rows corrupted
+> the shell again this run (second occurrence; treat heredocs as unusable for
+> markdown tables).
+>
+> **New U28 hazard: the durable repo is a shallow clone.** `git merge` of
+> `origin/main` into the checkpoint branch failed with "refusing to merge
+> unrelated histories" purely because of the shallow boundary. Fix once with
+> `git fetch --unshallow origin` in the worktree; do not use
+> `--allow-unrelated-histories` to work around it.
+
+- **Timestamp:** 2026-12-09T06:15Z (local 23:15 MST), scheduled automation run.
+- **main SHA:** `0d999dfb3e7a2fcd0e8c8fbd75f2d18fea836aa7` (was `3e0ce2e`).
+- **Active branch / PR:** none open for ATHENA work. PR #168 (this checkpoint)
+  and PR #171 remain open.
+
+### What U28 did
+
+One unit: finish the PR #176 gate, merge it, verify post-merge state, close
+Issue #174, capture the THEMIS follow-ups, and start fresh verification for
+PR #171.
+
+1. **Reconciled live state.** `main` was `3e0ce2e`. PR #176 head
+   `e5d5643a668e71a4eda67c83c99b9f0ef140a2a7`, base `60d3c4a`, `MERGEABLE` /
+   `CLEAN`, `isDraft: false`, zero review threads, one check: Backend CI run
+   `48238003343` success. Open issues included #174 (to close), #179, #178, #177.
+
+2. **Confirmed the required check for the exact head SHA.** Run
+   `48238003343` (event `pull_request`, head `e5d5643`) — all steps success;
+   log lines: `495 passed, 1 warning in 33.63s`, `All checks passed!`,
+   `Success: no issues found in 168 source files` (bare `mypy`, 116 `app` +
+   52 `tests`). Workflow has six steps; the new guard
+   `backend/tests/architecture/test_quality_gate.py` runs inside pytest.
+
+3. **Collected both independent verdicts, both SHA-bound to `e5d5643`.**
+   - APOLLO: **`VERIFIED`** — [comment 2026-12-09T06:07:28Z](https://github.com/anotherhale/str-ready-room/pull/176#issuecomment-3761505442).
+     Fresh clone, 17 numbered commands, AC1–AC5 mapped to evidence, injection
+     probe negative control, two guard mutations (`mypy app` regression and
+     `files = ["app"]`) both turned the guard red, `git status` clean
+     afterwards, explicit non-blocking limitations. No unresolved gap.
+   - THEMIS: **`APPROVE_WITH_NOTES`** — [comment 2026-12-09T06:09:40Z](https://github.com/anotherhale/str-ready-room/pull/176#issuecomment-3761508883).
+     "Blocking merge conditions: **None**." Six LOW notes: line-string CI-step
+     parser, probe directory left behind on SIGKILL, `dict[str, Any]` helper
+     splats, PR wording on casts, global `check_untyped_defs`, missing decision
+     log entry.
+
+4. **Applied the nine-condition gate and merged PR #176.** All nine satisfied
+   (scope #174; CI green on exact head; `VERIFIED` -> `ACCEPT`; `APPROVE_WITH_NOTES`
+   with no blocking conditions; criteria mapped; `MERGEABLE`/`CLEAN`/not draft,
+   no required reviews or checks on `main`; no owner hold; merge commit).
+   Merged via the async merge API with `sha=e5d5643…` pinned:
+   merge commit `0d999dfb3e7a2fcd0e8c8fbd75f2d18fea836aa7`, which is the new
+   `main` SHA. Head branch `athena/issue-174-mypy-test-tree` auto-deleted.
+   Gate record posted:
+   [comment 2026-12-09T06:12:26Z](https://github.com/anotherhale/str-ready-room/pull/176#issuecomment-7542214716).
+
+5. **Verified post-merge.** Backend CI run `48241578203` on `0d999df` —
+   success: `495 passed`, `All checks passed!`, bare `mypy` clean over 168
+   files. No regression on `main`.
+
+6. **Closed Issue #174** with per-criterion evidence
+   ([comment](https://github.com/anotherhale/str-ready-room/issues/174#issuecomment-7542222587)),
+   state `CLOSED` at 2026-12-09T06:12:52Z.
+
+7. **Captured the THEMIS follow-ups as Issue #180** — "Backend quality-gate
+   polish: structural CI-step guard, probe cleanup, decision-log parity
+   (THEMIS notes from #176)", labels `backend`, `P3-low`, with acceptance
+   criteria and a validation command. The notes are follow-ups, not merge
+   conditions, so they did not block #176.
+
+8. **Refused to merge PR #171 — the APOLLO evidence is not in canonical form.**
+   PR #171 head `e5639b8e9dea44d4d372553dd972574e4028e7d5`, base `dd46db92`,
+   `MERGEABLE`/`CLEAN`, not draft. Its two comments (2026-12-09T04:09Z) are
+   both SHA-bound to `e5639b8`: THEMIS `APPROVE_WITH_NOTES` with "No
+   remediation is required to merge", and an APOLLO report titled
+   **"APOLLO verification — PASS"** which does not use the canonical verdict
+   vocabulary (`VERIFIED` / `VERIFIED_WITH_GAPS` / `NOT_VERIFIED` / `BLOCKED`)
+   and omits the required criterion-to-evidence mapping and findings
+   classification. Under §6 of the ATHENA contract an ambiguous or
+   non-canonical verdict is non-acceptance, and ATHENA may not rename or
+   upgrade a verdict. **Merge refused; fresh verification dispatched.**
+
+9. **Dispatched fresh APOLLO verification for PR #171** as an independent
+   conversation: `e2e19ce1-67bb-4db0-9ed0-bf1b1b103d72`, workspace
+   `/tmp/athena-u29-apollo-171`, tools `terminal,file_editor,task_tracker`,
+   status `running`, no `ConversationErrorEvent`. Task ID
+   `ATHENA-U28-APOLLO-171`. Its prompt requires the canonical verdict,
+   the full report structure, the path-filter exemption statement, and a
+   **base-drift check** (scratch merge of `origin/main` at `0d999df` into
+   `e5639b8`, re-run wingman tests and lint, discard the merge) because the PR
+   base `dd46db92` predates #176.
+
+### Validation evidence (U28)
+
+| Check | Result |
+|---|---|
+| `gh pr view 176` head/base/mergeable | `e5d5643…` / `60d3c4a…` / `MERGEABLE`, `CLEAN`, not draft |
+| `gh pr checks 176` | Backend CI success, run `48238003343` |
+| CI log grep | `495 passed`, `All checks passed!`, `Success: no issues found in 168 source files` |
+| Merge API | `merged`; merge commit `0d999df…` = new `main` |
+| `git ls-remote --heads origin athena/issue-174-mypy-test-tree` | empty (auto-deleted) |
+| Post-merge CI `48241578203` on `0d999df` | success (same three log lines) |
+| Issue #174 | `CLOSED` 2026-12-09T06:12:52Z |
+| Issue #180 | created |
+| PR #171 gate | **refused** — non-canonical APOLLO verdict; re-verification dispatched |
+
+### Open state after U28
+
+- **Open PRs:** #171 (`e5639b8`, awaiting canonical APOLLO verification),
+  #168 (this checkpoint PR; head now includes the U28 commit and a merge of
+  `main` at `0d999df`).
+- **Open issues of interest:** #179 (merge-gate hardening — next eligible
+  ATHENA-owned work), #178 (owner-approval carve-out), #180 (quality-gate
+  polish, `P3-low`), #177 (Pantheon skill porting), #173 (decision audit
+  follow-up), #157 (closes with #171).
+- **Blocked:** the WINGMAN `wingman/*` and `blocked`-labelled backlog
+  (#121–#128 and the #77–#104 set) remain blocked on ADR-012 / #123; do not
+  dispatch them.
+
+### Decisions and authoritative sources
+
+- Merged #176 on `VERIFIED` + `APPROVE_WITH_NOTES` (no blocking conditions)
+  under the owner-delegated gate in `AGENTS.md` and
+  `.agents/skills/athena-coordination/SKILL.md`.
+- Refused #171 because "PASS" is not a canonical APOLLO verdict and the report
+  lacks the required structure. Source: ATHENA contract §6 (verdict adapter:
+  never rename, reinterpret, or upgrade; ambiguous evidence is non-acceptance).
+- THEMIS notes on #176 are non-blocking follow-ups, recorded as #180 rather
+  than as merge conditions. Source: THEMIS comment "No remediation is
+  required to merge".
+
+### Blockers, risks, unresolved owner decisions
+
+- **#178 (owner-approval carve-out) is unresolved and directly relevant:**
+  ATHENA merged a PR that changes the CI gate and the quality-gate test suite.
+  #178 proposes that merge-gate / agent-authority / CI changes require explicit
+  owner approval. This merge was within the delegated gate as written
+  (the PR is an ordinary backlog implementation, not a change to the ATHENA
+  contract or to branch protection), but the owner may want to decide #178
+  before further gate-adjacent merges. **Escalate as a decision, not a defect.**
+- PR #171's base (`dd46db92`) is behind `main`; the base-drift check in the
+  dispatched APOLLO prompt covers this. If APOLLO reports behaviour drift, the
+  PR needs a rebase, which invalidates the existing THEMIS verdict too.
+- The durable repo is shallow; unshallowed this run. If a new clone is made,
+  expect the same merge failure.
+
+### Exact next safe action
+
+1. Poll conversation `e2e19ce1-67bb-4db0-9ed0-bf1b1b103d72`
+   (`http://localhost:18000/api/conversations/<id>`) until `execution_status`
+   is `finished`/`idle`/`error`. Read its report on PR #171 and confirm it
+   carries a canonical verdict and the full 40-character SHA `e5639b8…`.
+2. If `VERIFIED` **and** THEMIS's existing `APPROVE_WITH_NOTES` on `e5639b8`
+   still has no blocking condition **and** the path-filter exemption is
+   recorded on the PR **and** the base-drift check passed, merge #171 with
+   `sha` pinned via the async merge API, then verify post-merge CI (a docs/
+   scripts-only change produces no CI run — record the exemption again).
+   If `VERIFIED_WITH_GAPS` or anything ambiguous, do not merge; remediate or
+   re-dispatch.
+3. Then start Issue #179 (merge-gate hardening) with METIS for a bounded plan,
+   unless the owner answers #178 first.
+4. Re-read `main` SHA before acting; re-derive the required-check set from
+   `.github/workflows/`, never from reported runs.
+
+### Recovery verification
+
+```bash
+cd ~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room
+git fetch origin --prune && git rev-parse origin/main   # expect 0d999df…
+gh pr view 171 --json headRefOid,mergeable,mergeStateStatus
+gh issue view 174 --json state                          # expect CLOSED
+gh issue view 180 --json state                          # expect OPEN
+```
 
 
 ## Current checkpoint (U27 — 2026-12-09T05:58Z, local 22:58 MST)

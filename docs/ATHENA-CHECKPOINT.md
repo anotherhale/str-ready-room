@@ -133,6 +133,10 @@ gh pr checks 170                                     # expect pass on ba33fde
 - Python: `/tmp/apollo-u12/.venv/bin/python` (pytest 8.4.2) reused from the
   APOLLO run; `uv` is used for dependencies elsewhere.
 - PostgreSQL container `athena-pg166` at `127.0.0.1:55433` (postgres/pg).
+- ATHENA automation: id `d08f2cc2-60c6-401e-b3f3-d89a58a15df2`, enabled
+  (ACTIVE), cron `*/30 * * * *` America/Denver, timeout 1800 s. One bounded
+  unit per run (target 20-25 min), leaving time for validation, GitHub
+  updates, and this checkpoint.
 - Agent Canvas backend at `http://127.0.0.1:18000`; session key read from
   `~/.openhands/agent-canvas/api-key.txt` (never echoed).
 - Scratch files under `/tmp` are disposable; nothing durable lives there.

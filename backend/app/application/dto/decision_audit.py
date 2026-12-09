@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
+from ...domain.decisioning.decision import DecisionKind, DecisionOutcome
 from ...domain.shared.errors import ValidationError
 from .decisioning import DecisionProvenance
 
@@ -72,6 +73,16 @@ class DecisionAuditRecord:
         squadron_id: str,
         provenance: DecisionProvenance,
     ) -> DecisionAuditRecord:
+        # The forward contract for *new* evidence: a decided choice decision
+        # must name the option it chose, and a decided score decision must
+        # record its score.  The direct constructor stays tolerant so a legacy
+        # (pre-v4) row, which never stored the chosen value, still reads back.
+        kind = DecisionKind(provenance.decision_type)
+        if provenance.outcome == DecisionOutcome.DECIDED.value:
+            if kind.is_choice and provenance.chosen_value is None:
+                raise ValidationError("a decided choice evaluation must record chosen_value")
+            if kind.is_score and provenance.score is None:
+                raise ValidationError("a decided score evaluation must record a score")
         return cls(
             audit_id=audit_id,
             recorded_at=recorded_at,

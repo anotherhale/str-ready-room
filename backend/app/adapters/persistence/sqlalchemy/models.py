@@ -281,6 +281,12 @@ class DecisionAuditRow(Base):
     timeout_seconds: Mapped[float] = mapped_column(Float, nullable=False)
     outcome: Mapped[str] = mapped_column(String(16), nullable=False)
     abstention_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    #: Chosen option id for a choice decision; null for abstentions and for
+    #: legacy (pre-v4) rows.  Nullable so a v3 row adopts the column unchanged.
+    chosen_value: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    #: Provider-reported, uncalibrated score.  Nullable so "no score" is
+    #: distinguishable from a reported 0.0.
+    score: Mapped[float | None] = mapped_column(Float, nullable=True)
     latency_ms: Mapped[float] = mapped_column(Float, nullable=False)
     correlation_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
     excluded_fields: Mapped[str | None] = mapped_column(Text, nullable=True)

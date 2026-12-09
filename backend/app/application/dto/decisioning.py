@@ -24,6 +24,10 @@ DEFAULT_POLICY_VERSION = "1.0"
 #: is ``String(120)``) so a policy-version change can never make a valid
 #: evaluation fail to persist on a width-enforcing dialect.
 MAX_POLICY_VERSION_CHARS = 120
+#: Bounded to the audit column width (``decision_audit_records.chosen_value`` is
+#: ``String(120)``) and to the decision candidate maximum, so an accepted option
+#: can never fail to persist on a width-enforcing dialect.
+MAX_CHOSEN_VALUE_CHARS = 120
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,6 +85,15 @@ class DecisionProvenance:
 
     Names only for withheld context; never the withheld values.  There is no
     field for the approved state or the raw context.
+
+    ``chosen_value`` is the accepted option id for a choice decision and is a
+    member of the request's closed candidate set (checked by
+    ``DecisionEvaluation.provenance``).  ``score`` is the provider-reported
+    value for a score decision and is deliberately **uncalibrated**; ``None``
+    means "no score was reported" and is distinct from a reported ``0.0``.
+    A legacy (pre-v4) row may carry a decided outcome with a null
+    ``chosen_value`` because the value was never stored; new appends always
+    fill the field for their kind.
     """
 
     decision_type: str
@@ -102,6 +115,43 @@ class DecisionProvenance:
     over_cap_fields: tuple[str, ...]
     withheld_fields: tuple[WithheldField, ...]
     resource_refs: tuple[str, ...]
+    chosen_value: str | None = None
+    score: float | None = None
+
+    def __post_init__(self) -> None:
+        try:
+            kind = DecisionKind(self.decision_type)
+        except ValueError as exc:
+            raise ValidationError("decision_type must be a known DecisionKind") from exc
+        if self.outcome not in {DecisionOutcome.DECIDED.value, DecisionOutcome.ABSTAINED.value}:
+            raise ValidationError("outcome must be 'decided' or 'abstained'")
+
+        if self.chosen_value is not None:
+            if not isinstance(self.chosen_value, str) or not self.chosen_value.strip():
+                raise ValidationError("chosen_value must be a non-empty string when present")
+            if len(self.chosen_value) > MAX_CHOSEN_VALUE_CHARS:
+                raise ValidationError(
+                    f"chosen_value must be {MAX_CHOSEN_VALUE_CHARS} characters or fewer"
+                )
+        if self.score is not None:
+            if isinstance(self.score, bool) or not isinstance(self.score, (int, float)):
+                raise ValidationError("score must be a number when present")
+            if not 0.0 <= float(self.score) <= 1.0:
+                raise ValidationError("score must be between 0.0 and 1.0")
+
+        if self.outcome == DecisionOutcome.ABSTAINED.value:
+            if self.chosen_value is not None or self.score is not None:
+                raise ValidationError("an abstained evaluation carries no chosen_value and no score")
+            return
+
+        # A decided choice decision reports an option, never a score; a decided
+        # score decision reports a score, never an option.  A null chosen_value
+        # on a legacy choice row is tolerated for data preservation; the append
+        # path rejects it.
+        if kind.is_choice and self.score is not None:
+            raise ValidationError(f"{kind.value} is a choice decision and cannot carry a score")
+        if kind.is_score and self.chosen_value is not None:
+            raise ValidationError(f"{kind.value} is a score decision and cannot carry a chosen_value")
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -118,6 +168,8 @@ class DecisionProvenance:
             "timeout_seconds": self.timeout_seconds,
             "outcome": self.outcome,
             "abstention_reason": self.abstention_reason,
+            "chosen_value": self.chosen_value,
+            "score": self.score,
             "latency_ms": self.latency_ms,
             "correlation_id": self.correlation_id,
             "excluded_fields": list(self.excluded_fields),
@@ -151,6 +203,9 @@ class DecisionEvaluation:
     over_cap_context_fields: tuple[str, ...] = ()
     withheld_context_fields: tuple[WithheldField, ...] = ()
     resource_refs: tuple[str, ...] = ()
+    #: The closed candidate set the provider was offered.  Empty for score
+    #: decisions.  Used to reject a chosen value that was never offered.
+    candidates: tuple[str, ...] = ()
 
     @property
     def is_decided(self) -> bool:
@@ -165,6 +220,10 @@ class DecisionEvaluation:
         return self.decision.score if self.is_decided else None
 
     @property
+    def chosen_value(self) -> str | None:
+        return self.choice if self.request_kind.is_choice else None
+
+    @property
     def abstention_reason(self) -> AbstentionReason | None:
         return None if self.is_decided else self.decision.reason
 
@@ -173,6 +232,18 @@ class DecisionEvaluation:
         return self.decision.confidence
 
     def provenance(self) -> DecisionProvenance:
+        chosen_value: str | None = None
+        score: float | None = None
+        if self.is_decided:
+            if self.request_kind.is_choice:
+                choice = self.decision.choice
+                if choice is None or choice not in self.candidates:
+                    raise ValidationError(
+                        "a decided choice must be one of the request's offered candidates"
+                    )
+                chosen_value = choice
+            else:
+                score = self.decision.score
         return DecisionProvenance(
             decision_type=self.request_kind.value,
             context_hash=self.context_hash,
@@ -195,6 +266,8 @@ class DecisionEvaluation:
             over_cap_fields=self.over_cap_context_fields,
             withheld_fields=self.withheld_context_fields,
             resource_refs=self.resource_refs,
+            chosen_value=chosen_value,
+            score=score,
         )
 
 
@@ -211,6 +284,7 @@ class DecisionStatus:
 __all__ = [
     "DEFAULT_MIN_CONFIDENCE",
     "DEFAULT_POLICY_VERSION",
+    "MAX_CHOSEN_VALUE_CHARS",
     "MAX_POLICY_VERSION_CHARS",
     "DecisionEvaluation",
     "DecisionPolicy",

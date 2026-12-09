@@ -314,6 +314,12 @@ class JevDecisionProvenanceResponse(BaseModel):
     timeout_seconds: float
     outcome: str
     abstention_reason: str | None
+    #: Accepted option id for a choice decision; null for abstentions and for
+    #: legacy (pre-v4) rows.  Never the raw question.
+    chosen_value: str | None = None
+    #: Provider-reported score for a score decision, deliberately uncalibrated;
+    #: null means "no score reported" and is distinct from 0.0.
+    score: float | None = None
     latency_ms: float
     correlation_id: str | None
     excluded_fields: list[str]

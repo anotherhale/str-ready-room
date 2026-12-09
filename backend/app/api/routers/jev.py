@@ -40,6 +40,8 @@ def _provenance_response(provenance: DecisionProvenance) -> JevDecisionProvenanc
         timeout_seconds=provenance.timeout_seconds,
         outcome=provenance.outcome,
         abstention_reason=provenance.abstention_reason,
+        chosen_value=provenance.chosen_value,
+        score=provenance.score,
         latency_ms=provenance.latency_ms,
         correlation_id=provenance.correlation_id,
         excluded_fields=list(provenance.excluded_fields),

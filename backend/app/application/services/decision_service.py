@@ -304,6 +304,7 @@ class DecisionService:
             over_cap_context_fields=request.over_cap_context_fields,
             withheld_context_fields=request.withheld_fields,
             resource_refs=request.resource_refs,
+            candidates=request.candidates,
         )
 
     def _elapsed_ms(self, started: float) -> float:

@@ -40,6 +40,13 @@ VERSION_2_COLUMNS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+#: Nullable and additive: a v3 row keeps its data and adopts these as NULL.
+VERSION_4_COLUMNS: tuple[tuple[str, str, str], ...] = (
+    ("decision_audit_records", "chosen_value", "VARCHAR(120)"),
+    ("decision_audit_records", "score", "FLOAT"),
+)
+
+
 @dataclass(frozen=True)
 class Migration:
     """One ordered, forward-only schema step.
@@ -70,6 +77,11 @@ MIGRATIONS: tuple[Migration, ...] = (
         3,
         "Create the append-only decision audit record table",
         tables=(cast(Table, DecisionAuditRow.__table__),),
+    ),
+    Migration(
+        4,
+        "Add the chosen option id and uncalibrated score to decision audit records",
+        VERSION_4_COLUMNS,
     ),
 )
 

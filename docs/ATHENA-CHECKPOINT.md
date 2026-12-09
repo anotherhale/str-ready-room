@@ -135,6 +135,20 @@ PR #171.
   ATHENA-owned work), #178 (owner-approval carve-out), #180 (quality-gate
   polish, `P3-low`), #177 (Pantheon skill porting), #173 (decision audit
   follow-up), #157 (closes with #171).
+- **Concurrency check (U28):** only one ATHENA writer touched this repository
+  this run. The checkpoint push succeeded with no conflict, `main` is unchanged
+  since the #176 merge, and `git ls-remote --heads` shows no unexpected new
+  branch. Four conversations started at ~06:15Z in workspaces
+  `/tmp/athena/rev82-*` and `/tmp/athena/rev83b-*` are **not** this run's; their
+  event streams are empty in this backend, so they belong to another automation
+  or agent server. They did not write `str-ready-room`. If a future run sees
+  them write the checkpoint branch, stop and record the conflict.
+- **Branch hygiene candidate (not actioned):**
+  `athena/issue-166-decision-audit-contract` (`8f28c371`) still exists on
+  `origin`. Its PR #169 is `CLOSED` (unmerged); the work landed via PR #170,
+  and `8f28c371` is **not** an ancestor of `main`. Deleting it is permitted by
+  `AGENTS.md` (no open PR) but it was left in place because the branch may hold
+  superseded review history; decide explicitly in a later run.
 - **Blocked:** the WINGMAN `wingman/*` and `blocked`-labelled backlog
   (#121–#128 and the #77–#104 set) remain blocked on ADR-012 / #123; do not
   dispatch them.

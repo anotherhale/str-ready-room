@@ -8,8 +8,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 1. Read this checkpoint completely. The **U50 block is current**; every block
    below it is history. At the U50 writing timestamp, `main` (`c89c746`, the
    merge commit of PR #197) carried the checkpoint through **U45**; once PR #200
-   merges, `main` carries U50 as well. The U46-U49 narrative lives in the comment
-   log of closed PR #198. PR #181 carries a longer U30 narrative and is
+   merges, `main` carries U50 as well, and that merge commit is recorded by
+   GitHub as PR #200's `mergeCommit`. The U46 block was opened in closed PR #196;
+   the U46 corrections and the U46-U49 gate discussion live in the comment log of
+   closed PR #198. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state. Live GitHub is
@@ -17,7 +19,12 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 4. Continue from the U50 block's "Exact next safe action". Do not restart
    completed work.
 
-## Current checkpoint (U50 - 2026-12-09T18:30Z)
+## Current checkpoint (U50)
+
+- **Run slot:** 2026-12-09T18:30Z. **Content written:** 2026-12-09T19:00Z. The
+  content timestamp follows every event this block records (the latest is PR
+  #198's closure at 18:37:02Z); the commit that carries it necessarily follows
+  the timestamp.
 
 > **Writer note.** Additive, newest block. Records the U50 run: PR #198 was
 > stopped at its remediation limit and closed as superseded without merging, and
@@ -28,15 +35,21 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 - **`main`:** `c89c746633ef2e6a340005be600d9825420e3bf9`, the merge commit of PR
   #197. Its merge-commit subject is "Integrate ZEUS adjudication into the
-  Pantheon"; the live PR title is "Add ZEUS Pantheon adjudication skill". PR #197
-  was owner-authored and is merged.
-- **This block's carrier:** branch `athena/checkpoint-u50`, PR #200. Both are
-  GitHub-derivable, so a successor can check them directly.
+  Pantheon (#197)"; the live PR title is "Add ZEUS Pantheon adjudication skill".
+  PR #197 was owner-authored and is merged.
+- **This block's carrier:** PR #200, head branch `athena/checkpoint-u50`. The PR
+  is the durable record; the branch is auto-deleted on merge (branch hygiene in
+  `AGENTS.md`), so afterwards only the PR's recorded head ref name survives.
 - **Issue #177 is `CLOSED`** (`closed_at 2026-12-09T16:50:25Z`). This supersedes
   the U45 statement that it was `OPEN`: GitHub closed it one second after PR #195
-  merged, through the closing link #195 retained. #195's recorded body revisions
-  drop its own closing keyword, and the "Part of #177" wording belongs to PR
-  #194, not #195. Its owner-gated remainder (the merge-authority sentence at
+  merged, and both #194 and #195 carry a closing reference to #177. Those are
+  the recorded facts, and all this block asserts about the close. It does not
+  claim which keyword or phrase caused it: #195's pre-edit body is not
+  retrievable, and its recorded revisions already lack a standalone closing
+  keyword, so no causal reading is verifiable. The operational lesson stands
+  without a causal claim - never quote a closing keyword such as `Closes #NNN`
+  inside a PR body, because GitHub treats it as an active link. Its owner-gated
+  remainder (the merge-authority sentence at
   `themis-independent-pr-review/SKILL.md:150`) is a **standalone owner-gated
   hold**, not part of #178: #178's scope is the ATHENA/`AGENTS.md`/workflow
   carve-out and its body does not mention that line, and #179 covers a different
@@ -51,8 +64,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   never re-reviewed before the loop stopped, so it carries no verdict and closing
   the PR discards no accepted one. Per-head verdicts, findings, and comment ids
   stay in that PR's comment log.
-- **Why the loop was stopped rather than continued.** Every blocking finding
-  across those heads was a claim about *volatile live state* - an "open PRs"
+- **Why the loop was stopped rather than continued.** Most blocking findings
+  across those heads were claims about *volatile live state* - an "open PRs"
   list, an inventory of remote branches, a net-diff count that moved when the
   owner pushed a later commit - and every correction changed the SHA, which
   voided both verdicts and forced a fresh pair of independent reviews. The
@@ -70,7 +83,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   the writing timestamp at the top of the block, and the "Workspace assumptions"
   section, framed as assumptions about this run's workspace rather than as
   verified fact. It records no run identity, concurrency, or elapsed-time
-  claim.
+  claim. A block cannot embed verdicts on its own head, so this
+  run's APOLLO and THEMIS reports are keyed to the SHA that carries the block
+  and live in PR #200's comment log; read them from the PR. Do not treat a
+  verdict bound to any other SHA as covering this block.
 
 ### Holds (do not start without an owner decision)
 

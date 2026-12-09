@@ -24,20 +24,23 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > this block points at.
 >
 > **Revision 2026-12-09T14:33Z.** Same block, revised in place by the following
-> scheduled run. Removed the last assertions that a GitHub-only reviewer cannot
-> check (concurrency note, run ids) and removed narration of this block's own
-> review state, which the convention below forbids. Content is now
-> GitHub-derivable apart from the block timestamp and the labelled workspace
-> assumptions.
+> scheduled run. Removed assertions that a GitHub-only reviewer cannot check
+> (concurrency note, run ids) and narration of this block's own review state,
+> which the convention below forbids.
+>
+> **Revision 2026-12-09T14:52Z.** Removed the self-merge-state claim, scoped the
+> verifiability claim so the labelled workspace assumptions sit outside it,
+> refreshed the open-issue count, and softened the #178 coverage claim for the
+> stale checkpoint pointers.
 
 ### State
 
 - **Timestamp:** 2026-12-09T14:33Z. **`main` SHA:**
   `b9b39fdba5df7813d669990d14f706317c169740` (merge commit of PR #189).
-- **Active run:** ATHENA scheduled run, unit U42. Run identity (conversation and
-  workspace ids) is held in the local automation run record for the slot and is
-  deliberately not asserted here; see "Local observations and verification
-  scope" below.
+- **Active run:** ATHENA scheduled run, unit U42 — a local observation, not a
+  GitHub-derivable fact. Run identity (conversation and workspace ids) is held in
+  the local automation run record for the slot and is deliberately not asserted
+  here; see "Local observations and verification scope" below.
 - **Concurrency:** not asserted in this file. Overlapping-run observations live
   in the local automation run record and are tracked for an owner decision in
   #182.
@@ -59,7 +62,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **PR #181:** open, conflicting with `main`; owner-escalated; no action.
 - **PR #171** (#157): open, mergeable; its latest APOLLO verdict is
   `VERIFIED_WITH_GAPS`, so #157 closes only with a fresh verified SHA.
-- **Issues:** 103 open. #188, #179, #178, #182, #177, #173, #157 among them. No
+- **Issues:** 104 open at revision time. Treat `gh issue list` as authoritative;
+  the count moves. #188, #179, #178, #182, #177, #173, #157, #191 among them. No
   human owner ruling on #178 or #182; every comment on both is AI-generated
   ATHENA content.
 
@@ -92,8 +96,9 @@ rewritten. This scoping supersedes the unqualified phrasing inside the U41 block
   coordinator checkpoint" and `.agents/skills/athena-coordination/SKILL.md`
   §"Checkpoint and recovery" still name `athena/checkpoint-init` / PR #168,
   which merged 2026-12-09T06:45:09Z (merge commit `9d98e2a2`) and whose branch is
-  deleted. Correcting them edits gate/authority files and needs an owner ruling
-  under #178.
+  deleted. Correcting them edits gate/authority files. Neither location is an
+  enumerated #178 surface, so, like the #177 merge-authority line, those edits
+  are conservatively treated as owner-gated until a ruling says otherwise.
 - **#179** (frontend CI coverage, required-check precision, merge-gate text,
   three-document parity) reaches `.github/workflows/**` and the architecture
   document, so it waits on #178.
@@ -106,8 +111,10 @@ rewritten. This scoping supersedes the unqualified phrasing inside the U41 block
 
 ### Local observations and verification scope
 
-This block asserts only facts derivable from GitHub: refs, PR and issue state,
-comment records, and file contents. It does not assert run identity, concurrency,
+Apart from the labelled workspace assumptions at the end of this block and the
+"active run" bullet above, which are marked as local observations, every
+statement here is derivable from GitHub: refs, PR and issue state, comment
+records, and file contents. The block does not assert run identity, concurrency,
 or any other local-only observation, and it does not record its own review or
 merge state; per-SHA evidence for this block's own PR lives in that PR's comment
 log.
@@ -133,11 +140,11 @@ record instead of restating it.
    `backend/tests/architecture/test_quality_gate.py`; declare `pyyaml` in the
    `backend/pyproject.toml` dev extras) and the remaining #177 skill ports,
    excluding the merge-authority line.
-5. PR #190 (this block) is unmerged. A verdict applies only to the exact head
-   it reviewed, so any verdict bound to an earlier head does not carry over;
-   fresh APOLLO and THEMIS verdicts are required for the current head before the
-   nine conditions can be rechecked. Hold the PR if #191 is ruled in a way that
-   changes what this file may contain.
+5. Re-derive this block's own pull-request state from GitHub; this file does not
+   record it. A verdict applies only to the exact head it reviewed, so a verdict
+   bound to an earlier head does not carry over, and the nine conditions must be
+   rechecked against the head that is live at merge time. Hold the change if #191
+   is ruled in a way that changes what this file may contain.
 6. If no eligible unit is open beyond the items above, dispatch nothing and
    record the idle outcome. Do not invent work to fill the slot.
 
@@ -147,11 +154,12 @@ record instead of restating it.
   `~/.openhands/agent-canvas/api-key.txt`.
 - `GITHUB_TOKEN` available; `gh` authenticated for
   `anotherhale/str-ready-room`.
-- The checkout is grafted/shallow: `git diff main...<branch>` has no merge base;
-  use `gh pr diff` or an explicit fetched range.
+- In the coordinator's automation checkout (a grafted/shallow clone)
+  `git diff main...<branch>` can fail for want of a merge base; use `gh pr diff`
+  or an explicit fetched range there. A full clone does have a merge base.
 - Independent reviews run as separate agent-server conversations with the
-  `terminal`, `file_editor`, and `task_tracker` tools; prompts are staged under
-  `/tmp/athena-reviews/`.
+  `terminal`, `file_editor`, and `task_tracker` tools; each prompt is staged in a
+  local file for the run that dispatches it.
 
 ## Current checkpoint (U41 — 2026-12-09T12:47Z, local 05:47 MST)
 

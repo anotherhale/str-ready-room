@@ -62,12 +62,12 @@ def test_version_three_creates_the_audit_table_and_is_idempotent(database_url) -
 
     first = run_additive_migrations(engine)
     assert "table decision_audit_records" in first
-    assert _ledger_versions(engine) == [1, 2, 3]
+    assert _ledger_versions(engine) == [1, 2, 3, 4]
     assert "decision_audit_records" in inspect(engine).get_table_names()
 
     second = run_additive_migrations(engine)
     assert second == []
-    assert _ledger_versions(engine) == [1, 2, 3]
+    assert _ledger_versions(engine) == [1, 2, 3, 4]
 
 
 def test_existing_rows_survive_the_migration(database_url) -> None:
@@ -95,7 +95,7 @@ def test_preexisting_audit_table_is_adopted_without_losing_rows(database_url) ->
 
     changed = run_additive_migrations(engine)
 
-    assert _ledger_versions(engine) == [1, 2, 3]
+    assert _ledger_versions(engine) == [1, 2, 3, 4]
     # The step was ledgered, but it did not create a table that already existed.
     assert "table decision_audit_records" not in changed
     with engine.begin() as connection:
@@ -132,7 +132,7 @@ def test_migration_ledger_records_each_step_once(database_url) -> None:
         rows = connection.execute(
             text("SELECT version, description FROM schema_migrations ORDER BY version")
         ).all()
-    assert [row[0] for row in rows] == [1, 2, 3]
+    assert [row[0] for row in rows] == [1, 2, 3, 4]
     assert rows[2][1] == "Create the append-only decision audit record table"
 
 

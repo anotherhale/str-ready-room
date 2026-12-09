@@ -1,0 +1,2 @@
+# Stale mypy injection probes left by a killed quality-gate run (#180)
+tests/_gate_probe_*

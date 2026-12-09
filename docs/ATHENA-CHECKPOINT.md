@@ -93,6 +93,20 @@ proposal.
    explicit owner choice** — self-amendment of the authorizing gate is precisely
    what #178 is about.
 
+6. **Caught and fixed a factual error in this very block, before review.** The
+   first draft said `athena/issue-166-decision-audit-contract` was deletable
+   under `AGENTS.md`. `AGENTS.md` forbids deleting an unmerged branch, and that
+   branch is unmerged with a CLOSED unmerged PR (#169), so the claim was false.
+   The two review conversations already dispatched against
+   `6e060671640d9b79781d4762d21c67c243fab8b2`
+   (APOLLO `5b5eb0d5-636f-420d-a8c2-d97ba251276c`, THEMIS
+   `187d2e11-893b-469f-80fd-01b9edb2563d`) were **interrupted and paused before
+   either posted a report** — verified: PR #168 had no reviewer comment at that
+   moment — because a review of a document containing a false claim about the
+   branch rules is worthless. The corrected block was pushed as a new commit and
+   both reviews were re-dispatched against the new head SHA. Nothing was posted
+   by the paused conversations; nothing is being presented as a verdict.
+
 ### Validation evidence (U29)
 
 | Check | Result |
@@ -103,6 +117,8 @@ proposal.
 | `gh api .../pulls/171/reviews` | empty (reviews are issue comments, not formal reviews) |
 | `gh api .../issues/171/comments` | 3 comments: 04:09Z non-canonical APOLLO, 04:09Z THEMIS, 06:24Z canonical APOLLO |
 | `gh api .../branches/main/protection` | empty protections (see above) |
+| `git merge-base --is-ancestor 8f28c371… origin/main` | false — branch unmerged, PR #169 CLOSED → must not be deleted |
+| `git ls-remote --heads origin` | 3 `athena/*` branches, 15 `wingman/*` branches |
 | `/api/conversations/search` | one running ATHENA conversation (this run) |
 | PR #171 merge | **refused** — condition 3 (`VERIFIED_WITH_GAPS`) |
 | Issue #178 escalation | posted |
@@ -113,10 +129,10 @@ proposal.
   the verdicts are current and canonical. It moves only if (a) the owner chooses
   option B/C, or (b) G1–G3 are remediated in a new commit, which requires fresh
   APOLLO + THEMIS on the new SHA.
-- **PR #168** — open at `dd139fc` before this unit; advanced by this commit.
-  Docs-only, so its required-check set is empty (path-filter exemption) but
-  conditions 3 and 4 still demand APOLLO and THEMIS reviews of the exact head.
-  U29 dispatched both after pushing (see "Exact next safe action").
+- **PR #168** — open; advanced by this run's commits. Docs-only, so its
+  required-check set is empty (path-filter exemption recorded in the PR's
+  gate-record comment) but conditions 3 and 4 still demand APOLLO and THEMIS
+  reviews of the exact head. U29 re-dispatched both after the correction commit.
 - **Issues:** #178 (owner decision, now decision-ready), #179 (gate hardening,
   held pending #178), #177 (skill porting, touches APOLLO/THEMIS skills so it is
   governance-adjacent under the proposed carve-out — treat as owner-approved
@@ -142,20 +158,24 @@ proposal.
 - **Risk if #171 sits open:** it is a docs/tooling PR with two current,
   canonical, non-blocking verdicts; the longer it waits the more likely `main`
   moves and the base-drift evidence ages. A rebase would invalidate both.
-- **Branch hygiene (still not actioned):** `athena/issue-166-decision-audit-contract`
-  (`8f28c371`) has no open PR and is not an ancestor of `main`. Permitted to
-  delete under `AGENTS.md`; left for an explicit decision because it may hold
-  superseded review history.
-- **Stale WINGMAN branches** (`wingman/*`, 15 of them) remain; out of scope until
-  ADR-012 / #123 is decided.
+- **Branch hygiene (corrected within this unit).** A first draft of this block
+  claimed `athena/issue-166-decision-audit-contract` was "permitted to delete
+  under `AGENTS.md`". That was wrong and is corrected here before the block was
+  pushed for review: the branch is **not** an ancestor of `main`
+  (`git merge-base --is-ancestor 8f28c371… origin/main` → false), so it is an
+  **unmerged** branch, and `AGENTS.md` "Branch hygiene" says *never delete an
+  unmerged branch*. Its only PR, **#169, is CLOSED and unmerged**. Action: leave
+  the branch in place. No branch was deleted in U29.
+- **Stale WINGMAN branches** (`wingman/*`, 15 on origin, counted with
+  `git ls-remote --heads`) remain; out of scope until ADR-012 / #123 is decided.
 
 ### Exact next safe action
 
-1. **Poll the two PR #168 review conversations dispatched at the end of U29**
-   (IDs recorded in the PR #168 comment posted by this run) until
-   `execution_status` is `finished`/`idle`/`error`. Confirm each report is on
-   PR #168 as its own comment carrying the full 40-character SHA equal to
-   PR #168's head at that time.
+1. **Poll the two PR #168 review conversations re-dispatched against the
+   corrected head** (IDs recorded in the latest ATHENA gate-record comment on
+   PR #168) until `execution_status` is `finished`/`idle`/`error`. Confirm each
+   report is on PR #168 as its own comment carrying the full 40-character SHA
+   equal to PR #168's head at that time.
 2. **If APOLLO returns `VERIFIED` and THEMIS returns `APPROVE`/`APPROVE_WITH_NOTES`
    for that exact head**, apply the nine-condition gate and merge PR #168
    (docs-only; record the path-filter exemption explicitly). Then delete

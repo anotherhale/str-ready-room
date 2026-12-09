@@ -11,6 +11,27 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
+### ADDENDUM (U12 writer, 01:27Z) — this block's head is superseded
+
+A concurrent run (U13) pushed **`9bc6e40`** on top of `5c219c0` at 01:25Z and
+reported in PR #170 comment `#issuecomment-7537007961`. That SHA is the
+authoritative head. Read it as:
+
+- `5c219c0` is an ancestor of `9bc6e40`; nothing was rewritten, no force-push.
+- `9bc6e40` fixes the `migrations.py` created-vs-adopted message, adds a
+  demo-reset survival test, and (per U13) carries real **PostgreSQL** execution
+  evidence, which partly closes THEMIS M3 and leaves M2 (PG in CI) open.
+- U12's reviewer dispatch (`86db350d`, `81d65679`) is **superseded** and was cut
+  off by the backend outage; treat it as void. U13 requested fresh reviewers at
+  `9bc6e40`: APOLLO `d79f3482`, THEMIS `cc2e4a93`.
+- Everything below about B1/B2/M1/M2 and the remaining minors still holds.
+
+**Concurrency is real and recurring.** Two runs worked the same branch within 30
+minutes. The correct behaviour, which U13 followed, is: fetch, rebase onto the
+other run's push, never force-push, and record the new head. Any future run that
+finds a head it did not create must reconcile first and must not re-report a
+verdict for an older SHA.
+
 ## Current checkpoint (U12 — 2026-12-09T01:30Z, run `9c81b89e`)
 
 > **Writer note.** Written by run `9c81b89e`. The PREVIOUS block (U11) is retained

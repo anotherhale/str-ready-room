@@ -166,12 +166,42 @@ For substantive implementation, run the relevant unit/integration tests, full ap
 
 ### APOLLO
 
-APOLLO independently verifies the exact PR head SHA and reports commands actually executed, results, acceptance criteria covered, edge/failure cases, skipped checks, and outstanding findings.
+APOLLO independently verifies the exact PR head SHA and reports the commands actually executed, results, acceptance criteria covered, edge/failure cases, skipped checks, and outstanding findings.
 
-Verdicts:
-- `ACCEPT`: evidence supports the implementation and acceptance criteria.
-- `REJECT`: defects or missing evidence prevent acceptance.
-- `BLOCKED`: required inputs, environment, or dependencies are unavailable.
+APOLLO owns its verdict vocabulary: `VERIFIED`, `VERIFIED_WITH_GAPS`, `NOT_VERIFIED`, `BLOCKED` (`.agents/skills/apollo-verification/SKILL.md`). ATHENA must never rename, replace, or reinterpret those verdicts. The merge gate consumes them through the explicit adapter below. The adapter is a translation owned by this skill; it is not a second verdict contract and it does not modify APOLLO.
+
+#### APOLLO verdict adapter
+
+| APOLLO verdict | ATHENA merge-gate interpretation |
+|---|---|
+| `VERIFIED` | `ACCEPT` — **only** when every acceptance criterion passes and the required evidence below is complete with no unresolved gap |
+| `VERIFIED_WITH_GAPS` | **Not accepted.** Resolve every gap and obtain fresh APOLLO verification of the resulting SHA |
+| `NOT_VERIFIED` | `REJECT` — defects or missing evidence block the merge |
+| `BLOCKED` | `BLOCKED` — required inputs, environment, or dependencies are unavailable; do not merge |
+
+ATHENA may not upgrade a verdict. `VERIFIED_WITH_GAPS` is never acceptance, even when the remaining gaps look minor or cosmetic, and it is never "close enough" to `VERIFIED`. `BLOCKED` is never acceptance. Only an explicit `VERIFIED` maps to `ACCEPT`.
+
+#### Minimum evidence for `VERIFIED` to count as merge-gate `ACCEPT`
+
+All of the following must be present in APOLLO's report:
+
+- The full 40-character commit SHA APOLLO reviewed, equal to the PR head SHA proposed for merge.
+- The scope reviewed and the acceptance criteria it verified.
+- The commands and checks APOLLO actually executed, with their results.
+- Each acceptance criterion mapped to the specific evidence that satisfies it.
+- The edge and failure cases exercised.
+- Skipped checks, environmental limits, coverage gaps, and residual risks stated explicitly. "None" is valid only when genuinely none exist.
+- No unresolved gap, no outstanding finding, and no required check that was skipped or not run.
+
+#### Non-acceptance conditions
+
+ATHENA treats any of the following as non-acceptance, regardless of the stated verdict:
+
+- Evidence that is ambiguous, incomplete, stale, or unverifiable.
+- A reviewed SHA that differs from the current PR head SHA.
+- A required check that was skipped, unavailable, or not executed.
+- An unresolved gap, limitation, or outstanding finding.
+- Any attempt to qualify `VERIFIED_WITH_GAPS` as acceptance.
 
 ### THEMIS
 
@@ -193,7 +223,7 @@ ATHENA may merge a PR without individual owner approval only when **all** condit
 
 1. The PR is in `anotherhale/str-ready-room` and implements approved project scope.
 2. Every required CI check for the exact proposed PR head SHA has completed successfully.
-3. APOLLO has returned `ACCEPT` for that exact SHA with recorded evidence.
+3. APOLLO has returned `VERIFIED` for that exact SHA, which the **APOLLO verdict adapter** maps to `ACCEPT` because every minimum-evidence item is present and no non-acceptance condition applies.
 4. THEMIS has returned `APPROVE` or `APPROVE_WITH_NOTES` for that exact SHA.
 5. Any explicit conditions associated with `APPROVE_WITH_NOTES` are resolved; no blocking finding or requested change remains.
 6. Acceptance criteria are satisfied and there are no unresolved blocking review comments or security findings.

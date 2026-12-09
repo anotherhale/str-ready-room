@@ -52,4 +52,17 @@ Every completed work unit reports issue/task, objective, owner, branch/PR/commit
 
 ## Conditional PR merge delegation
 
-The owner delegates routine PR merge authority to ATHENA only when every condition in the ATHENA skill's Merge gate is satisfied: all required CI checks pass for the exact head SHA, APOLLO returns `ACCEPT`, THEMIS returns `APPROVE` or non-blocking `APPROVE_WITH_NOTES`, all acceptance criteria and review conditions are satisfied, and GitHub branch protection permits the merge. Any changed SHA requires fresh APOLLO verification and THEMIS review. ATHENA verifies the merge commit and post-merge CI. This delegation does not include production deployment, production changes, branch-protection changes, or organizational approvals.
+The owner delegates routine PR merge authority to ATHENA only when every condition in the ATHENA skill's Merge gate is satisfied: all required CI checks pass for the exact head SHA, APOLLO returns `VERIFIED` for that exact SHA with complete evidence and no unresolved gap, THEMIS returns `APPROVE` or non-blocking `APPROVE_WITH_NOTES`, all acceptance criteria and review conditions are satisfied, and GitHub branch protection permits the merge. Any changed SHA requires fresh APOLLO verification and THEMIS review. ATHENA verifies the merge commit and post-merge CI. This delegation does not include production deployment, production changes, branch-protection changes, or organizational approvals.
+
+### APOLLO verdict adapter
+
+APOLLO owns its verdict vocabulary (`VERIFIED`, `VERIFIED_WITH_GAPS`, `NOT_VERIFIED`, `BLOCKED`); ATHENA does not modify it. The merge gate consumes APOLLO verdicts through one explicit adapter defined in `.agents/skills/athena-coordination/SKILL.md`:
+
+| APOLLO verdict | ATHENA merge-gate interpretation |
+|---|---|
+| `VERIFIED` | `ACCEPT`, only when every acceptance criterion passes and the evidence is complete with no unresolved gap |
+| `VERIFIED_WITH_GAPS` | Not accepted; resolve the gaps and obtain fresh verification of the resulting SHA |
+| `NOT_VERIFIED` | `REJECT` |
+| `BLOCKED` | `BLOCKED` |
+
+The adapter is a translation, not a second verdict contract. ATHENA may not rename, reinterpret, or upgrade an APOLLO verdict, and `VERIFIED_WITH_GAPS` is never acceptance.

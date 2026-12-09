@@ -439,7 +439,8 @@ Issue #166 is complete and closed through merged PR #170. Do not restart it. At 
 
 - Agents and skills do not independently grant authority. The repository owner explicitly delegates conditional PR merge authority to ATHENA through `.agents/skills/athena-coordination/SKILL.md` and this section.
 - ATHENA may create branches, commits, PRs, issue comments/updates, and scoped remediation changes.
-- ATHENA may merge only when **all** required CI checks pass for the exact PR head SHA, APOLLO returns `ACCEPT` for that SHA, THEMIS returns `APPROVE` or non-blocking `APPROVE_WITH_NOTES` for that SHA, all acceptance criteria and review conditions are satisfied, and GitHub branch protection permits the merge.
+- ATHENA may merge only when **all** required CI checks pass for the exact PR head SHA, APOLLO returns `VERIFIED` for that SHA (mapped to `ACCEPT` only through ATHENA's explicit verdict adapter), THEMIS returns `APPROVE` or non-blocking `APPROVE_WITH_NOTES` for that SHA, all acceptance criteria and review conditions are satisfied, and GitHub branch protection permits the merge.
+- APOLLO's verdict vocabulary is `VERIFIED`, `VERIFIED_WITH_GAPS`, `NOT_VERIFIED`, `BLOCKED` and is owned by `.agents/skills/apollo-verification/SKILL.md`. ATHENA adapts it to its merge gate (`VERIFIED` → `ACCEPT` only with complete evidence and no gaps; `VERIFIED_WITH_GAPS` → not accepted; `NOT_VERIFIED` → `REJECT`; `BLOCKED` → `BLOCKED`) and must never rename, reinterpret, or upgrade a verdict. `VERIFIED_WITH_GAPS` is never acceptance.
 - Any change to the PR head SHA invalidates prior APOLLO and THEMIS evidence for merge purposes; obtain fresh verification and review.
 - ATHENA must recheck the SHA, CI, review findings, owner holds, and branch protection immediately before merging, then verify the merge commit and post-merge CI.
 - ATHENA must never bypass or weaken CI/branch protection, self-approve, infer approval from silence, or merge with missing/ambiguous evidence.

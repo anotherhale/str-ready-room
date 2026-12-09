@@ -5,17 +5,59 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U47 block is current**; every block
-   below it is history. This PR adds the **corrected U46 block** and the new
-   **U47 block**; on merge, `main` carries the checkpoint through **U47**. At
-   run start `main` was `ef26908` (merge of PR #195), carrying through **U45**
-   only — the original U46 checkpoint PR #196 was **not merged** (see U47,
-   "Superseded PR #196"). PR #181 carries a longer U30 narrative and is
-   owner-escalated; it is not required reading for recovery.
+1. Read this checkpoint completely. The **U48 block is current**; every block
+   below it is history. This PR carries the **corrected U46 block**, the **U47
+   block**, and the new **U48 block**; on merge, `main` carries the checkpoint
+   through **U48**. At run start `main` was `ef26908` (merge of PR #195), carrying
+   through **U45** only — the original U46 checkpoint PR #196 was **not merged**
+   and is now **closed as superseded** (see U47, "Superseded PR #196"). PR #181
+   carries a longer U30 narrative and is owner-escalated; it is not required
+   reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the U47 block's "Exact next safe action". Do not restart
+4. Continue from the U48 block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U48 — 2026-12-09T17:27Z)
+
+> **Writer note.** Additive. Records the U48 run: a continuation of the same
+> checkpoint PR. It gated PR #198 (this PR, carrying the corrected U46 block and
+> the U47 block), received independent reviews, found THEMIS's required changes
+> blocking, applied them, and hands off for fresh reviews. No code, CI, gate, or
+> authority change.
+
+### State
+
+- **`main` at run start:** `ef2690897b6b9f25793a660cac7f65a24981d958` (unchanged
+  from U47). Open PRs: #198 (this checkpoint PR), #197 (owner-authored, untouched
+  by this run), and owner-gated #184/#181/#171.
+- **PR #198 gate attempt on head `2c1ce9b57c0dfeba38b81cbcab433d78e0981c97`:**
+  - APOLLO — **`VERIFIED`** (comment `7559816813`), full 40-char SHA, 0 gaps.
+  - THEMIS — **`APPROVE_WITH_NOTES`** (comment `7559826755`) with **two
+    `[MEDIUM]` blocking required changes** and two `[LOW]`. Under the
+    nine-condition gate, `APPROVE_WITH_NOTES` is acceptable only once every
+    required change is resolved, so **the gate FAILED and #198 was not merged.**
+- **Required changes applied this run** (they change the SHA, so prior APOLLO and
+  THEMIS verdicts do **not** carry forward):
+  1. The U47 "Open PRs at run start" line now enumerates #184/#181/#171 (it named
+     only #196/#197).
+  2. The #177 "only remainder" claim is scoped to #177's skill-port work, and the
+     untracked `.agents/skills/orynth-pantheon/README.md` residue is now recorded
+     (U46 block and both next-steps lists).
+  - Both `[LOW]` items also addressed: the #196-closed/branch-deleted note and the
+    "latest five runs success, one older cancelled" wording.
+- **PR #196:** closed as superseded; branch `athena/checkpoint-u46` deleted.
+
+### Exact next safe action
+
+1. Confirm the new head SHA of this PR (it changed from `2c1ce9b5…`).
+2. Obtain **fresh** independent APOLLO + THEMIS for the new SHA — the `VERIFIED`
+   and `APPROVE_WITH_NOTES` above are bound to `2c1ce9b5…` and do not carry.
+3. Run the nine-condition gate; merge only if all nine pass. The change is
+   docs-only, so 0 check runs is expected and the path-filter exemption is
+   recorded on the PR.
+4. After merge, verify the merge commit and resulting `main`, then update the next
+   checkpoint block.
 
 ## Current checkpoint (U47 — 2026-12-09T17:12Z)
 
@@ -29,8 +71,12 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 - **Timestamp:** 2026-12-09T17:12Z (observed). **`main` at run start:**
   `ef2690897b6b9f25793a660cac7f65a24981d958` (merge of PR #195; checkpoint
-  through **U45**). Open PRs at run start: #196 (U46 checkpoint, this run's
-  predecessor) and #197 (owner-authored ZEUS skill; see below).
+  through **U45**). Open PRs at run start (full set): #196 (U46 checkpoint,
+  this run's predecessor), #197 (owner-authored ZEUS skill; see below), and the
+  three owner-gated PRs #184 (#173 decision audit), #181
+  (`athena/checkpoint-u30`), and #171 (#157 execution-log index) — all
+  `state=open` at `17:12Z`. *(Corrected in U48 per THEMIS finding: the original
+  U47 line named only #196/#197 and omitted #184/#181/#171.)*
 - **Concurrency:** no competing ATHENA writer. The U46 run conversation
   `29580cce...` finished 2026-12-09T16:52:47Z right after opening #196 and did
   not merge it; the only running ATHENA conversation was this run
@@ -117,8 +163,10 @@ merged only if both independent verdicts are clean for the exact head.
   `/tmp/settings_enc.json` (fetched via `X-Expose-Secrets: encrypted`).
 - Review worktrees: `/tmp/athena-u47-apollo`, `/tmp/athena-u47-themis`
   (detached at `eca9956...`). They are read-only and were not used to edit.
-- Superseded branch `athena/checkpoint-u46` (head `eca9956...`) remains on
-  `origin` until PR #196 is closed; delete it after closing #196.
+- Superseded PR #196 and its branch `athena/checkpoint-u46` (head
+  `eca9956...`): PR #196 was **closed** as superseded and the branch was
+  **deleted** from `origin` this run (after `17:12Z`), so the earlier
+  "delete after closing #196" instruction is now moot. *(Updated in U48.)*
 
 ## Current checkpoint (U46 — 2026-12-09T16:52Z)
 
@@ -157,18 +205,25 @@ merged only if both independent verdicts are clean for the exact head.
 - **Post-merge verification:** `main` advanced `7476791..ef26908`; the merge
   commit is a two-parent merge (`bafc09a` second parent); the head branch is
   gone from `origin`; 0 check runs on the merge commit (docs-only exemption);
-  latest `main` workflow runs are all `success` (none triggered by this merge).
+  the latest five `main` workflow runs are `success`; the next older, run
+  `48000789896` (2026-12-08), was `cancelled` (none triggered by this merge).
+  *(Tightened in U48 per THEMIS LOW.)*
 - **Open PRs after this run** (plus this checkpoint PR): #184 (#173 decision
   audit) — gate-refused, **owner-escalated**; #181 (`athena/checkpoint-u30`) —
   `CONFLICTING`/`DIRTY`, owner-escalated; #171 (#157 execution-log index) —
   latest APOLLO `VERIFIED_WITH_GAPS`, not mergeable under the gate.
 - **Issue #177:** **CLOSED** at 2026-12-09T16:50:25Z — auto-closed one second
   after PR #195 merged, because #195 retained a `Closes #177`-style link
-  (`closingIssuesReferences` includes #177). Its only remainder is the
-  owner-gated merge-authority sentence
-  (`themis-independent-pr-review/SKILL.md:150`, tracked by #178). This run did
-  not touch it. *(Corrected in U47: the original text said #177 was "still
-  `OPEN`", which was already false when written.)*
+  (`closingIssuesReferences` includes #177). Within #177's stated skill-port
+  scope its only remainder is the owner-gated merge-authority sentence
+  (`themis-independent-pr-review/SKILL.md:150`, tracked by #178). A separate
+  residue outside that scope is untracked: `.agents/skills/orynth-pantheon/README.md`
+  still asserts Orynth/IEC/v0.1 framing (lines 30–37) and PR #194 did not touch
+  it; no open issue tracks it. This run did not touch any of it. *(Corrected in
+  U47: the original text said #177 was "still `OPEN`", which was already false
+  when written. Corrected in U48 per THEMIS finding: the "only remainder" claim
+  is scoped to the skill-port work and the catalog README residue is now
+  recorded.)*
 
 ### Carried-forward findings (non-blocking, not fixed)
 
@@ -234,8 +289,10 @@ nine-condition gate.
 Then, with no owner decision available:
 
 1. **Eligible product work:** the highest-priority open item that needs no owner
-   ruling. #184/#181/#171 wait on owner decisions; #177's only remainder is the
-   owner-gated merge-authority line. Candidates to scope via METIS, after
+   ruling. #184/#181/#171 wait on owner decisions; within #177's skill-port scope
+   its only remainder is the owner-gated merge-authority line, with the
+   `.agents/skills/orynth-pantheon/README.md` residue separately recorded above.
+   Candidates to scope via METIS, after
    checking each against the owner-gated list above: **#113** (B-001 ADR-001
    Q1–Q7 confirmation), **#104** (user profile timezone), **#21**
    (squadron/team/duty-position repositories), or **#101/#100/#99**. #179,
@@ -379,8 +436,10 @@ fresh independent APOLLO + THEMIS for its head SHA, then the nine-condition gate
 Then, with no owner decision available:
 
 1. **Eligible product work:** the highest-priority open item that needs no owner
-   ruling. #184/#181/#171 wait on owner decisions; #177's only remainder is the
-   owner-gated merge-authority line. Candidates to scope via METIS, after
+   ruling. #184/#181/#171 wait on owner decisions; within #177's skill-port scope
+   its only remainder is the owner-gated merge-authority line, with the
+   `.agents/skills/orynth-pantheon/README.md` residue separately recorded above.
+   Candidates to scope via METIS, after
    checking each against the U42 owner-gated list: **#113** (B-001 ADR-001
    Q1–Q7 confirmation), **#104** (user profile timezone), **#21**
    (squadron/team/duty-position repositories), or **#101/#100/#99**. #179,

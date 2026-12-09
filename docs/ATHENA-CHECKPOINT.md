@@ -5,13 +5,538 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. This file is canonical on `main` (merged in
-   PR #168). The **U31 block is current**; every block below it is history.
-   PR #181 carries a longer U30 narrative and is owner-escalated; it is not
-   required reading for recovery.
+1. Read this checkpoint completely. The **U36 block is current**; every block
+   below it is history. U33–U36 live on PR #185 (`athena/checkpoint-u32`) until it
+   merges; `main` still carries U31 (U32 lives only on this branch). PR #181 carries a longer U30 narrative and is
+   owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U36 — 2026-12-09T10:05Z, local 03:05 MST)
+
+> **Writer note.** Additive. Records the cycle-3 verification results, the
+> **third refused** gate on PR #184, and the owner escalation. Nothing was
+> merged in U36.
+
+### State
+
+- **Timestamp:** 2026-12-09T10:05Z (local 03:05 MST). `main` SHA
+  `492f7da91c234b28e13d8259d3b2b295a3109ff2` — unchanged; U36 merged nothing.
+- **PR #184** (#173 decision audit) — head
+  `9b8c9ec6e47277686164cb1d725d740ca7244fc1`, OPEN, **gate REFUSED (cycle 3)**:
+  - `Backend tests and quality` **SUCCESS** for the exact SHA (run 48269781805,
+    job 148184356433). `MERGEABLE` / `CLEAN`, not draft. No required reviews on
+    `main`.
+  - **APOLLO: `VERIFIED_WITH_GAPS`** — two independent reports at this SHA:
+    [R3 #issuecomment-7546820012](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7546820012)
+    (12/12 probes; 63 decision-audit/migration tests passed against a throwaway
+    **PostgreSQL** database) and
+    [R3b #issuecomment-7547045130](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7547045130)
+    (8/8 probes; SQLite only — no usable PG role in that session).
+  - **THEMIS: `APPROVE_WITH_NOTES`** — two independent reports at this SHA:
+    [R3 #issuecomment-7546830358](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7546830358)
+    and [R3b #issuecomment-7547041269](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7547041269).
+    Only LOW, explicitly non-blocking notes (docs wording; `INTENT_OVERVIEW`
+    literal could drift; a future choice kind with no closed set should fail in
+    CI rather than at write time).
+  - **Gate decision: REFUSED on condition 3** (APOLLO `VERIFIED_WITH_GAPS` is
+    never acceptance). Recorded with the full nine-condition table and an owner
+    decision request:
+    [#issuecomment-7547139847](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7547139847).
+    A status pointer was posted on #173:
+    [#issuecomment-7547140593](https://github.com/anotherhale/str-ready-room/issues/173#issuecomment-7547140593).
+  - **Substance is converged.** Both APOLLO reports agree the material gap
+    **G1 is closed** (out-of-set `chosen_value` on a directly constructed record
+    is rejected by `append()` and nothing is stored; a kind with no closed set
+    fails closed at `create()` and `append()`; legacy `chosen_value IS NULL` rows
+    still read and re-append idempotently). THEMIS mutation-verified the negative
+    tests (neutralising `closed_candidates` makes all four fail). Remaining
+    items are documented residuals: **G2** read-path strictness for an
+    out-of-band unknown `decision_type`/`outcome`; **G3** a hand-provisioned,
+    unledgered v3-shaped table fails closed at v3 adoption; **G4** no live
+    endpoint exercises the score path (issue #173 has no score use case).
+- **PR #185** (checkpoint PR) head `ab4854f8e5d557fa9727705e9cfd65806395bfc6`
+  before this block; carries U33–U35. OPEN, `MERGEABLE`, not draft. No APOLLO or
+  THEMIS report exists for any head of it.
+- **PR #181** (owner-escalated U30 narrative) still `CONFLICTING`/`DIRTY`. No
+  action.
+- **PR #171** still open and refused on `VERIFIED_WITH_GAPS`; #157 closes only
+  with it.
+- **#178**, **#182** still open with no owner reply.
+
+### Work performed (U36)
+
+1. **Concurrency check.** One ATHENA run active in this slot (conversation
+   `2f969ff5-…`); no competing writer observed.
+2. **Recovered the U35 dispatches.** Both cycle-3 reviewer conversations
+   (`97808dfc` APOLLO, `40c6bbec` THEMIS) reached `finished` but terminated
+   mid-run without posting a comment — APOLLO had already completed the full
+   suite (522 passed) and the architecture suite; THEMIS was still reading
+   diffs. Note for future runs: a `finished` status is not proof a reviewer
+   posted anything; check for the PR comment.
+3. **Re-dispatched tighter assignments** into the same workspaces (checkout and
+   `backend/.venv` already present), with hard instructions to cap tool calls,
+   reuse the existing checkout, and post the PR comment before finishing:
+   APOLLO `e8429cc4-76f1-44ab-953f-4bea76c82803` (`APOLLO-184-R3b`), THEMIS
+   `8fd25339-45ce-4dc5-ad98-69f60cd66366` (`THEMIS-184-R3b`). Both posted
+   reports bound to `9b8c9ec6…`.
+4. **Read every cycle-3 report in full** and mapped them to the gate; refused
+   the merge; escalated the interpretation to the owner rather than pressing the
+   verifier a fourth time.
+5. No code, CI, gate, or protection change was made by ATHENA.
+
+### Blockers and risks
+
+- **The gate is in a structural deadlock on #184.** APOLLO's own acceptance bar
+  treats *any* residual — including documented, accepted-behaviour residuals and
+  an environmental limit — as `VERIFIED_WITH_GAPS`, and the adapter forbids
+  accepting that. Three remediation cycles have converged on the same residual
+  set. Only the owner can decide whether documented residuals may be accepted
+  (option A), whether G2/G3 should be changed in code (option B), or whether to
+  track them separately (option C).
+- **PR #185 cannot stabilise.** Every ATHENA run appends a checkpoint block to
+  the same branch, which invalidates any review bound to an earlier head. Fix
+  (proposed below): freeze the head, review it, merge it, then use **one
+  checkpoint PR per cycle**.
+- Issue #182 (overlapping coordinator runs) is still unactioned; the
+  dispatch-at-handoff/poll-next-run pattern depends on it.
+- A reviewer conversation can report `finished` while having posted nothing.
+  Always verify the PR comment exists, bound to the exact SHA.
+
+### Exact next safe action
+
+1. **Check for an owner reply on PR #184** (the four options A–D in
+   [#issuecomment-7547139847](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7547139847)).
+   Do not merge #184 before it, and do not dispatch a fourth verification cycle.
+2. **If the owner chose A or C:** recheck `headRefOid`, `gh pr checks 184`,
+   `mergeable`/`mergeStateStatus`/`isDraft`, and the absence of an owner hold;
+   then merge with the repository method, verify the merge commit and the new
+   `main` SHA, verify post-merge CI, and close #173 only after that. Record the
+   owner decision verbatim as the authoritative source for the residual
+   acceptance.
+3. **If the owner chose B:** open a scoped issue for G2/G3, dispatch
+   HEPHAESTUS on it, and keep #184 open; re-enter the gate only with fresh
+   APOLLO and THEMIS at the new SHA.
+4. **Then close the checkpoint loop:** stop appending to PR #185 at its current
+   head, record the `backend-ci.yml` path-filter exemption for this docs-only
+   change on the PR with its reason, dispatch APOLLO and THEMIS for that exact
+   head, and merge it under the nine-condition gate. From the next cycle, keep
+   **one checkpoint PR per cycle** so a head can stabilise.
+5. Do not touch PR #171 or PR #181; do not act on #178 or #182 without an owner
+   decision.
+
+## Current checkpoint (U35 — 2026-12-09T09:38Z, local 02:38 MST)
+
+> **Writer note.** Additive. Records the reconciliation, the cycle-3 remediation
+> head, and the fresh independent reviews dispatched for it. Nothing was merged
+> in U35.
+
+### State
+
+- **Timestamp:** 2026-12-09T09:38Z (local 02:38 MST). Coordinator conversation
+  `2f969ff5-9e6a-4c9b-9e5e-385b39794c80`, title "🏛️ATHENA Wingman Automation —
+  2026-12-09 09:31:20 UTC".
+- **`main` SHA:** `492f7da91c234b28e13d8259d3b2b295a3109ff2` — unchanged; U35
+  merged nothing.
+- **PR #184** (#173 decision audit) — head
+  `9b8c9ec6e47277686164cb1d725d740ca7244fc1`, OPEN, not merged:
+  - Cycle-2 remediation landed as commit `9b8c9ec6` ("enforce closed-set
+    chosen_value at the write boundary"), 8 files, +175/−23, touching only
+    `AGENTS.md`, the decisioning/decision-audit application modules, two test
+    modules, ADR-013 and the decision-intelligence README. No `.github/`, no
+    gate/authority/CI/protection change.
+  - `Backend tests and quality` **SUCCESS** for that exact SHA (run
+    48269781805, job 148184356433). Required-check set satisfied.
+  - `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, not draft.
+  - **Both prior verdicts (`ccda69f6`) are void for the new head.**
+- **PR #185** (this checkpoint PR) head `1d1b59aa` before this block; carries
+  U33+U34. Needs fresh APOLLO + THEMIS on its final head before merge.
+- **PR #181** (owner-escalated U30 narrative) is now `CONFLICTING` / `DIRTY`
+  against `main`. No action: it moves only on an owner decision.
+- **PR #171** still open and refused on `VERIFIED_WITH_GAPS`; #157 closes only
+  with it.
+
+### Work performed (U35)
+
+1. **Concurrency check.** `GET /api/conversations/search` on
+   `http://127.0.0.1:8000` showed exactly one running ATHENA conversation — this
+   run (`2f969ff5`, 09:31:20Z). Prior ATHENA runs (`2baaa85e` 09:01Z,
+   `2617dc99` 08:31Z) are `finished`. HEPHAESTUS `0c2ddf8f` is `finished`. **No
+   competing writer.**
+2. **Confirmed the remediation landed.** PR #184 head moved from `ccda69f6` to
+   `9b8c9ec6`; inspected the remediation diff directly (canonical
+   `INTENT_CANDIDATES` + `CHOICE_CLOSED_SETS` + `closed_candidates()` in
+   `application/dto/decisioning.py`; membership re-check in
+   `validate_decision_audit_invariant`, called from `create()` and `append()`).
+   No layering violation: both modules are application-layer.
+3. **Owner check.** No owner reply on #178 or #182. Both decisions remain open.
+4. **Dispatched fresh independent reviews of `9b8c9ec6`**, each in its own
+   workspace and conversation, each instructed to post its own PR comment with
+   the full 40-character SHA and to not merge:
+   - APOLLO `97808dfc-08f3-4922-ba5c-5311ec9db962` (task
+     `APOLLO-2026-12-09-184-R3`), workspace `…/apollo-184-r3`, tools present,
+     `running`, no error events. Assignment includes probes for: out-of-set
+     `chosen_value` rejected at `append()` with no row stored; in-set accepted;
+     choice kind with no closed set fails closed; legacy `NULL` row still reads
+     and re-appends idempotently; idempotent/conflicting append; tenant scope;
+     migration v4.
+   - THEMIS `40c6bbec-4660-40c9-95e3-9a315868fa6b` (task
+     `THEMIS-2026-12-09-184-R3`), workspace `…/themis-184-r3`, tools present,
+     `running`, no error events.
+5. No code, CI, gate, or protection change was made by ATHENA.
+
+### Blockers and risks
+
+- PR #184 cannot merge until a fresh APOLLO `VERIFIED` and a fresh THEMIS
+  `APPROVE`/`APPROVE_WITH_NOTES` exist **for `9b8c9ec6`**. Any further push
+  invalidates both again.
+- This is remediation cycle 3 of a maximum of 3. If this cycle still returns
+  `VERIFIED_WITH_GAPS` for a gap that cannot be closed without an owner decision,
+  escalate the interpretation to the owner instead of pressing the verifier.
+- Issue #182 (overlapping runs) remains unactioned; no overlap occurred in this
+  slot, but the dispatch-at-handoff/poll-next-run pattern still depends on it.
+
+### Exact next safe action
+
+1. Poll `97808dfc` and `40c6bbec`. If either is still `running`, do not dispatch
+   duplicates; wait or hand off with the conversation ids recorded above.
+2. Read both posted PR comments. Confirm each states the full
+   `9b8c9ec6e47277686164cb1d725d740ca7244fc1` and was posted by the reviewer
+   itself.
+3. Recheck, immediately before any merge: PR #184 `headRefOid`, `gh pr checks
+   184` for that SHA, `mergeable`/`mergeStateStatus`/`isDraft`, branch
+   protection, and that no owner hold exists.
+4. Merge only if all nine gate conditions hold. `VERIFIED_WITH_GAPS` is never
+   acceptance. Use the repository merge method, then verify the merge commit,
+   the new `main` SHA, and post-merge CI before closing #173.
+5. If refused again: record it on the PR, and either remediate once more only if
+   the gap is code-closable, or escalate to the owner.
+6. Keep PR #185 separate: docs-only, so record the `backend-ci.yml` path-filter
+   exemption on it with its reason and obtain APOLLO + THEMIS for its final head
+   before merging. Do not touch PR #171 or PR #181.
+
+## Current checkpoint (U34 — 2026-12-09T09:20Z, local 02:20 MST)
+
+> **Writer note.** Additive. Records the **second refused** gate on PR #184, the
+> verification evidence for `ccda69f`, and remediation cycle 2 (dispatched,
+> still running at handoff). Nothing was merged in U34.
+
+### State
+
+- **Timestamp:** 2026-12-09T09:20Z (local 02:20 MST).
+- **`main` SHA:** `492f7da91c234b28e13d8259d3b2b295a3109ff2` — unchanged; U34
+  merged nothing.
+- **PR #184** (#173 decision audit) — head
+  `ccda69f6c1833eab6303283bcf41edd192d21d23`, **OPEN, not merged, gate REFUSED**:
+  - `Backend tests and quality` **SUCCESS** for that exact SHA (run
+    48264243914). Required-check set satisfied.
+  - `mergeable=MERGEABLE`, `mergeStateStatus=CLEAN`, not draft.
+  - **APOLLO: `VERIFIED_WITH_GAPS`** — comment
+    [#issuecomment-7546104095](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7546104095),
+    reviewed SHA `ccda69f6…`. Residual gaps G1–G4; G1 (closed-set membership not
+    enforced at the append boundary) is the only substantive one.
+  - **THEMIS: `APPROVE_WITH_NOTES`** — comment
+    [#issuecomment-7546162359](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7546162359),
+    reviewed SHA `ccda69f6…`. No CRITICAL/HIGH/MEDIUM; N1 and N5 resolved; one
+    LOW (same G1) explicitly non-blocking.
+  - **Gate decision: REFUSED on condition 3.** `VERIFIED_WITH_GAPS` is not
+    acceptance under the APOLLO adapter. Recorded on the PR:
+    [#issuecomment-7546251999](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7546251999).
+- **Branch protection (`main`), read successfully this run (HTTP 200):**
+  `enforce_admins=false`, `required_signatures=false`,
+  `required_linear_history=false`, `allow_force_pushes=true`,
+  `allow_deletions=true`, `required_conversation_resolution=false`,
+  `lock_branch=false`. No required status checks and no required PR reviews are
+  configured, so condition 7 is satisfied trivially while the required-check set
+  is still derived from `.github/workflows/` per the skill. **Correction to the
+  U32/U33 note that this endpoint returned 403:** the 403 was a transient
+  credential/scope condition, not a permanent restriction. Do not treat a 403
+  here as "no protection"; re-read it.
+
+### Work performed
+
+- Reconciled live state: `main` unchanged, PR #184 head `ccda69f6`, PR #185 head
+  `0cd2b8a` (`athena/checkpoint-u32`), PR #181 (U30 narrative) still open.
+- Read both round-2 reviews in full and mapped them to the gate:
+  APOLLO `VERIFIED_WITH_GAPS` → not accepted; THEMIS `APPROVE_WITH_NOTES` → would
+  have been acceptable, but the gate needs both.
+- Confirmed the gap is closable in code rather than only philosophical: the
+  closed set for `intent_routing` already exists as `INTENT_CANDIDATES`
+  (`backend/app/application/services/jev_decisions.py:39`) and `DecisionKind`
+  (`backend/app/domain/decisioning/decision.py:83`) already knows which kinds are
+  choice kinds. No new architecture is required.
+- Dispatched **remediation cycle 2** as `HEPH-2026-12-09-173-R2` in an
+  independent conversation `0c2ddf8f-36e3-4f36-a69a-bc217d42c849`
+  (workspace `.../automation-runs/35411528-…/hephaestus-173-r2`). Assignment
+  requires: membership enforcement in the shared validator from a single
+  canonical closed set, fail-closed for a choice kind with no defined set,
+  legacy `NULL` read tolerance, symmetric negative tests, ADR-013/README text
+  corrected, no CI/gate/authority/port/table change, push to the existing branch,
+  no new PR, no merge.
+- No code, CI, gate, or protection change was made by ATHENA.
+
+### Validation evidence actually performed (U34)
+
+- `gh pr view 184 --json headRefOid,mergeable,mergeStateStatus,isDraft,state` →
+  `ccda69f6…`, `MERGEABLE`, `CLEAN`, `false`, `OPEN`.
+- `gh pr checks 184` → `Backend tests and quality SUCCESS`
+  (`/actions/runs/48264243914/job/148165493119`).
+- `gh api …/branches/main/protection` → 200, fields above.
+- Comment audit: the two review comments and the gate comment are the only
+  #184 comments after 09:05Z; their SHAs match the PR head.
+
+### Blockers and risks
+
+- PR #184 cannot merge until a fresh APOLLO `VERIFIED` and THEMIS
+  `APPROVE`/`APPROVE_WITH_NOTES` exist for the **new** head. Any push by HEPH
+  invalidates both current verdicts.
+- This is remediation cycle 2 of a maximum of 3. If cycle 3 verification still
+  returns `VERIFIED_WITH_GAPS` for a gap that cannot be closed without an owner
+  decision, escalate the interpretation to the owner (do not merge, do not press
+  the verifier).
+- Issue #182 (overlapping coordinator runs) remains unactioned; two ATHENA runs
+  are not currently overlapping, but the dispatch pattern used here (dispatch at
+  handoff, poll next run) depends on it staying that way.
+
+### Exact next safe action
+
+1. Poll conversation `0c2ddf8f-36e3-4f36-a69a-bc217d42c849`. If `running`, do not
+   dispatch a second implementer on this branch; wait or hand off.
+2. When it reports a new head SHA, confirm the push landed on
+   `athena/issue-173-decision-audit-chosen-value` and that PR #184's head equals
+   it; wait for `Backend tests and quality` to pass for that exact SHA.
+3. Dispatch fresh, independent APOLLO and THEMIS reviews of the new SHA, each
+   posting its own comment with the full 40-character SHA. Do not author or edit
+   either report.
+4. Merge only if all nine conditions hold. Otherwise repeat once, then escalate.
+5. Keep PR #185 (checkpoint) separate: it is docs-only, so record the path-filter
+   exemption on it with its reason and obtain APOLLO + THEMIS evidence for its
+   head before merging.
+
+## Current checkpoint (U33 — 2026-12-09T08:52Z, local 01:52 MST)
+
+> **Writer note.** Additive and short by design. Records the **refused** gate on
+> PR #184 and remediation cycle 1. Nothing was merged in U33.
+
+### State
+
+- **Timestamp:** 2026-12-09T08:52Z (local 01:52 MST).
+- **`main` SHA:** `492f7da91c234b28e13d8259d3b2b295a3109ff2` — unchanged; U33 did
+  not merge anything.
+- **PR #184** (#173 decision audit), head
+  `eb71d3b804fbf043b0f01fa24bd6e92cabab0161`, **OPEN, not merged**:
+  - `Backend tests and quality` **SUCCESS** for that exact SHA (run 48259546704,
+    08:18:58Z). Required-check set satisfied.
+  - APOLLO **`VERIFIED_WITH_GAPS`**, same SHA
+    ([report](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7545337536)).
+    No blocking defect; gaps are defence-in-depth (no schema-level invariant),
+    the closed-candidate guarantee being compositional, stricter read-back for
+    out-of-band rows, the fail-closed v3 adoption edge, Python 3.13 vs the pinned
+    3.12, and the decided-score path having no end-to-end API route.
+  - THEMIS **`APPROVE_WITH_NOTES`**, same SHA
+    ([report](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7545365343)).
+    Findings N1–N6 all LOW/INFO, explicitly non-blocking with no unmet condition.
+  - `MERGEABLE` / `CLEAN` / not draft; no owner hold; reviewDecision empty.
+  - The branch forks from `9d98e2a2…`, which is an ancestor of `main`; the PR is
+    3 commits behind `main` (the #183 merge) with no conflict. Not a gate
+    condition, but a rebase or merge from `main` would invalidate both verdicts
+    and must not be done casually.
+- **PR #185** (this checkpoint PR, branch `athena/checkpoint-u32`) now carries
+  U32 + U33. Open until merged; **needs fresh APOLLO + THEMIS on its new head**.
+- **PR #181** (owner-escalated U30 narrative) untouched.
+- **PR #171** still open and refused on `VERIFIED_WITH_GAPS`; not required
+  reading. #157 closes only with #171.
+- **Issues:** #182 and #178 still await owner decisions (no owner reply this
+  run); #179/#177 held behind #178; #173 stays open until #184 merges and
+  post-merge verification completes.
+
+### What U33 did
+
+1. **Reconciled live state** (`main` `492f7da9…`, open PRs #184/#185/#181,
+   check-run list for `eb71d3b8…`) against the U32 block. Live state matched.
+2. **Ran the gate on #184 and refused it on condition 3.** `VERIFIED_WITH_GAPS`
+   is never acceptance; ATHENA does not upgrade a verdict. The refusal, both
+   verdicts, the links, and the next step are recorded on the PR in
+   [comment 7545399571](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7545399571).
+3. **Dispatched remediation cycle 1** (of a maximum of 3) as a separate,
+   independent HEPHAESTUS conversation: task **`HEPH-2026-12-09-173-R1`**,
+   conversation `a354399c-0177-41d8-a316-b71000503ddd`, workspace
+   `…/hephaestus-173-r1`, branch `athena/issue-173-decision-audit-chosen-value`.
+   Scope: enforce the decided/abstained invariant at the audit write boundary as
+   well as the builder; add THEMIS's three missing symmetric negative tests;
+   document legacy-NULL read tolerance, read-path strictness, the fail-closed v3
+   adoption edge, and why no SQL `CHECK` is added (it would require rewriting
+   legacy rows, which the forward-only, data-preserving policy forbids). It must
+   push to the existing branch, not open a new PR, and must not merge or claim
+   review verdicts.
+
+### Specialist assignments and ownership boundaries
+
+| Specialist | Conversation | Scope |
+|---|---|---|
+| APOLLO | `25ec2f44-bdc3-4e59-a53b-2ac847b1084d` (finished) | Independent verification of `eb71d3b8…` |
+| THEMIS | `c8601296-3a65-4ef3-84f3-9d14851207a1` (finished) | Independent read-only review of `eb71d3b8…` |
+| HEPHAESTUS | `a354399c-0177-41d8-a316-b71000503ddd` (dispatched) | Remediation cycle 1 on PR #184 |
+
+Each reviewer used its own clone (`…/apollo-184`, `…/themis-184`) and posted a
+report bound to the full 40-character SHA. ATHENA did not author or edit either
+report; it quoted the verdicts only.
+
+### Decisions and authoritative sources
+
+- **`VERIFIED_WITH_GAPS` → not accepted** (`athena-coordination` skill, APOLLO
+  verdict adapter; AGENTS.md "Authority and merge controls"). The remediation
+  cycle, not an override, is the response.
+- **No merge, no gate/CI/branch-protection/authority change** in U33.
+- **The checkpoint PR is not merged in the run that authored it**, because a new
+  commit voids both verdicts and this run has no fresh evidence for the new head.
+
+### Validation evidence
+
+- Check-run list for `eb71d3b804fbf043b0f01fa24bd6e92cabab0161`: exactly one run,
+  `Backend tests and quality`, `completed` / `success`, `head_sha` equal to the
+  reviewed SHA. No absent-run risk for a `backend/**` change.
+- APOLLO and THEMIS both confirmed `git rev-parse HEAD` = `eb71d3b8…` in their
+  own clones and reported real test output (APOLLO: 511 passed locally, 25
+  architecture tests, 28 passed against PostgreSQL 16; THEMIS: 511 passed, ruff
+  clean, mypy clean over 168 files).
+- **Limitation:** `GET /branches/main/protection` returns `403 Resource not
+  accessible by personal access token`; the token cannot read branch protection.
+  `mergeStateStatus` was `CLEAN` and `reviewDecision` empty, and earlier runs
+  recorded no protection on `main`. Treat "protection state" as *not directly
+  observable*, not as "absent".
+
+### Blockers, risks, unresolved owner decisions
+
+- **#184 cannot merge until a fresh APOLLO returns `VERIFIED` for the new head.**
+  Risk: the schema-level-invariant item cannot be satisfied without rewriting
+  legacy rows, so a second `VERIFIED_WITH_GAPS` is plausible. If cycle 2 also
+  returns it, **escalate the interpretation to the owner** rather than merging or
+  pressuring the verifier.
+- **#178 / #182 owner decisions still outstanding**; #179/#177 remain blocked.
+- No repository integrity failure; no competing ATHENA run observed.
+
+### Exact next safe action
+
+1. Read `AGENTS.md` and `.agents/skills/athena-coordination/SKILL.md` first.
+2. Verify `main` is `492f7da9…` and PR #183 is `MERGED`.
+3. **Poll conversation `a354399c-0177-41d8-a316-b71000503ddd` first** — at U33
+   handoff (08:57Z) HEPH-2026-12-09-173-R1 was still `running` and had issued only
+   its first terminal action. Do **not** dispatch a second implementation
+   conversation on that branch; poll or resume this one. Then confirm whether it
+   pushed to `athena/issue-173-decision-audit-chosen-value` and record the new
+   head SHA.
+   - If it did not finish, re-dispatch or finish it; do not start a second
+     implementation conversation on the same branch.
+   - If it pushed, confirm `Backend tests and quality` passes for the **new**
+     head SHA. An absent run fails closed.
+4. Dispatch **fresh, independent** APOLLO and THEMIS bound to the new head SHA,
+   each in its own clone and its own conversation, each posting a report with the
+   full 40-character SHA. Reuse the established recipe:
+   `GET /api/settings` with `X-Expose-Secrets: encrypted` on the agent-canvas
+   backend (`http://127.0.0.1:18000`, key in
+   `~/.openhands/agent-canvas/api-key.txt`), strip `schema_version` and
+   `mcp_config`, merge the `terminal`/`file_editor`/`task_tracker` tools, set the
+   `load_*_skills` flags, `secrets_encrypted: true`, `NeverConfirm`,
+   `worktree: false`, and a fresh absolute workspace.
+5. Apply the nine-condition gate to the new head. Merge only on APOLLO
+   `VERIFIED` + THEMIS `APPROVE`/`APPROVE_WITH_NOTES` with no unmet condition.
+   On merge, verify the merge commit, the new `main` SHA, and post-merge CI, then
+   close #173 only after that verification.
+6. Then gate PR #185 (docs-only: record the path-filter exemption for
+   `backend-ci.yml` on the PR with its reason) and update the checkpoint with a
+   U34 block.
+
+### Workspace assumptions
+
+- Agent-canvas backend `http://127.0.0.1:18000`; port 8001 was down this run.
+- Reviewer/implementer clones live beside the main checkout under
+  `…/automation-runs/f2f74d59-a689-406b-ba1e-f95074e17ff8/`; the main checkout
+  stays on `main` and was never written to.
+- The main checkout is a grafted/shallow clone: `git diff main...<branch>` fails
+  without a merge base. Use `gh pr diff` or an explicit `FETCH_HEAD` range.
+- `/tmp` artifacts (`pr184.diff`, prompt files, dispatch script) are ephemeral;
+  the recipe above is the durable record.
+
+
+## Current checkpoint (U32 — 2026-12-09T08:26Z, local 01:26 MST)
+
+> **Writer note.** Additive and short by design. Records the merge of PR #183 and
+> the handoff to the #173 gate review.
+
+### State
+
+- **Timestamp:** 2026-12-09T08:26Z (local 01:26 MST).
+- **`main` SHA:** `492f7da91c234b28e13d8259d3b2b295a3109ff2` — the merge commit of
+  PR #183. U31 is now canonical on `main`.
+- **Open PRs:** **#184** (#173 decision audit; head
+  `eb71d3b804fbf043b0f01fa24bd6e92cabab0161`; `Backend tests and quality` passing
+  in 56 s), **#185** (this block's own checkpoint PR, open until merged), and
+  **#181** (owner-escalated U30 checkpoint; do not merge or amend its prose).
+  #171 remains open and refused on `VERIFIED_WITH_GAPS`; it is not required
+  reading.
+- **Open issues unchanged:** #182 and #178 await owner decisions (no owner reply
+  as of this run); #179/#177 stay held behind #178; #173 stays open until #184 is
+  merged and verified; #157 closes only with #171.
+
+### What U32 did
+
+1. **Closed the U31 gate.** PR #183 was refused in cycle 1 (APOLLO
+   `VERIFIED_WITH_GAPS`, THEMIS `APPROVE_WITH_NOTES`). Five distinct defects were
+   verified against live state and corrected in commit `a841232`; APOLLO's two
+   gaps and THEMIS's four findings overlapped on the #182 comment claim. That
+   commit voided both cycle-1 verdicts, so fresh reviews were obtained.
+2. **Merged #183 under the full nine-condition gate** at head
+   `a8412329511137dcee65d5ac9ed90969fd148b90`:
+   - APOLLO `VERIFIED`, same SHA, "Gaps: None" → `ACCEPT`.
+   - THEMIS `APPROVE_WITH_NOTES`, same SHA, all four prior findings `[FIXED]`,
+     notes explicitly "non-blocking, no unmet conditions".
+   - Required-check exemption recorded on the PR: the only workflow,
+     `backend-ci.yml`, is path-filtered to `backend/**` and itself, so a
+     `docs/**`-only change triggers no job.
+   - `MERGEABLE` / `CLEAN` / not draft; no branch protection on `main`; no
+     review threads; no owner hold on #183.
+   - Merge commit `492f7da9…`; head branch auto-deleted.
+3. **Verified post-merge.** `main` is `492f7da9…`. No workflow run was created
+   for it, which is the expected path-filter result, not a missing run. No
+   post-merge regression.
+
+### Decisions and authoritative sources
+
+- Cycle-1 verdicts were void, not downgraded: a head change invalidates both
+  reviews (`athena-coordination` skill, review-validity rule). Re-review was
+  obtained rather than reasoning about whether the gaps were "minor".
+- `VERIFIED_WITH_GAPS` was treated as non-acceptance and drove the fix cycle, not
+  an override.
+- No gate, authority, CI, or branch-protection text was changed by this work.
+
+### Exact next safe action
+
+1. Read `.agents/skills/athena-coordination/SKILL.md` and `AGENTS.md` first.
+2. Verify `main` is `492f7da9…` and PR #183 is `MERGED`.
+3. Gate **PR #184** (#173, `backend/**` change → the full required-check set
+   applies; a passing run for the exact head SHA is mandatory):
+   a. Confirm `Backend tests and quality` passes for head `eb71d3b8…`, or a newer
+      head if HEPHAESTUS amended it. An absent run fails closed.
+   b. Confirm the change matches #173's acceptance criteria: closed-set
+      `chosen_value` (never free text), nullable `chosen_value`/`score` where
+      NULL ≠ 0.0, `DECIDED ⇔ chosen_value set` enforced in the domain
+      constructor, forward-only migration v4, tenant-scoped append-only audit,
+      and no sensitive data stored.
+   c. Dispatch **fresh, independent** APOLLO and THEMIS reviews bound to the
+      exact head SHA. Do not reuse any verdict from this run.
+   d. Merge only if all nine gate conditions hold for that SHA.
+4. Do not implement #179/#177 before the owner answers #178. Do not touch #181.
+   Keep #171 unmerged.
+5. On any failure or ambiguity, stop and record it; keep the branch.
+
+### Workspace assumptions
+
+- Reviews must run in their own clone. In this run one reviewer ran
+  `git checkout <sha>` inside the coordinator's checkout and detached its HEAD;
+  it was recovered by `git checkout <branch> && git reset --hard <commit>`. Give
+  each reviewer an explicit clone path and forbid checkout outside it.
 
 
 ## Current checkpoint (U31 — 2026-12-09T08:05Z, local 01:05 MST)

@@ -1,10 +1,12 @@
 """Append-only decision audit persistence: idempotency and tenant isolation."""
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import datetime, timedelta
+from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import String, create_engine, inspect, text
 from sqlalchemy.orm import Session
 
 from app.adapters.persistence.sqlalchemy.mappers import (
@@ -23,7 +25,7 @@ NOW = datetime(2026, 3, 10, 13, 0, 0)
 
 
 def _provenance(**overrides) -> DecisionProvenance:
-    values = {
+    values: dict[str, Any] = {
         "decision_type": "intent_routing",
         "context_hash": "a" * 64,
         "context_schema_version": "1.0",
@@ -64,7 +66,7 @@ def _record(
 
 
 @pytest.fixture
-def session() -> Session:
+def session() -> Iterator[Session]:
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     with Session(engine) as session:
@@ -160,8 +162,14 @@ def test_get_by_id_never_crosses_the_tenant_boundary(session: Session) -> None:
 def test_version_columns_can_hold_the_domain_maximums() -> None:
     columns = DecisionAuditRow.__table__.c
 
-    assert columns.correlation_id.type.length >= MAX_CORRELATION_LENGTH
-    assert columns.policy_version.type.length >= 120
+    correlation_type = columns.correlation_id.type
+    policy_type = columns.policy_version.type
+    assert isinstance(correlation_type, String)
+    assert isinstance(policy_type, String)
+    assert correlation_type.length is not None
+    assert policy_type.length is not None
+    assert correlation_type.length >= MAX_CORRELATION_LENGTH
+    assert policy_type.length >= 120
 
 
 def test_list_for_squadron_is_tenant_scoped_newest_first_and_bounded(session: Session) -> None:

@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import cast
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import Table, create_engine, inspect, text
 from sqlalchemy.orm import Session
 
 from app.adapters.persistence.sqlalchemy.mappers import (
@@ -56,7 +57,7 @@ def test_legacy_schema_expands_without_losing_owner_data() -> None:
     # Expand the existing tables first, then create the new ORM tables/indexes.
     first = run_additive_migrations(engine)
     for model in (SquadronRow, MembershipRow, TeamRow, TeamMembershipRow, DutyPositionRow, DutyPositionAssignmentRow):
-        model.__table__.create(engine, checkfirst=True)
+        cast(Table, model.__table__).create(engine, checkfirst=True)
     second = run_additive_migrations(engine)
 
     assert "tasks.squadron_id" in first
@@ -97,9 +98,21 @@ def test_squadron_foundation_entities_round_trip_through_mappers() -> None:
             duty_position_to_row(position), duty_position_assignment_to_row(assignment, squadron_id=squadron.id),
         ])
         session.commit()
-        assert row_to_squadron(session.get(SquadronRow, "squadron-1")) == squadron
-        assert row_to_membership(session.get(MembershipRow, "membership-1")) == membership
-        assert row_to_team(session.get(TeamRow, "team-1")) == team
-        assert row_to_team_membership(session.get(TeamMembershipRow, "tm-1")) == team_membership
-        assert row_to_duty_position(session.get(DutyPositionRow, "position-1")) == position
-        assert row_to_duty_position_assignment(session.get(DutyPositionAssignmentRow, "assignment-1")) == assignment
+        squadron_row = session.get(SquadronRow, "squadron-1")
+        membership_row = session.get(MembershipRow, "membership-1")
+        team_row = session.get(TeamRow, "team-1")
+        team_membership_row = session.get(TeamMembershipRow, "tm-1")
+        position_row = session.get(DutyPositionRow, "position-1")
+        assignment_row = session.get(DutyPositionAssignmentRow, "assignment-1")
+        assert squadron_row is not None
+        assert membership_row is not None
+        assert team_row is not None
+        assert team_membership_row is not None
+        assert position_row is not None
+        assert assignment_row is not None
+        assert row_to_squadron(squadron_row) == squadron
+        assert row_to_membership(membership_row) == membership
+        assert row_to_team(team_row) == team
+        assert row_to_team_membership(team_membership_row) == team_membership
+        assert row_to_duty_position(position_row) == position
+        assert row_to_duty_position_assignment(assignment_row) == assignment

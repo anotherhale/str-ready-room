@@ -820,3 +820,32 @@ appended as decisions are made. Each entry is tagged with its category:
   220 tests and `ruff check app tests` stays clean. Test doubles remain genuine
   second adapters and must keep up with their ports — the same rule `AGENTS.md`
   already states for exercising adapters against real protocols.
+
+## D-042 — The quality-gate guard is structural and sweeps leaked probes (2026-12-09)
+
+- **Category:** ED
+- **Context:** The guard that protects D-041
+  (`backend/tests/architecture/test_quality_gate.py`) matched the literal workflow
+  line `- name: Run mypy` and then `stripped.startswith("run:")`. A harmless
+  workflow refactor — renaming the step, switching to `python -m mypy`, or using a
+  YAML block scalar — failed the guard even though the gate was still in force.
+  Separately, the injection probe removes its temp directory in `finally`, but a
+  SIGKILL (OOM or forced stop) bypasses that, leaving a type-erroring
+  `tests/_gate_probe_<uuid>/probe.py` that fails every later bare `mypy` until
+  deleted by hand (issue #180).
+- **Decision:** The guard parses `backend-ci.yml` with `yaml.safe_load` and asserts
+  on the resolved `run` command, tolerating `mypy`, `python -m mypy`, and block
+  scalars while still rejecting any path argument (`mypy app`). The probe test
+  sweeps stale `tests/_gate_probe_*` directories before it runs, and
+  `backend/.gitignore` ignores them. The gate itself is unchanged:
+  `[tool.mypy] files = ["app", "tests"]` and `check_untyped_defs = true` stay in
+  force, and no `type: ignore` is added.
+- **Alternatives:** (a) Keep the line-string matcher and edit the test for each
+  harmless workflow change — rejected: it fails closed on safe refactors and
+  invites someone to weaken it. (b) Add a separate CI job — rejected: more
+  surface, same guard. (c) Only `.gitignore` the probes without sweeping —
+  rejected: an ignored file still breaks bare `mypy`.
+- **Consequences:** The guard now survives step renames and equivalent invocations
+  and still fails on a path argument. A killed run no longer poisons the gate.
+  `pytest`, bare `mypy`, and `ruff check app tests` stay green.
+

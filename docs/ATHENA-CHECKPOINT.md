@@ -8,8 +8,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 1. Read this checkpoint completely. The **U43 block is current**; every block
    below it is history. `main` (`e028c616`, merge of PR #190) carries the
    checkpoint up to **U42**. The U43 block is carried on branch
-   `athena/checkpoint-u43`; read that copy for it. PR #181 carries a longer U30
-   narrative and is owner-escalated; it is not required reading for recovery.
+   `athena/checkpoint-u43` (PR #192, open); read that copy for it. PR #181
+   carries a longer U30 narrative and is owner-escalated; it is not required
+   reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from the U43 block's "Exact next safe action". Do not restart
@@ -45,9 +46,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **Reconciliation at 14:59Z:** 104 open issues, 3 open PRs. `main` advanced
   only through the PR #190 merge; no other writer committed to the repository.
 - **Open PRs:** #184 (#173 decision audit) head `9b8c9ec6…`, gate refused on
-  condition 3 (two independent `VERIFIED_WITH_GAPS`); #181 head `905aeb97…`,
-  previously `CONFLICTING`, mergeable state `UNKNOWN` at read time; #171 head
-  `e5639b8e…`, latest APOLLO `VERIFIED_WITH_GAPS`.
+  condition 3 (two independent `VERIFIED_WITH_GAPS`) and **owner-escalated** —
+  its 09:53:20Z gate record requests an owner A/B/C/D decision after three
+  remediation cycles; #181 head `905aeb97…`, open, `CONFLICTING`/`DIRTY`,
+  owner-escalated; #171 head `e5639b8e…`, latest APOLLO `VERIFIED_WITH_GAPS`.
 
 ### Nits carried forward (non-blocking, not merged as fixes)
 
@@ -61,22 +63,49 @@ This block uses observed timestamps only; it does not repeat the forward-dating.
 
 ### Owner-gated items (do not start without an owner decision)
 
+This list is **not exhaustive**; the fuller set and reasons are in the U42 block
+("Owner-gated / unresolved owner decisions"). It repeats here because a
+successor that treats U42 as history must not lose the holds.
+
 - **#178** — authority-surface carve-out for the coordinator's own merge
   authority. Carve-out surfaces recorded in the U42 block.
+- **#179** — frontend CI coverage, required-check precision, merge-gate text,
+  and three-document parity; reaches `.github/workflows/**` and the architecture
+  document, so it waits on #178.
+- **#177 merge-authority line** — the one line in
+  `.agents/skills/themis-independent-pr-review/SKILL.md` that restates merge
+  authority must be left for an owner ruling; port only the remainder.
+- **Stale checkpoint pointers** — the `athena/checkpoint-init` / PR #168
+  references in `AGENTS.md` and the ATHENA skill edit gate/authority files and
+  are conservatively owner-gated until a ruling.
+- **#173** — implemented by the gate-refused PR #184; it waits on the owner
+  decision recorded in that PR's 09:53:20Z escalation comment.
 - **#182** — overlapping scheduled runs in the same slot.
 - **#191** — durable local run record (run identity, concurrency evidence).
+- **#188 (conservatively)** — U40 recorded that #188 edits the quality-gate
+  guard and must wait for the #178 ruling; the U42 block's claim that #188
+  touches no #178 surface contradicts U40, so until that is resolved #188 is
+  treated as owner-gated (fail closed).
 
 ### Exact next safe action
 
 1. Reconcile live GitHub state against this block before any dispatch.
-2. **#184** is the highest-priority unblocked item but is *not* merge-eligible:
-   two independent APOLLO `VERIFIED_WITH_GAPS` reports on head `9b8c9ec6…`.
-   Resolve every gap, push a new head, and obtain fresh APOLLO and THEMIS
-   evidence for that SHA; never reuse the old verdicts.
-3. **#171** likewise carries `VERIFIED_WITH_GAPS` and closes only with a fresh
-   verified SHA. **#181** is `CONFLICTING` and owner-escalated; re-read its
-   comment log before touching it.
-4. Do not dispatch #178, #182, or #191 without an owner decision.
+2. **#184 is owner-escalated, not dispatchable.** Its 09:53:20Z gate record
+   requests an owner A/B/C/D decision after three remediation cycles converged
+   on the same residual set (G2/G3 are architecture residuals). Do **not** start
+   a fourth remediation cycle, do not close G2/G3 by code, and do not re-run
+   verification on the same head; await the owner's decision. #173 waits on the
+   same decision.
+3. **#171** carries `VERIFIED_WITH_GAPS`; it closes only with a fresh head and
+   fresh APOLLO/THEMIS evidence for that SHA. **#181** is open, `CONFLICTING`,
+   and owner-escalated; re-read its comment log before touching it.
+4. Do not dispatch any item in "Owner-gated items" without an owner decision.
+5. **Eligible work touching no #178 surface:** the remaining #177 skill ports,
+   **excluding** the merge-authority line and the `athena-coordination` skill.
+   #188 is treated as owner-gated above until the U40/U42 contradiction over the
+   quality-gate guard is resolved.
+6. If no eligible unit is open beyond the above, dispatch nothing and record the
+   idle outcome. Do not invent work to fill the slot.
 
 ### Workspace assumptions
 

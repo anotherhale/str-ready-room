@@ -60,6 +60,7 @@ Reviewed SHA `e96cf575` only.
 No APOLLO run names `a5ef268`. Prior APOLLO PASS is void. Outstanding.
 
 ### Validation evidence
+- **PR #170 comment posted:** `#issuecomment-7536274041` (verification at `a5ef268`, THEMIS-verdict correction, uv.lock finding) — newest PR comment.
 - **Independent (ATHENA run `88db9c0a`, not APOLLO)** at `a5ef268`: 483 passed,
   19 architecture, ruff clean, mypy clean (116 files). CI `Backend tests and
   quality` on `a5ef268`: **success**.

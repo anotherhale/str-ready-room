@@ -85,6 +85,15 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - The checkpoint still lives only on PR #168, not `main` — duplicate-work risk
   until it is merged.
 - Duplicate-coordinator cause unconfirmed (see the defect above).
+- **Live duplicate run on the next unit.** WINGMAN run `f09b7823` was still
+  `RUNNING` at 04:15Z (its `timeout_at` was 04:12:55Z) with
+  `current_phase = "Read new index rendering functions"` - it is working on
+  Issue #157 / PR #171. It had not pushed to
+  `athena/issue-157-execution-log-index` (head still `e5639b8e`) when this
+  checkpoint was written. It was not stopped, because it may be about to land
+  a usable slice. **The next run must treat that branch as possibly-owned:
+  fetch first, and if the head moved, review and continue that work instead
+  of redoing it.**
 
 ### Next eligible backlog item / exact next safe action
 
@@ -95,8 +104,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   1. Confirm `origin/athena/checkpoint-init` head is this commit, and that no
      second coordinator is active (`GET /api/automation/v1` on
      `http://127.0.0.1:18001`; expect WINGMAN `INACTIVE`).
-  2. Confirm #171 is still open at `e5639b8e...`; if the head moved, re-read the
-     diff first.
+  2. Confirm #171 is still open, and compare its head with `e5639b8e...`. If it
+     moved, another writer (most likely run `f09b7823`) pushed: re-read the
+     diff, review it as the current state, and continue from there rather than
+     reimplementing. If it did not move, proceed with APOLLO.
   3. Run APOLLO in a fresh worktree at `e5639b8e`: `cd scripts/wingman &&
      python3 -m pytest tests -q` (add the repo root to `PYTHONPATH` if the
      package import fails), plus the backend suite for regression. Record the

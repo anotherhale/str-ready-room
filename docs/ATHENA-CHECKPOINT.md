@@ -6,10 +6,11 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 ## How to resume
 
 1. Read this checkpoint completely. The **U50 block is current**; every block
-   below it is history. `main` (`c89c746`, merge of PR #197) carries the
-   checkpoint through **U45**, so the U46-U49 narrative lives in the comment log
-   of closed PR #198 rather than in this file. PR #181 carries a longer U30
-   narrative and is owner-escalated; it is not required reading for recovery.
+   below it is history. At the U50 writing timestamp, `main` (`c89c746`, the
+   merge commit of PR #197) carried the checkpoint through **U45**; once PR #200
+   merges, `main` carries U50 as well. The U46-U49 narrative lives in the comment
+   log of closed PR #198. PR #181 carries a longer U30 narrative and is
+   owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state. Live GitHub is
    authoritative: this file records only facts that cannot drift.
@@ -26,22 +27,30 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 ### State
 
 - **`main`:** `c89c746633ef2e6a340005be600d9825420e3bf9`, the merge commit of PR
-  #197 ("Integrate ZEUS adjudication into the Pantheon"). PR #197 was
-  owner-authored and is merged.
+  #197. Its merge-commit subject is "Integrate ZEUS adjudication into the
+  Pantheon"; the live PR title is "Add ZEUS Pantheon adjudication skill". PR #197
+  was owner-authored and is merged.
+- **This block's carrier:** branch `athena/checkpoint-u50`, PR #200. Both are
+  GitHub-derivable, so a successor can check them directly.
 - **Issue #177 is `CLOSED`** (`closed_at 2026-12-09T16:50:25Z`). This supersedes
   the U45 statement that it was `OPEN`: GitHub closed it one second after PR #195
-  merged, through the issue link created when #195 was opened, even though that
-  PR's body had been changed to "Part of #177". Its owner-gated remainder (the
-  merge-authority sentence in `themis-independent-pr-review/SKILL.md`) stays
-  under **#178**; its non-owner-gated documentation residue is tracked as
+  merged, through the closing link #195 retained. #195's recorded body revisions
+  drop its own closing keyword, and the "Part of #177" wording belongs to PR
+  #194, not #195. Its owner-gated remainder (the merge-authority sentence at
+  `themis-independent-pr-review/SKILL.md:150`) is a **standalone owner-gated
+  hold**, not part of #178: #178's scope is the ATHENA/`AGENTS.md`/workflow
+  carve-out and its body does not mention that line, and #179 covers a different
+  THEMIS clause. Its non-owner-gated documentation residue is tracked as
   **#199**.
 - **PR #198 (`athena/checkpoint-u47`) is closed as superseded and was never
   merged.** It went through five heads - `2c1ce9b5`, `fb132b50`, `86b741aa`,
-  `78ad6613`, `e38638f2` - and the nine-condition gate was never satisfied at
-  any of them: APOLLO returned `VERIFIED_WITH_GAPS` at each reviewed head, or a
-  THEMIS report carried a blocking `[MEDIUM]`, and `VERIFIED_WITH_GAPS` is never
-  acceptance. Per-head verdicts, findings, and comment ids stay in that PR's
-  comment log.
+  `78ad6613`, `e38638f2`. The first four were independently reviewed and the
+  nine-condition gate was never satisfied at any of them: APOLLO returned
+  `VERIFIED_WITH_GAPS`, or a THEMIS report carried a blocking `[MEDIUM]`, and
+  `VERIFIED_WITH_GAPS` is never acceptance. The fifth, `e38638f2`, was pushed but
+  never re-reviewed before the loop stopped, so it carries no verdict and closing
+  the PR discards no accepted one. Per-head verdicts, findings, and comment ids
+  stay in that PR's comment log.
 - **Why the loop was stopped rather than continued.** Every blocking finding
   across those heads was a claim about *volatile live state* - an "open PRs"
   list, an inventory of remote branches, a net-diff count that moved when the
@@ -56,10 +65,12 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   issue and PR state changes, decisions, holds, and next actions. It does not
   enumerate mutable sets (open PRs, branches, issue counts) and does not restate
   a number that a later commit can change. Mutable state is reconciled against
-  live GitHub, as step 3 of "How to resume" requires. The one local-only element
-  it keeps is the "Workspace assumptions" section the ATHENA skill requires,
-  framed as assumptions about this run's workspace rather than as verified fact.
-  It records no run identity, concurrency, or elapsed-time claim.
+  live GitHub, as step 3 of "How to resume" requires. It keeps exactly two
+  local-only elements, each required by the ATHENA skill and labelled as such:
+  the writing timestamp at the top of the block, and the "Workspace assumptions"
+  section, framed as assumptions about this run's workspace rather than as
+  verified fact. It records no run identity, concurrency, or elapsed-time
+  claim.
 
 ### Holds (do not start without an owner decision)
 
@@ -77,8 +88,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   is resolved.
 - **#128, #127, #126, #125, #124, #123, #121** - historical WINGMAN multi-session
   line, superseded in practice by the single-coordinator model.
-- **Gate-blocked, not owner-gated:** **#171** (#157 execution-log index) is open
-  with no accepting APOLLO verdict; **#181** is `CONFLICTING` and owner-escalated.
+- **Gate-blocked, not owner-gated (as of the writing timestamp):** **#171**
+  (#157 execution-log index) had no accepting APOLLO verdict; **#181** was
+  `CONFLICTING` and is owner-escalated. Both values are mutable - re-check them
+  on GitHub rather than trusting this line.
 - Do not touch the merge-authority line in
   `themis-independent-pr-review/SKILL.md`, `.github/workflows/**`, the
   `athena/checkpoint-init` / PR #168 pointers in `AGENTS.md`, or branch

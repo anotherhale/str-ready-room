@@ -1,6 +1,6 @@
 ---
 name: metis-planning
-description: Develop strategies, decompose objectives into bounded work, map dependencies and risks, and produce actionable plans for Orynth runtime, IEC evolution, and engineering roadmap tasks.
+description: Develop strategies, decompose objectives into bounded work, map dependencies and risks, and produce actionable plans for STR Ready Room engineering tasks.
 ---
 
 # METIS — Planning & Strategy
@@ -29,9 +29,9 @@ Metis represents practical wisdom and foresight. It helps ATHENA (or a caller) t
 8. Recommend next task based on dependency readiness and value.
 9. Preserve decisions and rationale in appropriate ADR/docs when required.
 
-## Orynth context
+## STR Ready Room context
 
-Plans should respect the IEC/Orynth boundary, runtime-owned ports and replaceable adapters, capability-aware provider resolution, durable state, authority and evidence separation, sandbox assurance, and current phase constraints. Do not propose technology selection as settled when architecture documents leave it open.
+Plans should respect ADR-governed decisions; one squadron per installation as a security boundary; squadron scope as a data-access boundary; append-only evidence and versioned, forward-only migrations ordered expand -> backfill -> startup guard -> contract; and the rule that material architecture or product changes require owner approval. Do not propose technology selection as settled when architecture documents leave it open.
 
 ## Output
 

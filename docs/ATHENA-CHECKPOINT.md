@@ -38,7 +38,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   pending #208), #200 (U50 checkpoint, owner-escalated through #201 - do not
   touch), #184 (#173 decision audit, owner-gated A/B/C/D), #181
   (`athena/checkpoint-u30`, owner-escalated), #171 (#157 execution-log index,
-  gate-blocked). **101 open issues.** Nothing was opened or closed this run.
+  gate-blocked). **101 open issues.** No backlog item was opened or closed this
+  run: the only GitHub state changes were this run's own merge of PR #207 and the
+  opening of the PR that carries this block.
 - **No competing ATHENA writer.** The 22:30Z run finished at 22:34Z; this is the
   23:00Z scheduled run. Its two delegated review conversations are `finished`.
 
@@ -78,6 +80,26 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   commit**, which is expected - `backend-ci.yml`'s `push` trigger is path-
   filtered to `backend/**` exactly like its `pull_request` trigger, so a
   docs-only push to `main` runs no workflow. No regression to conceal.
+
+### Review outcome on this block (23:19Z) - one LOW wording gap, corrected
+
+- **APOLLO `VERIFIED_WITH_GAPS`** for head `0f278d5` (comment `7569082576`):
+  claims (a), (b), (c), (d), (e) and (g) fully confirmed, (f) confirmed except
+  one LOW wording gap - the unqualified sentence "Nothing was opened or closed
+  this run" is contradicted by the run merging #207 and opening this PR. The
+  adapter maps it to **not accepted**.
+- **THEMIS `APPROVE_WITH_NOTES`** for the same head (comment `7569055332`):
+  every claim independently confirmed, the same LOW wording note, and
+  "Blocking conditions / required changes: None".
+- **Resolution:** that sentence is scoped in the follow-up commit on this
+  branch (the commit that adds this subsection) to say no *backlog item* was
+  opened or closed, naming the merge and this PR as the run's only state
+  changes. Because the head SHA changed, both reviews are re-obtained for the
+  new head; their verdicts did not exist at this writing timestamp, so the gate
+  on this PR is open, not satisfied.
+- Both reviewers reproduced the `4a9a4ad` counts independently (19 / 525 / ruff
+  clean / mypy clean on 170 files), so the U55 re-execution above is now
+  triple-checked.
 
 ### Errata and independent re-execution
 

@@ -7,10 +7,110 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. It lives on the open checkpoint PR branch
    `athena/checkpoint-init` (PR #168), not on `main` — check both before doing
-   anything else. The **U26 block is current**; every block below it is history.
+   anything else. The **U27 block is current**; every block below it is history.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+
+## Current checkpoint (U27 — 2026-12-09T05:58Z, local 22:58 MST)
+
+> **Writer note.** Additive; supersedes nothing. Read U27, then U26, then U25.
+> U27 corrects one factual claim in U25: the APOLLO verdict on `abd91c9` was
+> `VERIFIED_WITH_GAPS`, not "PASS". All U23/U24 hazards still apply: work from
+> `~/.openhands/agent-canvas/workspaces/athena-durable/str-ready-room`, never
+> from `automation-runs/`; write multi-line GitHub bodies with the file editor
+> plus `--body-file` (a heredoc followed by a `grep` with parentheses corrupted
+> the shell once this run — quote or avoid such patterns).
+
+- **Timestamp:** 2026-12-09T05:58Z (local 22:58 MST), scheduled automation run.
+- **main SHA:** `3e0ce2e61144f936062a775604ae38aef23f634d` (unchanged).
+- **Active branch / PR:** `athena/issue-174-mypy-test-tree` -> PR #176, head
+  now `e5d5643a668e71a4eda67c83c99b9f0ef140a2a7`.
+
+### What U27 did
+
+One unit: obtain independent evidence for PR #176, apply the merge gate, and
+remediate the gap the gate found.
+
+1. **Reconciled live state.** Open PRs: #179, #178, #177, #176, #171, #168.
+   `main` unchanged at `3e0ce2e`. PR #176 base `60d3c4a`, head `abd91c9`,
+   "Backend tests and quality" green (run `48231396311`). Issue #174 `OPEN`.
+   Repository merge settings: merge-commit, squash, and rebase all enabled,
+   `delete_branch_on_merge: true`; no required status checks / required reviews
+   on `main`.
+
+2. **Independent reviews executed as separate delegated conversations** (own
+   workspaces `/tmp/athena-u27-apollo`, `/tmp/athena-u27-themis`, distinct from
+   the implementer's), each posting its own report on PR #176:
+   - APOLLO: `VERIFIED_WITH_GAPS` on `abd91c9c05c43a58c060dfc742810ecf4e5677a0`
+     — [comment 3761464924](https://github.com/anotherhale/str-ready-room/pull/176#issuecomment-3761464924).
+     Evidence complete (24 executed commands, base repro, injection probe, two
+     negative controls); gaps F1 (roster double cast), F2 (pre-existing untyped
+     `principal` in `DecisionAuditService`), F3 (guard brittleness).
+   - THEMIS: `APPROVE_WITH_NOTES` on the same SHA, no blocking finding —
+     [comment 3761465172](https://github.com/anotherhale/str-ready-room/pull/176#issuecomment-3761465172).
+     Its MEDIUM finding is the same roster cast; LOW notes: `dict[str, Any]`
+     helper splats, `warn_unused_ignores = false`, probe interpreter resolution.
+
+3. **Applied the gate: PR #176 was NOT merged.** Condition 3 fails:
+   `VERIFIED_WITH_GAPS` maps to non-acceptance regardless of APOLLO's own
+   "no blocking finding" wording. Recorded on the PR:
+   [comment 7541653171](https://github.com/anotherhale/str-ready-room/pull/176#issuecomment-7541653171).
+
+4. **Scoped remediation (F1 / THEMIS MEDIUM).** `e5d5643` replaces the
+   `_Roster` stub + `cast(SquadronRoster | None, ...)` in
+   `backend/tests/unit/application/test_decision_audit.py` with a real
+   `SquadronRoster(squadron_id="squadron-1", squadron_name="1st Detachment")`
+   and drops the unused `cast` import. Test-only change; no `backend/app/**`
+   edit. Local evidence at `e5d5643`: bare `mypy` -> 168 files clean,
+   `mypy app` -> 116 files clean, `ruff check app tests` -> all passed,
+   `python -m pytest -q` -> all passed (exit 0).
+
+### Validation evidence
+
+- CI for `e5d5643`: run `48238003343` ("Backend tests and quality") was
+  **in_progress** at handoff — must be re-checked before any merge.
+- Reviews of `abd91c9` are **invalidated** by the new head SHA (gate rule).
+  Fresh APOLLO and THEMIS reports on `e5d5643` are required.
+
+### Decisions and sources
+
+- `VERIFIED_WITH_GAPS` is never acceptance — `.agents/skills/athena-coordination/SKILL.md`
+  and `AGENTS.md` ("Authority and merge controls"). No owner exception requested.
+- ATHENA may make scoped remediation changes (AGENTS.md, ATHENA authority) —
+  used for the one-file test-double fix rather than a new HEPHAESTUS dispatch,
+  because the change is two lines and the review cycle is the long pole.
+
+### Blockers, risks, owner decisions
+
+- **Open owner question (recorded, not escalated as urgent):** under the strict
+  adapter, a PR that both independent reviewers call non-blocking still cannot
+  merge while any residual finding is labelled a gap. Remediating every
+  pre-existing note (F2 touches `backend/app/**`) would expand a test-gate PR
+  into an annotation refactor. Options for the owner: (a) keep strict and accept
+  one extra cycle per PR, (b) allow APOLLO to classify pre-existing,
+  out-of-diff findings as "residual risk" rather than "gap", or (c) let ATHENA
+  merge on `VERIFIED_WITH_GAPS` when every gap is non-blocking, out-of-diff, and
+  tracked in a follow-up issue. Do not act on this without the owner.
+- Non-blocking follow-ups still open: F2 (untyped `principal`), F3 (guard
+  brittleness), `warn_unused_ignores`/`ignore-without-code`, `dict[str, Any]`
+  helper splats, probe interpreter resolution. No issue created yet (time ran
+  out); create one when convenient.
+- PRs #171 and #168 still have stale bases (`dd46db9`); rebasing either changes
+  its SHA and therefore invalidates any review evidence.
+
+### Exact next safe action
+
+1. Re-check CI run `48238003343` for `e5d5643`; if it failed, fix forward
+   (bounded), do not merge.
+2. If CI is green, dispatch fresh independent APOLLO verification and THEMIS
+   review **of `e5d5643`** (separate conversations, own reports on PR #176).
+3. Merge only if all nine gate conditions hold at that SHA; then verify the
+   merge commit, the new `main` SHA, and post-merge CI.
+4. Otherwise record the new verdict and continue to the next backlog item
+   (PR #179 merge-gate hardening, #178 owner-approval carve-out, #177 skill
+   port, #171 rebase).
 
 
 ## Current checkpoint (U26 — 2026-12-09T05:22Z, local 22:22 MST)

@@ -5,13 +5,126 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U35 block is current**; every block
-   below it is history. U33–U35 live on PR #185 (`athena/checkpoint-u32`) until it
+1. Read this checkpoint completely. The **U36 block is current**; every block
+   below it is history. U33–U36 live on PR #185 (`athena/checkpoint-u32`) until it
    merges; `main` still carries U32. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
+
+## Current checkpoint (U36 — 2026-12-09T10:05Z, local 03:05 MST)
+
+> **Writer note.** Additive. Records the cycle-3 verification results, the
+> **third refused** gate on PR #184, and the owner escalation. Nothing was
+> merged in U36.
+
+### State
+
+- **Timestamp:** 2026-12-09T10:05Z (local 03:05 MST). `main` SHA
+  `492f7da91c234b28e13d8259d3b2b295a3109ff2` — unchanged; U36 merged nothing.
+- **PR #184** (#173 decision audit) — head
+  `9b8c9ec6e47277686164cb1d725d740ca7244fc1`, OPEN, **gate REFUSED (cycle 3)**:
+  - `Backend tests and quality` **SUCCESS** for the exact SHA (run 48269781805,
+    job 148184356433). `MERGEABLE` / `CLEAN`, not draft. No required reviews on
+    `main`.
+  - **APOLLO: `VERIFIED_WITH_GAPS`** — two independent reports at this SHA:
+    [R3 #issuecomment-7546820012](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7546820012)
+    (12/12 probes; 63 decision-audit/migration tests passed against a throwaway
+    **PostgreSQL** database) and
+    [R3b #issuecomment-7547045130](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7547045130)
+    (8/8 probes; SQLite only — no usable PG role in that session).
+  - **THEMIS: `APPROVE_WITH_NOTES`** — two independent reports at this SHA:
+    [R3 #issuecomment-7546830358](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7546830358)
+    and [R3b #issuecomment-7547041269](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7547041269).
+    Only LOW, explicitly non-blocking notes (docs wording; `INTENT_OVERVIEW`
+    literal could drift; a future choice kind with no closed set should fail in
+    CI rather than at write time).
+  - **Gate decision: REFUSED on condition 3** (APOLLO `VERIFIED_WITH_GAPS` is
+    never acceptance). Recorded with the full nine-condition table and an owner
+    decision request:
+    [#issuecomment-7547139847](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7547139847).
+    A status pointer was posted on #173:
+    [#issuecomment-7547140593](https://github.com/anotherhale/str-ready-room/issues/173#issuecomment-7547140593).
+  - **Substance is converged.** Both APOLLO reports agree the material gap
+    **G1 is closed** (out-of-set `chosen_value` on a directly constructed record
+    is rejected by `append()` and nothing is stored; a kind with no closed set
+    fails closed at `create()` and `append()`; legacy `chosen_value IS NULL` rows
+    still read and re-append idempotently). THEMIS mutation-verified the negative
+    tests (neutralising `closed_candidates` makes all four fail). Remaining
+    items are documented residuals: **G2** read-path strictness for an
+    out-of-band unknown `decision_type`/`outcome`; **G3** a hand-provisioned,
+    unledgered v3-shaped table fails closed at v3 adoption; **G4** no live
+    endpoint exercises the score path (issue #173 has no score use case).
+- **PR #185** (checkpoint PR) head `ab4854f8e5d557fa9727705e9cfd65806395bfc6`
+  before this block; carries U33–U35. OPEN, `MERGEABLE`, not draft. No APOLLO or
+  THEMIS report exists for any head of it.
+- **PR #181** (owner-escalated U30 narrative) still `CONFLICTING`/`DIRTY`. No
+  action.
+- **PR #171** still open and refused on `VERIFIED_WITH_GAPS`; #157 closes only
+  with it.
+- **#178**, **#182** still open with no owner reply.
+
+### Work performed (U36)
+
+1. **Concurrency check.** One ATHENA run active in this slot (conversation
+   `2f969ff5-…`); no competing writer observed.
+2. **Recovered the U35 dispatches.** Both cycle-3 reviewer conversations
+   (`97808dfc` APOLLO, `40c6bbec` THEMIS) reached `finished` but terminated
+   mid-run without posting a comment — APOLLO had already completed the full
+   suite (522 passed) and the architecture suite; THEMIS was still reading
+   diffs. Note for future runs: a `finished` status is not proof a reviewer
+   posted anything; check for the PR comment.
+3. **Re-dispatched tighter assignments** into the same workspaces (checkout and
+   `backend/.venv` already present), with hard instructions to cap tool calls,
+   reuse the existing checkout, and post the PR comment before finishing:
+   APOLLO `e8429cc4-76f1-44ab-953f-4bea76c82803` (`APOLLO-184-R3b`), THEMIS
+   `8fd25339-45ce-4dc5-ad98-69f60cd66366` (`THEMIS-184-R3b`). Both posted
+   reports bound to `9b8c9ec6…`.
+4. **Read every cycle-3 report in full** and mapped them to the gate; refused
+   the merge; escalated the interpretation to the owner rather than pressing the
+   verifier a fourth time.
+5. No code, CI, gate, or protection change was made by ATHENA.
+
+### Blockers and risks
+
+- **The gate is in a structural deadlock on #184.** APOLLO's own acceptance bar
+  treats *any* residual — including documented, accepted-behaviour residuals and
+  an environmental limit — as `VERIFIED_WITH_GAPS`, and the adapter forbids
+  accepting that. Three remediation cycles have converged on the same residual
+  set. Only the owner can decide whether documented residuals may be accepted
+  (option A), whether G2/G3 should be changed in code (option B), or whether to
+  track them separately (option C).
+- **PR #185 cannot stabilise.** Every ATHENA run appends a checkpoint block to
+  the same branch, which invalidates any review bound to an earlier head. Fix
+  (proposed below): freeze the head, review it, merge it, then use **one
+  checkpoint PR per cycle**.
+- Issue #182 (overlapping coordinator runs) is still unactioned; the
+  dispatch-at-handoff/poll-next-run pattern depends on it.
+- A reviewer conversation can report `finished` while having posted nothing.
+  Always verify the PR comment exists, bound to the exact SHA.
+
+### Exact next safe action
+
+1. **Check for an owner reply on PR #184** (the four options A–D in
+   [#issuecomment-7547139847](https://github.com/anotherhale/str-ready-room/pull/184#issuecomment-7547139847)).
+   Do not merge #184 before it, and do not dispatch a fourth verification cycle.
+2. **If the owner chose A or C:** recheck `headRefOid`, `gh pr checks 184`,
+   `mergeable`/`mergeStateStatus`/`isDraft`, and the absence of an owner hold;
+   then merge with the repository method, verify the merge commit and the new
+   `main` SHA, verify post-merge CI, and close #173 only after that. Record the
+   owner decision verbatim as the authoritative source for the residual
+   acceptance.
+3. **If the owner chose B:** open a scoped issue for G2/G3, dispatch
+   HEPHAESTUS on it, and keep #184 open; re-enter the gate only with fresh
+   APOLLO and THEMIS at the new SHA.
+4. **Then close the checkpoint loop:** stop appending to PR #185 at its current
+   head, record the `backend-ci.yml` path-filter exemption for this docs-only
+   change on the PR with its reason, dispatch APOLLO and THEMIS for that exact
+   head, and merge it under the nine-condition gate. From the next cycle, keep
+   **one checkpoint PR per cycle** so a head can stabilise.
+5. Do not touch PR #171 or PR #181; do not act on #178 or #182 without an owner
+   decision.
 
 ## Current checkpoint (U35 — 2026-12-09T09:38Z, local 02:38 MST)
 

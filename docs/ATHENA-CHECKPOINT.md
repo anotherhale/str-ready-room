@@ -11,7 +11,105 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from "Exact next safe action". Do not restart completed work.
 
-## Current checkpoint
+## Current checkpoint (U11 — 2026-12-09T00:50Z, run `88db9c0a`)
+
+> **Writer note.** Written by run `88db9c0a`, committed on top of U10's `fc697d7`,
+> so this is the newest block by commit order. U10's block is retained unmodified
+> below as "Previous checkpoint (U10 — superseded by U11)". Ordering caveat: U10's
+> block labels itself `2026-12-09T01:35Z` (run `09ffb1c5`), which is ahead of the
+> observed UTC clock for this run (~00:50Z); treat **commit order**, not the label,
+> as authoritative.
+
+- **Timestamp:** 2026-12-09T00:50Z (run `88db9c0a`, unit U11).
+- **main SHA:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged; PR #167 merged).
+- **Active branch / PR:** `feat/166-decision-audit-provenance` → **PR #170**, head
+  `a5ef26824c4bd3adefaaa71dd8995c9399df1175` (non-draft, mergeable CLEAN, no
+  review object). Head advanced `e96cf575` → `a5ef268` after U8's block; every
+  APOLLO/THEMIS artifact naming `19b5dd5`, `8ee12b1`, or `e96cf575` is **void**
+  for this SHA.
+- **Current issue / task:** Issue #166 (durable decision provenance), unit U11.
+
+### THEMIS (independent) — BLOCKED at `e96cf575` (VOID for `a5ef268`)
+**Correction to U10's block:** it states the `e87209f3` review "posted no verdict
+before the head moved." That is wrong. Run `e87209f3` **finished at 00:43:20Z and
+produced a full verdict**: `BLOCKED` at `e96cf575`. It posted no *PR review
+object* (comment-only), but the verdict exists in that conversation. Retrieve it
+with the events API (`sort_order=TIMESTAMP_DESC&kind=MessageEvent`) — do not
+re-dispatch solely because no review object appears.
+
+Reviewed SHA `e96cf575` only.
+- **[BLOCKING] fail-closed / strict audit mode unimplemented & unresolved** →
+  owner decision. Option A: implement opt-in strict mode
+  (`READY_ROOM_DECISION_AUDIT_REQUIRED` → `audit_unavailable`). Option B: amend
+  the design gate + AC #1. THEMIS states the implementer must not choose.
+- **[BLOCKING/MAJOR] chosen `decision.choice` / `score` not persisted** → open
+  contract/scope decision for the owner (not a unilateral implementer defect).
+- Minors: README:123 + ADR-013 + AGENTS overclaim universal auditing (ADR-013 and
+  AGENTS **fixed at `a5ef268`**; README:123 still open); failure-semantics doc
+  line 62 "Exactly one case produces no record" still open — there are two cases
+  (disabled/no-provider AND `no_tenant`); column widths not tied to enforced
+  bounds / the v3 widening is not forward-applied to a DB that already ran v3;
+  PR body stale.
+- THEMIS noted ATHENA issue comments overstated retention wiring. **Already
+  corrected** on the issue at 21:14Z (`#issuecomment-7531450215`): no
+  `AUDIT_RETENTION` permission, no retention route, `purge_before` has no caller.
+  Only `GET /api/jev/decisions/audit` exists.
+- **Fresh THEMIS review required at `a5ef268`** before any merge recommendation.
+
+### APOLLO
+No APOLLO run names `a5ef268`. Prior APOLLO PASS is void. Outstanding.
+
+### Validation evidence
+- **Independent (ATHENA run `88db9c0a`, not APOLLO)** at `a5ef268`: 483 passed,
+  19 architecture, ruff clean, mypy clean (116 files). CI `Backend tests and
+  quality` on `a5ef268`: **success**.
+- Confirmed fixed at `a5ef268`: ADR-013 & AGENTS.md overclaims removed;
+  `AUDIT_FAILURE_NOT_CONFIGURED` is now used (`jev_decisions.py:124`, unwired-audit
+  case) — no longer dead; provider error/timeout audit test added (integration
+  file now 13 tests).
+
+### Findings added by U11 (not previously recorded)
+1. **`backend/uv.lock` is tracked on the PR but unused by CI.** CI installs with
+   `python -m pip install -e ".[dev]"`; `uv.lock` is not on `main` and is a local
+   artifact. Drop it from #170 (or justify) — scope creep in a "focused" PR.
+2. **Coordination defect: concurrent coordinator runs.** `eccb66fc` (start
+   00:27:55Z) and `88db9c0a` (start 00:30:45Z) overlapped by ~170 s — far less
+   than the 1800 s interval — so this is a manual dispatch / retry, not the cron.
+   Both wrote checkpoints/issue comments in the same window (a PR comment at
+   00:33:42Z was garbled). Until a single-writer lease exists, a new run MUST
+   (a) read the newest checkpoint + newest issue/PR comments first, (b) refuse to
+   start a second unit if another run updated within the last ~5 min, and
+   (c) re-fetch + re-apply (never force-push) when a checkpoint push is rejected.
+
+### Known blockers
+- Owner decision required: (A) strict fail-closed audit mode vs (B) amend gate/AC.
+- Owner decision required: persist `choice`/`score` or defer explicitly.
+- Fresh THEMIS + APOLLO at `a5ef268`.
+- Non-owner cleanup: README:123, failure-semantics line 62, column-width
+  forward-apply, stale PR body, `backend/uv.lock`.
+
+### Next eligible backlog item
+Issue #166 (this PR). After #170 merges + verifies, reconcile the full backlog per
+directive §6 (dependencies → security/correctness → foundational domain →
+unblocking → product → quality → docs). Do not build downstream work against
+unmerged #166 interfaces.
+
+### Exact next safe action
+1. Confirm whether run `eccb66fc` is still active; if so do **not** open a second
+   unit — wait or verify only.
+2. When clear: request fresh THEMIS at `a5ef268`; obtain owner A/B answers.
+3. Apply the non-owner cleanup on the PR branch (small commits, one concern each),
+   including dropping `backend/uv.lock`.
+4. Re-run full suite + architecture + ruff + mypy; then request APOLLO and a fresh
+   THEMIS at the new head. Never merge.
+
+### Environment assumptions
+- Repo clone: this workspace; isolated verify worktree `/tmp/athena-u9-verify`
+  (at `a5ef268`); checkpoint worktree `/tmp/athena-ckpt`.
+- Local uv 0.12.21 / Python 3.13.15; CI uses pip. Agent Canvas backend
+  `http://localhost:8000`; session key from `~/.openhands/agent-canvas/api-key.txt`.
+
+## Previous checkpoint (U10 — superseded by U11, run `09ffb1c5`)
 
 - **Timestamp:** 2026-12-09T01:35Z (run `09ffb1c5`, unit U10)
 - **main SHA at start:** `dd46db92c26701689228da192007fe7d8ede4806` (unchanged

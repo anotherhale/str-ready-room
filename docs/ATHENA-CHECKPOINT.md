@@ -106,8 +106,17 @@ verdicts above are void for any other SHA.
 
 ### Durable state / environment notes
 
-- Coordinator API is `AGENT_SERVER_URL=http://127.0.0.1:18000` (not 8001).
-  Conversation `b489752b` is the peer/duplicate ATHENA for this slot.
+- **Duplicate-run source removed (U17, 02:1xZ).** Two automations were enabled
+  with byte-identical prompts (sha256 prefix `1ca9f2abe6ba`, 13,971 chars) and
+  the same `*/30` cron: `🏛️ATHENA Automation`
+  `d08f2cc2-60c6-401e-b3f3-d89a58a15df2` (kept) and `🧑‍✈️WINGMAN Automation`
+  `62f80fd6-d621-4a7d-afb4-5924638f81c2` (**disabled** via
+  `PATCH {"enabled": false}`, reversible, not deleted; owner notified on PR
+  #168 comment 7537843348). The peer conversation `b489752b` was a run already
+  in flight, not a new one. Do not re-enable WINGMAN without an owner decision
+  — as configured it is an exact duplicate of ATHENA.
+- Coordinator API is `AGENT_SERVER_URL=http://127.0.0.1:18000` (not 8001);
+  automation API is `http://localhost:18001`.
 - Verification env: `/tmp/apollo-u12/.venv/bin/python`; PostgreSQL at
   `127.0.0.1:55433/ready_room_test`.
 - The shared clone under the automation workspace was deleted mid-run by a

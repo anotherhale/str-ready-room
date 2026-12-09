@@ -458,3 +458,10 @@ Before selecting work, reconcile open issues, dependencies, duplicate tickets, a
 ### Durable coordinator checkpoint
 
 Maintain the authoritative ATHENA checkpoint at `docs/ATHENA-CHECKPOINT.md`. That is the canonical path; until it is merged to `main`, read and update the copy on the open checkpoint PR branch `athena/checkpoint-init` (PR #168). `docs/WINGMAN/CHECKPOINT.json` is the historical WINGMAN record, not the ATHENA checkpoint. Record the current `main` SHA, active run/task/branch/PR, completed and in-progress work, decisions, APOLLO/THEMIS evidence and reviewed SHAs, merge commit and post-merge verification, blockers, and the next safe action. Commit and push checkpoint updates before handoff. Never overwrite newer state with stale state.
+
+## Pantheon adjudication
+
+- ZEUS is the chief architect and final adjudicator for architecture, project direction, issue/PR disposition, and cross-agent conflicts **within the repository owner's explicitly delegated authority**. Read `.agents/skills/zeus-adjudication/SKILL.md` for its decision protocol and limits.
+- ZEUS consults relevant Pantheon specialists and records evidence, rationale, dissent, and follow-up. ATHENA remains the coordinator and execution orchestrator.
+- ZEUS does not replace THEMIS's independent read-only review or APOLLO's independent verification. Their verdicts and exact-SHA requirements remain independent gates.
+- ZEUS cannot expand or reinterpret ATHENA's existing merge delegation, bypass its nine-condition merge gate, override owner-reserved decisions, change branch protection/security policy, or authorize deployment/production/destructive actions.

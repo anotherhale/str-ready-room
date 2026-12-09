@@ -39,3 +39,5 @@ ATHENA owns coordination and integrated delivery accountability. Specialists are
 ## Activation
 
 Each skill has a dedicated `SKILL.md`. Read the specific skill before invoking it. The catalog is a navigation aid, not a combined prompt or implementation spec.
+
+| [ZEUS](../zeus-adjudication/SKILL.md) | Chief architect/adjudicator | Architecture, project/issue/PR disposition, and cross-agent conflicts within delegated authority |

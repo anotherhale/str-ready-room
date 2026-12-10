@@ -42,6 +42,20 @@ def test_choice_must_be_one_of_the_offered_candidates() -> None:
         validate_against(request, decision)
 
 
+def test_probability_labels_must_be_offered_candidates() -> None:
+    request = _request()
+    decision = Decision(
+        kind=DecisionKind.INTENT_ROUTING,
+        outcome=DecisionOutcome.DECIDED,
+        confidence=0.9,
+        choice="a",
+        probabilities=(("a", 0.9), ("invented", 0.1)),
+    )
+
+    with pytest.raises(ValidationError, match="not one of the offered candidates"):
+        validate_against(request, decision)
+
+
 def test_answering_a_different_kind_is_malformed() -> None:
     request = _request()
     decision = Decision(

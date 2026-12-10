@@ -23,7 +23,7 @@ deferred.
 | Application | `app/application/services/decision_audit.py` | Append one audit record per completed provider evaluation; authorized, tenant-scoped reads |
 | Application | `app/application/dto/decision_audit.py` | `DecisionAuditRecord`, `AuditWriteResult`, bounded failure codes |
 | Application | `app/application/ports/decision_audit.py` | `DecisionAuditPort` (append + scoped reads) |
-| Infrastructure | `app/decisioning/providers/{base,fake,registry}.py` | Deterministic offline adapter and registry |
+| Infrastructure | `app/decisioning/providers/{base,fake,systemone,registry}.py` | Deterministic offline adapter, live System One adapter, and registry |
 | Infrastructure | `app/adapters/persistence/sqlalchemy/` | `decision_audit_records` table, mapper, append-only repository, migration v3 |
 
 The decision core does not import authorization, persistence, FastAPI,
@@ -38,7 +38,10 @@ separately and is unaffected.
 | Variable | Default | Meaning |
 |---|---|---|
 | `READY_ROOM_DECISION_ENABLED` | `false` | Master switch. Off means every request abstains with `DISABLED`. |
-| `READY_ROOM_DECISION_PROVIDER` | `fake` | `fake` (deterministic), `none`/`off`/empty (disabled). Unknown names are a configuration error. `typesafe`/`typesafe_jev`/`systemone` fail with "contract has not been verified". |
+| `READY_ROOM_DECISION_PROVIDER` | `fake` | `fake` (deterministic), `none`/`off`/empty (disabled). `typesafe`/`typesafe_jev`/`typesafe-jev`/`systemone`/`system_one` select the live System One adapter and require a key. Unknown names are a configuration error. |
+| `READY_ROOM_DECISION_SYSTEMONE_API_KEY` | _(unset)_ | Bearer key for the live System One adapter. Selecting a live provider without it is a startup error. Also accepted as `DECISIONING_SYSTEMONE_API_KEY`. |
+| `READY_ROOM_DECISION_SYSTEMONE_ENDPOINT` | `https://opencode.ai/inference/systemone/v1/systemone` | Live endpoint; must be `https://`. Also accepted as `DECISIONING_SYSTEMONE_ENDPOINT`. |
+| `READY_ROOM_DECISION_SYSTEMONE_MODEL` | `jev-1.13-free` | Model name sent in the request body. Also accepted as `DECISIONING_SYSTEMONE_MODEL`. |
 | `READY_ROOM_DECISION_POLICY_VERSION` | `1.0` | Recorded on every decision. Bump when thresholds or acceptance rules change. |
 | `READY_ROOM_DECISION_MIN_CONFIDENCE` | `0.5` | Default acceptance threshold. A provider result below it abstains with `LOW_CONFIDENCE`. |
 | `READY_ROOM_DECISION_THRESHOLDS` | `{}` | JSON object keyed by decision kind, e.g. `{"intent_routing": 0.7}`. Overrides the default per kind. |
@@ -131,9 +134,13 @@ Adapters may be invoked from a worker thread and must be thread-safe.
   store is evidence only and never an authorization input. There is no
   retention job or cryptographic ledger; both are explicit non-goals for this
   release.
-- TypeSafe JEV is **not implemented**. The authoritative service contract,
-  authentication, and integration mechanism are unverified. Do not invent an
-  OpenAI-compatible endpoint for it.
+- TypeSafe / System One (JEV) is implemented as an optional adapter at
+  `backend/app/decisioning/providers/systemone.py`, selected by
+  `READY_ROOM_DECISION_PROVIDER=typesafe|systemone` with a key present. It is
+  off by default and fails closed (startup error) if selected without a
+  credential. The wire contract (HTTPS `POST` → `{"answers": {...}}` with
+  `choice`/`score` shapes) was verified against the live service before the
+  adapter was written; do not invent an OpenAI-compatible endpoint for it.
 
 ## Tests
 

@@ -1,0 +1,298 @@
+"""Contract tests for the live TypeSafe / System One decision provider.
+
+The adapter has four separable obligations, tested by group:
+
+* **what leaves** — the endpoint, the bearer credential, and a body carrying only
+  the approved prose plus a typed question, never the raw context;
+* **what comes back** — each native answer shape mapped onto ``Decision`` and
+  every malformed shape named individually;
+* **what must never escape** — the credential, from ``repr`` or a message;
+* **failing closed** — transport errors, non-200, oversized and bad JSON become
+  an abstention, never an answer.
+
+A recording transport stands in for the network, so assertions are about the
+real bytes the adapter produced, not a mock of the code under test.
+"""
+from __future__ import annotations
+
+import json
+from collections.abc import Mapping
+from dataclasses import replace
+from typing import Any
+
+import pytest
+
+from app.decisioning.providers.systemone import (
+    MAX_RESPONSE_BYTES,
+    QUESTION_ID,
+    SystemOneDecisionProvider,
+)
+from app.domain.decisioning.context import ContextEnvelope, DataClassification
+from app.domain.decisioning.decision import (
+    AbstentionReason,
+    DecisionKind,
+    DecisionOutcome,
+    DecisionRequest,
+)
+
+_ENDPOINT = "https://opencode.test/inference/systemone/v1/systemone"
+_KEY = "sk-test-0123456789abcdef-secret"
+
+
+class RecordingTransport:
+    """Records each POST and returns a canned status/body."""
+
+    def __init__(self, *, status: int = 200, payload: Any = None) -> None:
+        self.calls: list[tuple[str, dict[str, str], bytes, float]] = []
+        self._status = status
+        self._payload = payload
+
+    def post(
+        self, url: str, headers: Mapping[str, str], body: bytes, timeout: float
+    ) -> tuple[int, bytes]:
+        self.calls.append((url, dict(headers), body, timeout))
+        if isinstance(self._payload, BaseException):
+            raise self._payload
+        if isinstance(self._payload, bytes):
+            return self._status, self._payload
+        if self._payload is None:
+            return self._status, b""
+        return self._status, json.dumps(self._payload).encode("utf-8")
+
+
+def _request(
+    kind: DecisionKind = DecisionKind.INTENT_ROUTING,
+    candidates: tuple[str, ...] = ("alpha", "beta"),
+    timeout: float = 10.0,
+) -> DecisionRequest:
+    envelope = ContextEnvelope.from_candidates(
+        [
+            ("question", DataClassification.INTERNAL, "Which team should handle this work?"),
+            ("classified_note", DataClassification.CONFIDENTIAL, "MUST NOT TRAVEL"),
+        ]
+    )
+    return DecisionRequest.from_context(
+        kind, envelope, candidates=candidates, timeout_seconds=timeout
+    )
+
+
+def _provider(transport: RecordingTransport, **kwargs: Any) -> SystemOneDecisionProvider:
+    kwargs.setdefault("endpoint", _ENDPOINT)
+    kwargs.setdefault("api_key", _KEY)
+    return SystemOneDecisionProvider(transport=transport, **kwargs)
+
+
+def _answer(payload: dict[str, Any]) -> dict[str, Any]:
+    return {"answers": {QUESTION_ID: payload}}
+
+
+# -- what leaves ---------------------------------------------------------
+
+
+def test_posts_to_endpoint_with_bearer_and_model() -> None:
+    transport = RecordingTransport(
+        payload=_answer({"type": "choice", "choice": "beta", "confidence": 0.8})
+    )
+    _provider(transport).decide(_request())
+
+    assert len(transport.calls) == 1
+    url, headers, body, _timeout = transport.calls[0]
+    assert url == _ENDPOINT
+    assert headers["Authorization"] == f"Bearer {_KEY}"
+    assert headers["Content-Type"] == "application/json"
+    decoded = json.loads(body)
+    assert decoded["model"] == "jev-1.13-free"
+
+
+def test_body_carries_only_approved_state_and_a_typed_question() -> None:
+    transport = RecordingTransport(
+        payload=_answer({"type": "choice", "choice": "alpha", "confidence": 0.7})
+    )
+    _provider(transport).decide(_request())
+
+    decoded = json.loads(transport.calls[0][2])
+    state = decoded["state"]
+    assert "Which team should handle this work?" in state
+    assert "MUST NOT TRAVEL" not in state
+    question = decoded["questions"][QUESTION_ID]
+    assert question["type"] == "choice"
+    assert set(question["criteria"]) == {"alpha", "beta"}
+
+
+def test_timeout_is_bounded_under_the_request_deadline() -> None:
+    transport = RecordingTransport(
+        payload=_answer({"type": "choice", "choice": "alpha", "confidence": 0.7})
+    )
+    _provider(transport).decide(_request(timeout=10.0))
+
+    recorded = transport.calls[0][3]
+    assert 0.0 < recorded <= 10.0
+
+
+# -- what comes back -----------------------------------------------------
+
+
+def test_choice_answer_maps_to_a_decision() -> None:
+    transport = RecordingTransport(
+        payload=_answer(
+            {
+                "type": "choice",
+                "choice": "beta",
+                "confidence": 0.82,
+                "probabilities": {"alpha": 0.18, "beta": 0.82},
+            }
+        )
+    )
+    decision = _provider(transport).decide(_request())
+
+    assert decision.outcome is DecisionOutcome.DECIDED
+    assert decision.kind is DecisionKind.INTENT_ROUTING
+    assert decision.choice == "beta"
+    assert decision.confidence == pytest.approx(0.82)
+    assert decision.probabilities == (("alpha", 0.18), ("beta", 0.82))
+
+
+def test_score_answer_maps_expected_level_to_a_normalized_score() -> None:
+    # RISK_SCORE has five rubric levels, so the top level index is four.
+    transport = RecordingTransport(
+        payload=_answer(
+            {
+                "type": "score",
+                "score": 2.0,
+                "confidence": 0.6,
+                "probabilities": {"0": 0.1, "1": 0.1, "2": 0.8},
+            }
+        )
+    )
+    decision = _provider(transport).decide(
+        _request(DecisionKind.RISK_SCORE, candidates=())
+    )
+
+    assert decision.outcome is DecisionOutcome.DECIDED
+    assert decision.score == pytest.approx(0.5)
+    assert decision.probabilities[0] == ("negligible", 0.1)
+    assert decision.probabilities[-1] == ("moderate", 0.8)
+
+
+def test_live_choice_response_fixture_is_mapped() -> None:
+    """The exact shape the live service returned during verification."""
+    transport = RecordingTransport(
+        payload={
+            "model": "jev-1.13-free",
+            "answers": {
+                QUESTION_ID: {
+                    "type": "choice",
+                    "choice": "beta",
+                    "confidence": 0.97,
+                    "probabilities": {"alpha": 0.03, "beta": 0.97},
+                }
+            },
+            "usage": {"input_tokens": 340, "output_tokens": 40, "cost": 0},
+        }
+    )
+    decision = _provider(transport).decide(_request())
+
+    assert decision.choice == "beta"
+    assert decision.confidence == pytest.approx(0.97)
+    assert dict(decision.probabilities) == {"alpha": 0.03, "beta": 0.97}
+
+
+def test_refusal_is_a_provider_refusal() -> None:
+    transport = RecordingTransport(
+        payload=_answer({"type": "refusal", "reason": "cannot answer"})
+    )
+    decision = _provider(transport).decide(_request())
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.PROVIDER_REFUSED
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"type": "score", "score": 1.0, "confidence": 0.5},  # wrong shape for a choice
+        {"type": "choice", "choice": "gamma", "confidence": 0.5},  # not offered
+        {"type": "choice", "choice": "alpha"},  # missing confidence
+        {"type": "choice", "choice": "alpha", "confidence": 1.5},  # out of range
+        {"type": "choice", "choice": "alpha", "confidence": 0.5, "probabilities": {"alpha": 2.0}},
+        {"type": "choice", "choice": "alpha", "confidence": 0.5, "probabilities": {"zzz": 0.5}},
+    ],
+)
+def test_malformed_choice_answers_fail_closed(payload: dict[str, Any]) -> None:
+    decision = _provider(RecordingTransport(payload=_answer(payload))).decide(_request())
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+def test_score_out_of_rubric_range_is_malformed() -> None:
+    decision = _provider(
+        RecordingTransport(
+            payload=_answer({"type": "score", "score": 9.0, "confidence": 0.5})
+        )
+    ).decide(_request(DecisionKind.RISK_SCORE, candidates=()))
+
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+# -- failing closed ------------------------------------------------------
+
+
+def test_non_200_is_a_provider_error() -> None:
+    decision = _provider(
+        RecordingTransport(status=503, payload={"error": "unavailable"})
+    ).decide(_request())
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.PROVIDER_ERROR
+
+
+def test_transport_failure_is_a_provider_error() -> None:
+    decision = _provider(
+        RecordingTransport(payload=TimeoutError("slow"))
+    ).decide(_request())
+
+    assert decision.reason is AbstentionReason.PROVIDER_ERROR
+
+
+def test_bad_json_is_malformed() -> None:
+    decision = _provider(RecordingTransport(payload=b"{not json")).decide(_request())
+
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+def test_oversized_response_is_malformed() -> None:
+    decision = _provider(
+        RecordingTransport(payload=b"x" * (MAX_RESPONSE_BYTES + 1))
+    ).decide(_request())
+
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+def test_missing_state_is_insufficient_context() -> None:
+    request = replace(_request(), state=None)
+    decision = _provider(RecordingTransport(payload=_answer({}))).decide(request)
+
+    assert decision.reason is AbstentionReason.INSUFFICIENT_CONTEXT
+
+
+# -- what must never escape ---------------------------------------------
+
+
+def test_repr_never_exposes_the_credential() -> None:
+    provider = _provider(RecordingTransport())
+
+    assert _KEY not in repr(provider)
+    assert _KEY not in str(provider)
+    assert "systemone" in repr(provider).lower() or "SystemOne" in repr(provider)
+
+
+@pytest.mark.parametrize("endpoint", ["http://insecure.test/x", "", "ftp://x/y"])
+def test_non_https_endpoint_is_rejected(endpoint: str) -> None:
+    with pytest.raises(ValueError):
+        SystemOneDecisionProvider(endpoint=endpoint, api_key=_KEY, transport=RecordingTransport())
+
+
+def test_missing_api_key_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        SystemOneDecisionProvider(endpoint=_ENDPOINT, api_key="", transport=RecordingTransport())

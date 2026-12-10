@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from ...domain.tasks.enums import (
     AssigneeKind,
@@ -337,6 +337,7 @@ class JevIntentRoutingResponse(BaseModel):
     source: str
     confidence: float | None
     abstention_reason: str | None
+    distribution: dict[str, float] = Field(default_factory=dict)
     provenance: JevDecisionProvenanceResponse | None
     audit: JevDecisionAuditResponse | None = None
 

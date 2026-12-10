@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 #: Curated shortlist of IANA zones offered in the Settings selector.  Validation
@@ -32,6 +32,13 @@ COMMON_TIMEZONES: tuple[str, ...] = (
     "Asia/Singapore",
     "Asia/Dubai",
     "Australia/Sydney",
+)
+
+#: Names that select the live TypeSafe / System One decision provider.  Kept
+#: here (not in the domain) so the vendor name stays in configuration and the
+#: outer adapter only.
+LIVE_DECISION_PROVIDERS = frozenset(
+    {"typesafe", "typesafe_jev", "typesafe-jev", "systemone", "system_one"}
 )
 
 
@@ -72,6 +79,57 @@ class Settings(BaseSettings):
     #: value fails at startup rather than on the first question.
     decision_timeout_seconds: float = Field(default=20.0, gt=0, le=120.0)
     decision_thresholds: dict[str, float] = Field(default_factory=dict)
+
+    # --- live TypeSafe / System One (JEV) decision provider ----------------
+    # Selected with ``decision_provider=typesafe`` (or ``systemone``).  The API
+    # key is required when selected and is never logged.  The un-prefixed
+    # ``DECISIONING_SYSTEMONE_*`` aliases are accepted so the reference
+    # deployment's environment maps across without renaming secrets.
+    decision_systemone_endpoint: str = Field(
+        default="https://opencode.ai/inference/systemone/v1/systemone",
+        validation_alias=AliasChoices(
+            "decision_systemone_endpoint",
+            "READY_ROOM_DECISION_SYSTEMONE_ENDPOINT",
+            "DECISIONING_SYSTEMONE_ENDPOINT",
+        ),
+    )
+    decision_systemone_model: str = Field(
+        default="jev-1.13-free",
+        validation_alias=AliasChoices(
+            "decision_systemone_model",
+            "READY_ROOM_DECISION_SYSTEMONE_MODEL",
+            "DECISIONING_SYSTEMONE_MODEL",
+        ),
+    )
+    decision_systemone_api_key: str | None = Field(
+        default=None,
+        repr=False,
+        validation_alias=AliasChoices(
+            "decision_systemone_api_key",
+            "READY_ROOM_DECISION_SYSTEMONE_API_KEY",
+            "DECISIONING_SYSTEMONE_API_KEY",
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _validate_decision_provider(self) -> Settings:
+        name = (self.decision_provider or "").strip().lower()
+        key = (self.decision_systemone_api_key or "").strip()
+        if name in LIVE_DECISION_PROVIDERS:
+            if not key:
+                raise ValueError(
+                    "decision_provider selects the TypeSafe/System One service but "
+                    "READY_ROOM_DECISION_SYSTEMONE_API_KEY is not set"
+                )
+            endpoint = (self.decision_systemone_endpoint or "").strip()
+            if not endpoint.lower().startswith("https://"):
+                raise ValueError("decision_systemone_endpoint must be an https URL")
+        elif key:
+            raise ValueError(
+                "a System One API key is configured but decision_provider is not "
+                "typesafe/systemone; set READY_ROOM_DECISION_PROVIDER=typesafe or unset the key"
+            )
+        return self
 
     # --- calendar integration (enabled by default; opt out with "none") ---
     # The demo stack ships Radicale and GreenMail, so both integrations are on

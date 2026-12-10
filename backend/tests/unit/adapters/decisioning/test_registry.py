@@ -7,6 +7,11 @@ from pydantic import ValidationError as PydanticValidationError
 from app.config import Settings
 from app.decisioning.providers.fake import FakeDecisionProvider
 from app.decisioning.providers.registry import build_decision_provider
+from app.decisioning.providers.systemone import (
+    DEFAULT_ENDPOINT,
+    DEFAULT_MODEL,
+    SystemOneDecisionProvider,
+)
 
 
 def test_registry_defaults_to_offline_fake() -> None:
@@ -26,9 +31,48 @@ def test_registry_rejects_unknown_provider() -> None:
 
 
 @pytest.mark.parametrize("name", ["typesafe", "typesafe_jev", "systemone"])
-def test_unverified_typesafe_is_a_configuration_error_not_an_adapter(name: str) -> None:
-    with pytest.raises(ValueError, match="contract has not been verified"):
-        build_decision_provider(Settings(decision_provider=name))
+def test_live_provider_requires_an_api_key(name: str) -> None:
+    with pytest.raises(PydanticValidationError, match="API_KEY is not set"):
+        Settings(decision_provider=name)
+
+
+def test_live_provider_is_built_from_configuration() -> None:
+    provider = build_decision_provider(
+        Settings(decision_provider="typesafe", decision_systemone_api_key="sk-test")
+    )
+
+    assert isinstance(provider, SystemOneDecisionProvider)
+    assert provider.endpoint == DEFAULT_ENDPOINT
+    assert provider.model == DEFAULT_MODEL
+
+
+def test_live_provider_honours_configured_endpoint_and_model() -> None:
+    provider = build_decision_provider(
+        Settings(
+            decision_provider="systemone",
+            decision_systemone_api_key="sk-test",
+            decision_systemone_endpoint="https://example.test/v1/systemone",
+            decision_systemone_model="jev-custom",
+        )
+    )
+
+    assert isinstance(provider, SystemOneDecisionProvider)
+    assert provider.endpoint == "https://example.test/v1/systemone"
+    assert provider.model == "jev-custom"
+
+
+def test_api_key_without_a_live_provider_is_a_configuration_error() -> None:
+    with pytest.raises(PydanticValidationError, match="not typesafe"):
+        Settings(decision_systemone_api_key="sk-test")
+
+
+def test_live_provider_requires_an_https_endpoint() -> None:
+    with pytest.raises(PydanticValidationError, match="https"):
+        Settings(
+            decision_provider="typesafe",
+            decision_systemone_api_key="sk-test",
+            decision_systemone_endpoint="http://insecure.test/x",
+        )
 
 
 def test_decision_timeout_is_bounded_at_startup() -> None:

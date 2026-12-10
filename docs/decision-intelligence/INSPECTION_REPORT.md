@@ -4,6 +4,14 @@ Status: complete. This report precedes implementation; it records what was
 inspected, what will be reused, what will be added, and what is deliberately
 deferred.
 
+> **Update 2026-12-09:** the TypeSafe / System One adapter this report describes
+> as deferred is now implemented at
+> `backend/app/decisioning/providers/systemone.py`, after the live contract was
+> verified. Statements below that call it "blocked" or "not implemented" record
+> the position at inspection time; the current behaviour is documented in
+> [ADR-013 §8](../adr/ADR-013-decision-intelligence.md) and
+> [README](README.md).
+
 ## 1. Existing READY ROOM abstractions to reuse
 
 | Abstraction | Location | Reuse |

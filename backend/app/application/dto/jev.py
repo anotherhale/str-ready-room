@@ -105,6 +105,9 @@ class IntentRouting:
     source: str
     confidence: float | None
     abstention_reason: str | None
+    #: Structured distribution over the offered intents, when the provider
+    #: supplied one.  Empty for a fallback or a provider that reports none.
+    distribution: tuple[tuple[str, float], ...] = ()
     provenance: DecisionProvenance | None = None
     #: Durable audit outcome.  ``None`` means there was no provider evaluation
     #: to record (decisioning disabled or unconfigured).

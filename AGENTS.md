@@ -273,9 +273,15 @@ here. Keep this file current when a durable invariant or boundary changes.
   (`squadron:manage`) that deletes whole expired records and never rewrites
   provenance. The full failure semantics are in
   `docs/decision-intelligence/AUDIT-WRITE-FAILURE-SEMANTICS.md`.
-- **TypeSafe JEV is blocked, not assumed.** No adapter exists; the authoritative
-  contract is unverified. `typesafe`/`typesafe_jev`/`systemone` are configuration
-  errors. Do not invent an OpenAI-compatible endpoint for it.
+- **TypeSafe / System One (JEV) is an optional, off-by-default adapter, not an
+  assumed dependency.** The adapter lives in
+  `decisioning/providers/systemone.py` and is selected only by
+  `READY_ROOM_DECISION_PROVIDER=typesafe|systemone` with a credential present;
+  selecting a live provider without a key is a startup configuration error (no
+  silent fallback). Its wire contract (HTTPS `POST` → `{"answers": {...}}` with
+  `choice`/`score` shapes) was verified against the live service before the
+  adapter was written — do not invent an OpenAI-compatible endpoint for it, and
+  do not let a vendor token reach `domain/` or `application/`.
 
 ## Seed and reset
 

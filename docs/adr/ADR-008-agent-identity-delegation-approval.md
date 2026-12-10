@@ -24,8 +24,9 @@ No agent runtime exists today. What does exist, and constrains this decision:
 | `AuthorizationPolicyService.decide()` | `domain/authorization/authorization_service.py` | Ordered, short-circuiting check: `ACTIVE` membership → permission → resource scope → ownership |
 | `ResourceScope` | `domain/authorization/authorization_service.py` | `personal`, `shared`, `team`, `squadron`, `duty_position` |
 | Permission catalog | `domain/authorization/permissions.py` | Already includes `agents:*`, `delegations:*`, `approvals:*`, `workflows:*` |
-| Role grants | `domain/authorization/policies.py` | `AGENTS_MANAGE` is admin-only; `AGENTS_READ`/`DELEGATIONS_*` are officer-only |
-| Denial codes | `authorization_service.py` | `forbidden`, `forbidden_membership`, `forbidden_scope`, `forbidden_ownership`, `approval_required` |
+| Role grants | `domain/authorization/policies.py` | `AGENTS_MANAGE` is admin-only; `AGENTS_READ`/`DELEGATIONS_*` are held by `officer` and `squadron_admin`, never by `team_lead` or `member` |
+| Denial codes | `domain/authorization/authorization_service.py` | Emits `forbidden`, `forbidden_membership`, `forbidden_scope`, `forbidden_ownership` |
+| `approval_required` | ADR-004 §7 contract, stated in `AGENTS.md`; **no code emits it today** | The approval gate this ADR adds must be the first emitter |
 | Advisory AI ports | ADR-009, ADR-013 | A provider receives no principal, permission, repository, or connection string |
 
 Two facts make this decision necessary rather than cosmetic. First, `decide()`
@@ -241,11 +242,27 @@ Documentation only; no code, schema, or migration changed. Checked against
 - The capability sets in §3-§5 reference only existing `Permission` values in
   `domain/authorization/permissions.py`.
 - The ceiling in §4 matches the existing role grants: `AGENTS_MANAGE` is
-  admin-only and `DELEGATIONS_*` are officer-only in `policies.py`.
+  admin-only and `DELEGATIONS_*` are held by `officer` and `squadron_admin` in
+  `policies.py`.
 - The prohibitions in §8 match the durable invariants already stated in
   `AGENTS.md` and ADR-009 / ADR-013.
-- Acceptance scenarios 10-13 of `docs/SQUADRON_PLATFORM_EXPANSION.md` are each
+- Sections 10-13 of `docs/SQUADRON_PLATFORM_EXPANSION.md` are each
   addressed: 10 → §1-§6, 11 → §2, §7, §9, 12 → §5-§7, 13 → §9.
+
+### Scope of issue #10 coverage
+
+This ADR specifies the agent, delegation, and approval records that P5-01, P5-02,
+and P5-04 implement, and it is the contract P5-08's approval gate binds to. It does
+**not** specify two things the issue's criterion also names, and it does not claim
+to:
+
+- **P5-03 (durable workflow run state machine).** `run_id` appears here only as a
+  correlation field. The run record, status set, retries, cancellation, and
+  recovery belong to ADR-010 (#12), which is still Pending.
+- **P5-08 (tool gateway budgets, rate limits, idempotency, execution contract).**
+  §8 fixes the tool catalog and the prohibition on unrestricted tools; the
+  execution contract and budgets come from the capability catalog (P5-07) and
+  `docs/SQUADRON_PLATFORM_EXPANSION.md`.
 
 ## References
 

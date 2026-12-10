@@ -5,8 +5,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U73 block (topmost) is current**; every
-   block below it is history. The U72 block is on `main` (PR #223 merged
+1. Read this checkpoint completely. The **U74 block (topmost) is current**; every
+   block below it is history. The U73 block is on `main` (PR #224 merged
+   2026-12-10T09:42:29Z). The U72 block is on `main` (PR #223 merged
    2026-12-10T08:43:58Z). PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
@@ -22,8 +23,189 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U73** block's "Exact next safe action". Do not restart
+4. Continue from the **U74** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U74)
+
+> **Writer note.** Additive. Records this run: the merge of the U73 checkpoint
+> (PR #224) under the nine-condition gate with independent exact-SHA evidence, and
+> the post-merge verification of `main`. No implementation was dispatched this run:
+> the unit went to this checkpoint and its review cycle. Dispatchable work does
+> exist and is named under "Next eligible backlog" below — first the owner-directed
+> ADR-010 (**#12**) and ADR-011 (**#13**) reconciliation against current `main`. No
+> code, CI, workflow, ADR, gate, or authority change. This block supersedes U73;
+> every block below is history.
+
+### State (GitHub-derivable values, read 2026-12-10T09:45Z; PR #225 review state read through 10:43Z)
+
+- **`main`:** `de0ee4aed7f8b21a01800df31b04557917c86025` — squash merge of PR #224
+  (U73 checkpoint), merged 2026-12-10T09:42:29Z.
+- **Open PRs (8, excluding this PR):** #219, #217, #216 (CONFLICTING), #215, #206,
+  #200 (CONFLICTING), #184 (CONFLICTING), #181 (CONFLICTING).
+- **Check-runs on `de0ee4ae`:** `total_count: 0`, and
+  `actions/runs?head_sha=de0ee4ae` → `total_count: 0`. Expected: the only workflow,
+  `.github/workflows/backend-ci.yml`, is path-filtered to `backend/**` and itself,
+  and the merge changed `docs/ATHENA-CHECKPOINT.md` only. No failure occurred; the
+  last three `main` push runs of Backend CI are `success`.
+- **Backend unchanged by the merge:** `git diff --stat 757ea2ba..de0ee4ae --
+  backend/` is empty, so the U73 post-merge health triple (`pytest` 513 passed,
+  `ruff` clean, `mypy` clean over 170 files) still describes `main`.
+
+### Work performed this run
+
+Merged **PR #224** (`athena/checkpoint-u73` → `main`), the U73 checkpoint block,
+after it cleared three review cycles. Revision 3 head was
+`947478cd2db3f8bd5187ce43c68bda873bcbe4b8`; the diff was one file, +175/−3.
+
+Review history, all bound to their own SHA:
+
+| Rev | Head | APOLLO | THEMIS |
+|---|---|---|---|
+| 1 | `6d7de84` | `VERIFIED_WITH_GAPS` (`7581032621`) | `APPROVE_WITH_NOTES` (`7581080405`) |
+| 2 | `cab98cac` | `VERIFIED_WITH_GAPS` (`7581342317`) | `APPROVE_WITH_NOTES` (`7581384821`) |
+| 3 | `947478cd` | `VERIFIED` (`7581762581`) | `APPROVE_WITH_NOTES` (`7581592435`) |
+
+Revision 3 removed the last run-local facts from the single-writer paragraph and
+kept the #182 correction on comment `7580847860`. THEMIS's one required,
+non-blocking item was a stale diff size in the PR description (`+162/−3` for a
+`+175/−3` diff); the description was corrected to `+175/−3` before merge, which
+left the head SHA unchanged and so did not invalidate either verdict. The gate
+check and its nine conditions are recorded on the PR (`7581790459`).
+
+Post-merge: merge commit `de0ee4ae` is `main`; `athena/checkpoint-u73` was deleted
+by `delete_branch_on_merge`; no CI run was created (docs-only path filter) and no
+run failed.
+
+### Review history for this block (PR #225, `athena/checkpoint-u74`)
+
+All verdicts are bound to their own SHA and none is reused:
+
+| Rev | Head | APOLLO | THEMIS |
+|---|---|---|---|
+| 1 | `df74e77` | `VERIFIED` (`7582187238`) | `REJECT` (`7582108997`) — #215 described as dispatchable while owner-blocked |
+| 2 | `a95b3be` | `VERIFIED` (`7582517131`) | `APPROVE_WITH_NOTES` (`7582533244`) — F1 backlog scope, F2 #219 Option B wording |
+| 3 | `f6276b8` | `VERIFIED` (`7582918925`) | `REJECT` (`7583079081`) — F1 residual: #12/#13 omitted from "Next eligible backlog" |
+
+Later revisions are recorded by the next block (U75) together with their exact-SHA
+verdicts and this PR's merge; no verdict is asserted here for a head that has not
+been reviewed.
+
+Revision 4 answered the rev-3 `REJECT` by naming #12 (ADR-010) and #13 (ADR-011) as
+owner-directed, unblocked, no-PR items, adding #10 and #121 as tracked elsewhere,
+dropping the unqualified "nothing is ATHENA-actionable" claim, and making the #12
+dispatch the first next safe action. The rev-3 finding was correct: two
+owner-directed issues were missing from the backlog list. Revision 4 then overstated
+#13's labels — it claimed `ready` for #13, which the owner removed on
+2026-11-24T23:38:02Z. Only #12 and #10 carry `ready` today.
+
+### Decisions
+
+- **ATHENA merge decision, within delegated authority.** PR #224 satisfied all
+  nine conditions: repo and scope, recorded path-filter exemption for the required
+  check, APOLLO `VERIFIED` → `ACCEPT` at `947478cd`, THEMIS `APPROVE_WITH_NOTES`
+  at `947478cd` with its required item resolved, no unresolved thread or blocking
+  comment, `MERGEABLE`/`CLEAN` and not a draft, no owner hold, squash merge with
+  branch protection untouched.
+- No ZEUS adjudication was required this run: no technical disagreement arose and
+  no architecture or interface choice was in play.
+- No owner-reserved question was decided. The #182 `timeout` proposal and the #219
+  enforcement-wiring question remain open to the owner.
+
+### Blockers and risks
+
+- **#219** (durable single-writer lease) is `MERGEABLE`/`CLEAN` at `b8682529` but
+  not mergeable under the gate: APOLLO `VERIFIED_WITH_GAPS` (`7575881093`) and
+  THEMIS `APPROVE_WITH_NOTES` (`7575883214`), and the enforcement-wiring change
+  needs owner authorization (brief `7575962397`).
+- **#217** (ADR-008) carries an ADR at `Status: Proposed`; acceptance is an owner
+  decision.
+- **#215 is owner-blocked.** The authorized Option B live-credential run was
+  attempted and reported `BLOCKED` (`7574646572`): no decision-provider credential
+  or endpoint exists in the approved store or environment, so no live call was made
+  and APOLLO's vendor wire-contract gap is unchanged. Fresh reviews alone cannot
+  clear the gate; the owner must register a credential and re-authorize, direct
+  another option, or defer. Its existing verdicts are also stale for the current
+  head `793f6e34` (both bound to `922a057`).
+- **#216, #200, #184, #181** are `CONFLICTING`; #200 is owner-escalated through
+  #201 and must not be touched without that decision.
+- **#206 is frozen on an owner decision.** It is `MERGEABLE` at `4a9a4ada`, but the
+  three-cycle remediation cap was reached with APOLLO `VERIFIED_WITH_GAPS`, so its
+  disposition is open as #208. No open PR is a draft.
+- None of the remaining open PRs is blocked on ATHENA: each is owner-gated,
+  owner-blocked, or conflicting as recorded above.
+
+### Exact next safe action
+
+1. **Dispatch #12 (ADR-010) as the next bounded unit**, after the startup
+   reconciliation: reconcile the ADR and its invariants against current `main` and
+   open a fresh PR per the owner directive `7540067002`; then #13 (ADR-011) per
+   `7540068283`. Verify the directive and the issue's live state before dispatch, and
+   do not restart the closed PRs #147/#150.
+2. Do not dispatch #215 work. Await the owner's answer to `7574646572` (register a
+   credential and re-authorize Option B, direct another option, or defer); fresh
+   APOLLO and THEMIS reviews cannot clear the gate while the vendor-contract gap
+   stands.
+3. If the owner answers the #219 enforcement question (`7575962397`), act on the
+   option chosen: **A** — dispatch HEPHAESTUS to wire `acquire()`/`renew()`/
+   `release()` into the coordinator contract, then obtain fresh APOLLO and THEMIS on
+   the resulting SHA; **B** — merge the lease foundation as-is with no behavior
+   change until it is wired (the brief's framing), which the gate still blocks until
+   an accepting APOLLO verdict exists; **C** — hold and record the hold.
+4. If the owner answers #182 on the timeout (`7580847860`), apply the chosen
+   `timeout` to the single enabled coordinator automation and record it here.
+5. Merge nothing without fresh exact-SHA APOLLO `VERIFIED` and THEMIS
+   `APPROVE`/`APPROVE_WITH_NOTES` evidence bound to the merged head.
+6. Do not restart completed work; U73 and older blocks are history.
+
+### Next eligible backlog
+
+Dispatchable work exists; this run did not take it because the unit went to the
+checkpoint and its review cycle. In priority order:
+
+- **#12** (ADR-010: workflow persistence, retries, cancellation, idempotency) is the
+  next eligible unit. It is open, labelled `ready`, carries no `blocked` label, and
+  has no open PR. The owner closed the stale PR #147 and directed a fresh
+  submission: "Issue #12 remains open. Recreate only the still-valid
+  ADR/invariant changes against current main and validate them in a fresh PR"
+  (`7540067002`, 2026-12-09T04:12:25Z). Earlier blocks already named it as the next
+  unit. Dispatch it as a bounded HEPHAESTUS task: reconcile the ADR text and its
+  invariants against current `main`, write a fresh PR, then obtain independent
+  APOLLO and THEMIS on the exact SHA. Resubmission needs no new owner decision;
+  *accepting* an ADR remains an owner decision.
+- **#13** (ADR-011: notification channels/preferences, audit retention) follows the
+  same owner directive — the stale PR #150 was closed with "Issue #13 remains open.
+  Reconcile the ADR and its invariants against current main, then submit a fresh PR"
+  (`7540068283`, 2026-12-09T04:12:29Z). It is open, carries no `blocked` label, and
+  has no open PR. It does **not** carry the `ready` label: the owner removed it on
+  2026-11-24T23:38:02Z, so only #12 and #10 are `ready` today. Dispatch it on the
+  strength of the owner directive, or ask the owner to re-apply `ready` if the label
+  is the dispatch criterion.
+- **#123** (ADR-012 coordination authority) and **#124** (startup handshake and
+  claim-aware selection) are open, P0-critical, carry no `blocked` label, and have no
+  open PR. They are `wingman`-scoped and overlap the #219 durable-lease work, so they
+  should be reconciled with the owner's #219 decision rather than dispatched in
+  parallel.
+- **#188** and **#173** are open engineering items that already have open PRs
+  (#206 and #184), held as recorded above: #206 by the #208 owner decision, #184 by
+  its owner-gated decision-audit scope.
+- **#179** (merge-gate hardening) is open with no `blocked` label and no open PR,
+  but it depends on the #178 owner ruling on the approval carve-out; it needs triage
+  against current state before dispatch.
+- **#10** (ADR-008) is the sibling ADR already in flight as PR #217, so it is
+  tracked there, not here; **#121** is the WINGMAN multi-session tracking issue for
+  #123/#124, not separate work.
+- **#113**, **#178**, **#182**, **#191**, **#201**, **#208**, **#211**, and **#214**
+  are owner decisions or owner-gated work.
+
+### Workspace assumptions
+
+- Recoverable from `origin`: `athena/issue-182-coordinator-lease` (#219),
+  `athena/adr-008-agent-identity` (#217),
+  `athena/issue-214-systemone-decision-provider` (#215), and the branches behind
+  #206, #216, #200, #184, #181. `athena/checkpoint-u73` is merged and deleted.
+- The gate, the verdict adapter, and the required-check derivation are as recorded
+  in U73 and `AGENTS.md`; nothing in this run changed them.
 
 ## Current checkpoint (U73)
 

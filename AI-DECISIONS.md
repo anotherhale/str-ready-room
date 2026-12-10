@@ -1722,9 +1722,90 @@ appended as decisions are made. Each entry is tagged with its category:
   `docs/adr/README.md` / ADR-010 label mismatch for ADR-008 remain open for the owner. The PR body
   correction (removing the `action_type` claim and the stale r14 head) is a narrative fix, recorded
   here so the body and the diff stay honest.
+- **Record-accuracy corrections (`r17`, per r16 THEMIS LOW-9 and NIT-5):** the evidence line above
+  attributes the two reference postures and the per-step exit to the r15 APOLLO report; they were r15
+  **THEMIS** LOW-1 and LOW-3, and the r15 APOLLO gaps were the `action_type` row, the stale r14 head,
+  the `README.md` sentence, the ADR-008 label, and a pre-existing `D-044` line. 12a's "adds no code
+  and no path" means no new code *value* and no new path: it changes the code returned for a
+  `team`-scope cancel from `forbidden_ownership` to `forbidden_scope`. 12c's uniqueness tuple is
+  superseded by `D-053` (`13c`).
 - **Authority classification:** within delegated authority — reconciling the ADR with accepted ADR-004
   §4, ADR-005 §2, and ADR-006 §4/§8, and correcting the ADR's own text. It creates no new
   architecture and no new authorization path.
 - **ID hygiene:** `D-052` follows `D-051`; all of `D-045`-`D-052` are introduced by PR #226.
 - **ATHENA next action:** push r16 on PR #226 and obtain fresh independent APOLLO and THEMIS review of
+  the new head before any merge decision.
+
+## D-053 — ADR-010 r17: personal-scope task references, the read/cancel mechanism, and idempotency atomicity
+
+- **Decision IDs:** `ZEUS-2026-12-10-13` (`13a`-`13e`)
+- **Timestamp:** 2026-12-10 (UTC)
+- **Question / task:** PR #226, ADR-010 (`Proposed`), head
+  `30cd5f100432e7d404e07658d816391be04f1ec2` (r16). The r16 THEMIS review returned `REJECT` with two
+  MEDIUMs it treats as required changes: §7 assigns `forbidden_scope` to every task-bound row although
+  a task-bound run over a `personal`-scope task is a personal-scope denial, and §7's `403` for
+  `team`/task-bound rows is unreachable under §11's SQL-filter read, with §11 and §12 stating
+  different mechanisms. The r16 APOLLO verification returned `VERIFIED_WITH_GAPS` on the same SHA
+  (a stale PR-body diffstat, the missing `D-052` reference, and the `workflow_version` wording).
+  Question: which fix applies to each MEDIUM, and which LOW findings are in-scope corrections rather
+  than new work?
+- **Options considered:**
+  - **13a (personal-scope task reference):** (a) reject a `task_id` that names a `personal`-scope task
+    at creation with the same uniform `422`; (b) admit it, assign the referenced task's own ADR-006 §4
+    denial code, narrow §2.1's absolute claim, and require an ADR-008 delegation for execution.
+  - **13b (read and cancel mechanism):** (a) state one mechanism per path — the list applies the class
+    predicate in SQL, the single-row read and cancel apply the squadron predicate in SQL and then the
+    same policy — and widen the "squadron-scoped lookup" sentence to cover them; (b) map absence to
+    `404` for `team`/task-bound rows and reserve `403` for the `owner` class.
+  - **13c (idempotency):** (a) keep `workflow_type` in the unique tuple and compare
+    `workflow_version` in the replay match; (b) make the unique index
+    `(squadron_id, owner_id, idempotency_key)` and compare `workflow_type` and `input_digest` in the
+    replay match only.
+  - **13d (per-step exit):** (a) state the bound is exactly `deadline_at`, so the exit is always
+    `deadline_exceeded`; (b) add a catalog `timeout_seconds` clamped to the remaining budget, so
+    `step_failed` has a defined trigger.
+  - **13e (remaining findings):** address every r16 APOLLO gap and THEMIS LOW/NIT in this revision, or
+    defer some.
+- **Decision:**
+  - **13a:** option (a). The ADR already states that no first-release type reads personal-scope *task*
+    data and that the §10 execution principal has no owner relationship; admitting the case would make
+    both claims false, create a run that can never execute even after Z-2, and leave §7's class code
+    wrong for that input. Rejecting it at creation keeps one uniform `422` (no existence oracle), keeps
+    §7's `forbidden_scope` correct for every task-bound row, and defers personal-scope task-bound runs
+    to a revision that carries an explicit ADR-008 delegation (W7).
+  - **13b:** option (a). `AGENTS.md` requires an in-squadron scope denial to return `403` and reserves
+    `404` for cross-squadron reads, so option (b) would contradict a repository invariant. §12 already
+    describes the lookup-then-policy mechanism and §11 already applies it to the `owner` class, so the
+    defect was two statements of one mechanism; the ADR now states it once per path and the
+    squadron-scoped lookup is named for the source check and the single-row read/cancel paths. No new
+    authorization path and no new denial code.
+  - **13c:** option (b). With `workflow_type` inside the unique index a same-key/different-type request
+    violates nothing, so two concurrent requests can both insert and "never a second run" is not
+    enforced by the schema; moving the comparison into the replay match makes it atomic. Version is
+    server-chosen, so comparing it turned an identical client retry after a catalog bump into a false
+    `409`; the retry now returns the stored run, and a caller wanting the new version sends a new key.
+  - **13d:** option (b). Option (a) would make `step_failed` unreachable, and `D-052` `12e` requires a
+    named, checkable exit. A catalog `timeout_seconds` clamped to the remaining budget gives the
+    `step_failed` branch a defined trigger while keeping the deadline bound absolute.
+  - **13e:** every r16 APOLLO gap and THEMIS LOW/NIT is corrected here, plus W10 for the stranded
+    `output_json` disposition. Deferring text-only corrections has cost two extra review cycles
+    already; leaving them would invite the same finding again.
+- **Evidence examined:** the r16 THEMIS report (`REJECT`, SHA `30cd5f1...`, PR #226 comment
+  `7596812403`), the r16 APOLLO report (`VERIFIED_WITH_GAPS`, same SHA, comment `7596695101`), the ADR
+  at r16, `D-045`-`D-052`, ADR-004 §4/§6, ADR-005 §2, ADR-006 §4/§8, and `AGENTS.md`'s authorization,
+  scope, and read-path invariants.
+- **Rationale:** both MEDIUMs are contradictions between the ADR's own text and a rule it already
+  cites, so both are corrections inside accepted architecture rather than new design. Where THEMIS
+  recommended the smaller option (13a) the recommendation is adopted; where it recommended `404` for
+  in-squadron denials (13b option (b)) the `AGENTS.md` invariant governs instead, and that is recorded
+  as a documented disagreement with a non-blocking recommendation, not a suppression of the finding.
+- **Conditions, limits, and follow-up:** this decision authorizes no merge and does not accept ADR-010.
+  Acceptance remains owner-reserved on issue #12. W9 (metadata-only admin cancel) and W10 (stranded
+  `output_json` read disposition) stay open for the owner, as does the `docs/adr/README.md` /
+  ADR-008 label mismatch recorded in `D-052`.
+- **Authority classification:** within delegated authority — interpreting ADR-004 §4/§6, ADR-005 §2,
+  ADR-006 §4/§8, and `AGENTS.md`, and reconciling ADR-010's own text. It changes no enum, transition,
+  route, or authorization path and adds no code value.
+- **ID hygiene:** `D-053` follows `D-052`; all of `D-045`-`D-053` are introduced by PR #226.
+- **ATHENA next action:** push r17 on PR #226 and obtain fresh independent APOLLO and THEMIS review of
   the new head before any merge decision.

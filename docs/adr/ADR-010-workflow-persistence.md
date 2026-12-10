@@ -9,15 +9,29 @@
   ADR-009 (Jev provider and context), ADR-011 (notification channels and audit retention — pending),
   ADR-013 (decision intelligence)
 - **Reconciled against:** `main` at `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f`
-- **Revision:** r16 (2026-12-10 UTC) - applies ZEUS adjudication `D-052` and the r15 APOLLO and
-  THEMIS findings: the §5 idempotency key and replay match include `workflow_type` and
-  `workflow_version`, with a different type stated as `409` (THEMIS MEDIUM-3); cancellation is
+- **Revision:** r17 (2026-12-10 UTC) - applies ZEUS adjudication `D-053` and every r16 APOLLO and
+  THEMIS finding: a `task_id` naming a `personal`-scope task is rejected at creation (`422`), which
+  makes §7's `forbidden_scope` correct for every task-bound row and keeps §2.1's "no personal-scope
+  task data" claim literally true (THEMIS MEDIUM-1); §11 now states one mechanism per path — the list
+  applies the class predicate in SQL, the single-row read and cancel apply the squadron predicate in
+  SQL and then the same policy — so §7's `403` is reachable and §11/§12 agree (THEMIS MEDIUM-2); the
+  idempotency key is unique on `(squadron_id, owner_id, idempotency_key)` with `workflow_type` and
+  `input_digest` compared in the replay match, so the rule is enforced atomically and a retry after a
+  catalog bump is not a false conflict (THEMIS LOW-4, LOW-5, LOW-6, APOLLO G3); each catalog step
+  carries `timeout_seconds`, so the `step_failed` branch has a defined trigger (THEMIS LOW-1); the
+  stranded `output_json` disposition is recorded as W10 (THEMIS LOW-2); the §7 class enumeration names
+  the `squadron` aggregate (THEMIS LOW-3); `## References` cites `D-052` (THEMIS LOW-7, APOLLO G2);
+  and the record-accuracy and wording nits are corrected (THEMIS LOW-9, NIT-1-NIT-5, APOLLO G4, G5).
+  No code, schema, route, or migration change.
+- **Revision:** r16 (2026-12-10 UTC) - applies ZEUS adjudication `D-052` and the r15 THEMIS MEDIUMs
+  plus r15 THEMIS LOW-1, LOW-2, and LOW-3 and the r15 APOLLO `action_type` gap: the §5 uniqueness
+  tuple adds `workflow_type` (the replay match also compared `workflow_version` at r16; superseded in
+  r17, see `D-053`), with a different type stated as `409` (THEMIS MEDIUM-3); cancellation is
   evaluated in ADR-004 §4's order and names the class's own denial code (THEMIS MEDIUM-2 and
   MEDIUM-1); §2.1 explains why a task reference is validated at `422` while an `owner`-scoped
   `source_id` is denied with the scope code, and states that creation authority does not imply
-  readership of a team-scope run (THEMIS LOW-1 and LOW-2); the per-step exit is named precisely
-  (THEMIS LOW-3); and the `## Validation` range is current (APOLLO gap 2). No code, schema, route,
-  or migration change.
+  readership of a team-scope run (THEMIS LOW-1 and LOW-2); the per-step exit is named (THEMIS LOW-3);
+  and the `## Validation` range is current. No code, schema, route, or migration change.
 - **Revision:** r15 (2026-12-10 UTC) - applies ZEUS adjudication `D-051` and the r14 APOLLO and
   THEMIS findings: the `## Validation` decision-record range is current (APOLLO F1 / THEMIS
   LOW-7); `D-050` no longer calls the Proposed ADR-008 an accepted ADR (APOLLO F2 / THEMIS LOW-6);
@@ -120,7 +134,7 @@ mutable head plus append-only history, so a later revision can never reinterpret
 | `input_json` | text, not null | validated, minimized (§9) |
 | `input_digest` | text, not null | SHA-256 of the canonical serialized input |
 | `output_json` | text, null | the bounded, validated proposal/output the catalog declares; written once at the terminal transition; a proposal a human must review is retained in bounded, redacted form, never reduced to a digest (§9) |
-| `idempotency_key` | text, null | unique per `(squadron_id, owner_id, workflow_type, idempotency_key)`; a replay is authorized like a fresh creation and returns only a run the caller may read (§5) |
+| `idempotency_key` | text, null | unique per `(squadron_id, owner_id, idempotency_key)` — one run per key per owner, enforced by the unique index; the replay match compares the stored `workflow_type` and `input_digest`, and a replay is authorized like a fresh creation and returns only a run the caller may read (§5) |
 | `deadline_at` | timestamp (naive UTC), **not null** | total wall-clock budget from creation (queue wait plus execution); set at creation from the catalog's `budget_seconds` and never null; extended on leaving `waiting_approval` by the parked interval (§3/§6) |
 | `waiting_since` | timestamp (naive UTC), null | set on entering `waiting_approval`, cleared on leaving it; the parked interval is added to `deadline_at` on resume (§3) |
 | `cancel_requested_at` | timestamp (naive UTC), null | set by cancel, never cleared |
@@ -157,7 +171,8 @@ workflow designer.
 ### 2. Workflow catalog in code, closed set
 
 A workflow type is a code-owned catalog entry: `key`, `version`, `steps` (ordered `step_key`s, each
-carrying its own `max_attempts`, default 3), `trigger_kinds`, `risk` (`read_only` |
+carrying its own `max_attempts`, default 3, and `timeout_seconds`, default 60, always clamped to the
+run's remaining `deadline_at`), `trigger_kinds`, `risk` (`read_only` |
 `proposes_writes`), `scope` (a fixed code-owned value, §2.1), `approval_required` (a type-level
 bool) plus `approval_step_key` naming the single step it gates, `budget_seconds` (the total
 wall-clock budget written to `deadline_at`, §1/§6), a typed input schema, and an
@@ -263,7 +278,12 @@ team only narrows what the artifact may contain and who may read it (§11). A re
 not resolve, or whose scope is not `team`, is a `422`, not an empty artifact. A `task_id`
 reference is resolved under the caller's own ADR-006 §8 visibility (r15 THEMIS LOW-5): a task
 that does not exist and a task the caller cannot see both return the same `422`, so creation
-never confirms an out-of-scope task's existence. A `task_id` reference is a *scope selector*, so it is
+never confirms an out-of-scope task's existence. A `task_id` reference must also resolve to a task
+whose own scope is `shared`, `team`, or `squadron`: a `personal`-scope task is rejected at creation
+with the same uniform `422` (`r17` THEMIS MEDIUM-1), because no first-release type may read
+personal-scope task data and the §10 execution principal has no owner relationship to satisfy that
+task's policy. That rejection is what keeps §7's `forbidden_scope` correct for every task-bound row.
+A `task_id` reference is a *scope selector*, so it is
 validated rather than authorized, and `422` is a validation outcome — not one of the §12 stable
 denial codes. The `owner`-scoped type's `source_id` below diverges deliberately: it names the subject
 of the run rather than a scope, so it is denied with the class's scope code instead of being
@@ -284,7 +304,9 @@ run's content is readable only by that owner (§11), so no aggregate is formed a
 can read the derived fields. `scope_team_id` is `null` and `primary_task_id` is `null`.
 
 No first-release type reads personal-scope *task* data, and no type declares a `personal` task
-scope. The single `owner`-scoped type reads the owner's own personal resources and never another
+scope; the creation check above enforces it, since a `task_id` naming a `personal`-scope task is a
+`422` (`r17` THEMIS MEDIUM-1). The single `owner`-scoped type reads the owner's own personal resources
+and never another
 user's. A type that needed personal-scope task data would require an explicit ADR-008 delegation,
 which no first-release type uses. This keeps least privilege structural: a
 read-only capability bound to its type's own fixed scope cannot be widened by any run field.
@@ -444,19 +466,24 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
 
 ### 5. Idempotency
 
-- A run created with an `Idempotency-Key` header returns the existing run (`200`) for a repeat with
-  the same key, the same `workflow_type`, the same `workflow_version`, and the same `input_digest` by
-  the same owner in the same squadron; uniqueness is
-  `(squadron_id, owner_id, workflow_type, idempotency_key)`, so one operator's key can never reach
-  another operator's run, and one type's key can never reach another type's run. The type is in the
-  tuple because two catalog types share an input shape (`r16` THEMIS MEDIUM-3):
-  `daily_briefing_preparation` and `readiness_attention_scan` both take `local_date`, and
+- A run created with an `Idempotency-Key` header is identified by
+  `(squadron_id, owner_id, idempotency_key)`: one run per key per owner in the squadron, enforced by a
+  unique index, so two concurrent requests with the same key cannot both insert (`r17` THEMIS LOW-5).
+  The replay match compares the stored run's `workflow_type` and `input_digest`: the same key with the
+  same type and the same digest returns the existing run (`200`), and the same key with a different
+  type or a different digest is `409` — a key reused for different work is a caller bug, never a
+  second run. The type is compared because two catalog types share an input shape (`r16` THEMIS
+  MEDIUM-3): `daily_briefing_preparation` and `readiness_attention_scan` both take `local_date`, and
   `deadline_follow_up_draft` and `task_owner_recommendation` both take `task_id`, so key plus digest
-  alone could hand a caller a run of the wrong type. The same key with a different type, a different
-  version, or a different digest is `409` — a reused key is a caller bug, never a second run. **A replay is authorized exactly like a fresh creation
+  alone could hand a caller a run of the wrong type. `workflow_version` is deliberately **not** part
+  of the match (`r17` THEMIS LOW-4): the client does not choose it, so a retry of the same request
+  after a catalog bump returns the stored run unchanged, which is what idempotency means; a caller
+  that wants the new version sends a new key. **A replay is authorized exactly like a fresh creation
   (`ZEUS-2026-12-10-09c`):** the `workflows:manage` check and the type's source-ownership check
   (§2.1) run *before* the idempotency lookup, and the returned run is still filtered by the §11 read
-  predicate, so a replay can never hand a caller a run it could not have created or read.
+  predicate, so a replay can never hand a caller a run it could not have created or read. A creator
+  who cannot read the stored run — the team-scope case §2.1 names — therefore receives the class
+  denial, not `200` (`r17` THEMIS LOW-6).
 - Step execution is idempotent because a step never mutates domain state: every step calls a
   **read-only** application use case or produces a proposal into `output_json`. No step calls a
   mutating use case (task completion, recurrence successor creation, capture, and the like) — a type
@@ -495,22 +522,27 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
   `cancelled` without executing the next step. **Each step executes under a timeout bounded by the
   run's remaining `deadline_at` (r15 THEMIS LOW-8).** Because the §8 heartbeat keeps `updated_at`
   fresh, the recovery lease cannot rescue a hung step, so the bound is what makes "every
-  non-terminal state has an exit" independent of a well-behaved step: an overrunning step fails and
-  the run takes the §3 `step_failed` exit while budget remains, or `deadline_exceeded` when the
-  timeout is the remaining budget itself (`r16` THEMIS LOW-3). The timeout is derived from the
-  remaining `deadline_at`, so no step can run past it.
+  non-terminal state has an exit" independent of a well-behaved step: each step's catalog
+  `timeout_seconds` is clamped to the remaining `deadline_at`, and an overrun is a step failure that
+  follows the §3 retry rule — retry while attempts remain, then `step_failed` — while a step whose
+  timeout is the remaining budget itself ends the run `deadline_exceeded` (`r16` THEMIS LOW-3, made
+  checkable in `r17` per THEMIS LOW-1). The timeout is derived from the remaining `deadline_at`, so
+  no step can run past it.
 - Cancellation never rolls back a step that already committed. Reporting therefore always describes
   what happened, not what was intended.
 - **The visibility predicate is evaluated before the no-op (r15 THEMIS LOW-4).** For a run the
   caller may reach, cancelling a terminal run is a no-op returning the run unchanged (`200`),
   consistent with the idempotent-completion convention. An unreachable terminal run still returns
   `403` in-squadron carrying the class's stable code — `forbidden_ownership` for the `owner`-scoped
-  row, `forbidden_scope` for a `team`-scope or task-bound row (ADR-004 §4, ADR-006 §4) — or `404`
-  across squadrons, so the `200` never confirms a row the caller cannot read (`r16` THEMIS MEDIUM-1).
+  row, `forbidden_scope` for a `team`-scope, `squadron`-scope, or task-bound row (ADR-004 §4,
+  ADR-006 §4) — or `404` across squadrons, so the `200` never confirms a row the caller cannot read
+  (`r16` THEMIS MEDIUM-1; the `squadron` aggregate named in `r17` per THEMIS LOW-3).
 - **The reachability predicate applies to every class (r15 THEMIS NIT-1), inside ADR-004 §4's
   order (`r16` THEMIS MEDIUM-2).** Cancellation evaluates the same per-class predicate §11 defines
-  for a read of that class — ADR-006 §8 for task-bound content, the artifact's scope team for a
-  `team` artifact, `owner_id = principal` for the `owner`-scoped type — in the fixed order
+  for a read of that class — ADR-006 §8 for task-bound content, `scope_team_id` in the principal's
+  team ids for a `team` artifact, `squadron_id` for a `squadron` aggregate (already implied by
+  `workflows:manage`, named for completeness — `r17` THEMIS LOW-3), `owner_id = principal` for the
+  `owner`-scoped type — in the fixed order
   `ACTIVE` membership, then `workflows:manage`, then that predicate, then the terminal no-op.
   `workflows:manage` decides *whether* a cancel is allowed; it never widens *which rows* the caller
   can reach, and a caller without it learns nothing about row reachability before the permission
@@ -520,10 +552,14 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
   (`AGENTS.md`: only `ACTIVE` authorizes). When the owner is suspended or removed, no `ACTIVE`
   principal can read or cancel the run, and no role widens that predicate. That is deliberate
   fail-closed behaviour, not a stuck run: the run still reaches a terminal state with no human
-  actor — a `queued` run fails `deadline_exceeded`, a `running` run fails `abandoned` on the
-  recovery pass, and a `waiting_approval` run fails `approval_expired` or `approval_rejected` in
-  the approval sweep (§8) — and the membership transition raises the `reassignment_required`
-  attention item `AGENTS.md` requires. A metadata-only admin cancel is deliberately **not** added
+  actor — a `queued` run fails `deadline_exceeded`, a `running` run whose worker is dead fails
+  `abandoned` on the recovery pass (`r17` THEMIS NIT-4), and a `waiting_approval` run fails
+  `approval_expired` or `approval_rejected` in the approval sweep (§8) — and the membership
+  transition raises the `reassignment_required` attention item `AGENTS.md` requires. A `succeeded`
+  run's `output_json` is then unreadable by every `ACTIVE` principal until the owner is reactivated:
+  there is no run reassignment path (`owner_id` is immutable and §12 adds no route), so the attention
+  item is informational for a run and the read disposition is recorded as W10 rather than invented
+  here (`r17` THEMIS LOW-2). A metadata-only admin cancel is deliberately **not** added
   in the first release: it would be a new authorization path, so it is recorded as open question
   W9 for the owner rather than assumed here.
 - **Precedence with the last step (r10 LOW).** A cancel observed at a step boundary before the final
@@ -637,9 +673,13 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
   path (ADR-006 §8 for task-bound content; the `owner_id = principal` predicate for the `owner`-scoped
   type).
   Squadron filtering in SQL is necessary but not sufficient: a `read_only` member must not read
-  run content describing tasks outside its visibility. The list and detail paths build the
-  criteria once from the resolved principal and apply the one pure policy in the SQL `WHERE`; no
-  second visibility path is added, and nothing is filtered in Python after fetch.
+  run content describing tasks outside its visibility. The **list** paths build the criteria once from
+  the resolved principal and apply the one pure policy in the SQL `WHERE`; nothing is filtered in Python
+  after fetch. The **single-row** paths (detail and cancel) apply the `squadron_id` predicate in SQL
+  and then evaluate that same one pure policy on the returned row, so an in-squadron scope denial is a
+  `403` carrying the class's stable code and an absent row is a `404` (`r17` THEMIS MEDIUM-2; §12
+  states the same mechanism). No second visibility path is added: the one policy supplies both the
+  SQL filter keys and the single-row decision.
   - *Aggregate content is bounded by its exact scope, at generation and at read (r7 HIGH,
     ZEUS-2026-12-10-06).* An aggregate artifact is composed only from facts of exactly one scope
     class: a `squadron` artifact from tasks whose `scope = squadron` in the installation's squadron; a
@@ -695,8 +735,9 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
       requires a **squadron-scoped source lookup** — one that returns the row within the tenant and
       leaves the ownership decision to the policy — rather than the existing `owner_id`-filtered
       `get_by_id`/`get_by_message_id` reads, which cannot distinguish "another owner's row" from "no
-      such row". The squadron-scoped lookup exists for this check only and widens no other read path.
-      The existing owner-scoped repository methods stay the default for every other caller.
+      such row". The squadron-scoped lookup serves the source check and the single-row read and
+      cancel paths below, and widens no other read path. The existing owner-scoped repository methods stay the
+      default for every other caller.
     - **Cancellation** (`POST /api/workflows/runs/{id}/cancel`) applies the same personal-scope
       predicate before it mutates: a `workflows:manage` holder cancelling another owner's `owner`-scoped
       run gets `403 forbidden_ownership` inside the squadron and `404` across squadrons. Management
@@ -754,10 +795,11 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
 - Cross-squadron reads return `404` (existence is not confirmed); an in-squadron scope denial returns
   `403`. **Mechanism:** the repository read takes the `ScopeCriteria` and filters `squadron_id` in the
   SQL `WHERE`, so a row in another squadron is never returned; the use case has no row to authorize
-  and maps the absent result to `404`. A row that *is* returned is then evaluated by the policy, and a
-  denial on it maps to `403` with its stable denial code — so a `403` never confirms the existence of
-  a cross-squadron row. The denial codes stay the stable set: `forbidden`, `forbidden_membership`,
-  `forbidden_scope`, `forbidden_ownership`, `approval_required`.
+  and maps the absent result to `404`. A row that *is* returned — a single-row read or cancel, since
+  the list path applies the class predicate in the same `WHERE` (`r17` THEMIS MEDIUM-2) — is then
+  evaluated by the policy, and a denial on it maps to `403` with its stable denial code, so a `403`
+  never confirms the existence of a cross-squadron row. The denial codes stay the stable set:
+  `forbidden`, `forbidden_membership`, `forbidden_scope`, `forbidden_ownership`, `approval_required`.
 - Route handlers stay thin: parse, call the use case, map the result. No state machine logic and no
   repository access in the handler.
 
@@ -836,6 +878,7 @@ depends on wall-clock timing that a test cannot inject through the clock port.
 | W7 | Should a workflow read personal-scope data? | Personal-scope *task* data: not in the first release, and it would require an ADR-008 delegation. A type's fixed scope is `team`, `squadron`, or `owner` (§2.1); the single `owner`-scoped type reads only the owner's own mailbox/calendar resources and never another user's. The execution principal itself is blocked on Z-2 |
 | W8 | How is ADR-010's stricter initiator ≠ approver rule reconciled with ADR-008 §7? | Before either ADR is accepted; ADR-010 keeps the stricter rule and does not silently override ADR-008 (§4) |
 | W9 | Should a `squadron_admin` be able to cancel an `owner`-scoped run metadata-only when its owner is no longer `ACTIVE`? | Not in the first release (r15 THEMIS LOW-3). The §8 sweeps terminate such a run and `reassignment_required` surfaces it; adding an admin cancel path would be a new authorization decision for the owner |
+| W10 | What is the read disposition of an `owner`-scoped run's `output_json` when its owner is no longer `ACTIVE`? | Unreadable until the owner is reactivated (`r17` THEMIS LOW-2). There is no run reassignment path in the first release, so `reassignment_required` is informational for a run; an admin read or reassignment path would be a new authorization decision for the owner, like W9 |
 
 ## Validation
 
@@ -872,14 +915,28 @@ lifecycle, and the per-step deadline bound; and §12's list row names the §11 p
 No normative state-machine rule changed: the closed `error_code` enum, the transitions, and every
 denial code are the same as r14.
 r16 was checked against the r15 APOLLO and THEMIS reports and applies `D-052`: the `## Validation`
-range now includes `D-052`; §5's uniqueness tuple and replay match include `workflow_type` and
-`workflow_version`, with a same-key/different-type request stated as `409`; §7 states the cancel
-evaluation in ADR-004 §4's order (membership, permission, per-class predicate, terminal no-op) and
-names the class's own stable denial code (`forbidden_ownership` for `owner`, `forbidden_scope` for
+range now includes `D-052`; §5's uniqueness tuple adds `workflow_type` and its replay match also
+compares `workflow_version` (superseded in r17), with a same-key/different-type request stated as
+`409`; §7 states the cancel evaluation in ADR-004 §4's order (membership, permission, per-class
+predicate, terminal no-op) and names the class's own stable denial code (`forbidden_ownership` for `owner`, `forbidden_scope` for
 `team` and task-bound rows); §2.1 explains why a task reference is validated (`422`, not a denial
 code) while an `owner`-scoped `source_id` is denied with the scope code, and states that creation
 authority does not imply readership of a team-scope run; and §7 names the per-step exit precisely
 (`step_failed` while budget remains, `deadline_exceeded` when the timeout is the remaining budget).
+
+r17 was checked against the r16 APOLLO (`VERIFIED_WITH_GAPS`) and THEMIS (`REJECT`) reports and
+applies `D-053`: a `task_id` naming a `personal`-scope task is rejected at creation (`422`), so §7's
+`forbidden_scope` holds for every task-bound row and §2.1's absolute claim stays true (§2.1, §7);
+§11 states one mechanism per path (list filters in SQL, single-row read and cancel apply the squadron
+predicate then the same policy), and §12 states the same, so §7's `403` is reachable (§7, §11, §12);
+the idempotency key is unique on `(squadron_id, owner_id, idempotency_key)` and the replay match
+compares `workflow_type` and `input_digest` but not `workflow_version` (§1, §5); each step carries a
+catalog `timeout_seconds`, so the `step_failed` branch has a defined trigger (§2, §7); the stranded
+`output_json` disposition is W10 (§7); and the `squadron` aggregate is named in the class
+enumeration (§7). Record-accuracy corrections: `## References` cites `D-052` and `D-053`; the r16
+revision note no longer puts `workflow_version` in the uniqueness tuple; the r16 `## Validation`
+range correction is no longer attributed to an APOLLO gap; and `D-052` attributes the two reference
+postures and the per-step exit to r15 THEMIS LOW-1/LOW-3 rather than APOLLO (THEMIS LOW-9, NIT-1).
 
 The r10 checks (r9 THEMIS M1-M5, L1-L6, and the r9 APOLLO gap): every §8-driven transition now has a
 §3 row (`queued` deadline, `running` abandoned, `waiting_approval` expiry, plus the mid-step
@@ -922,8 +979,9 @@ normative text changed from r12.
   "Requirements and acceptance mapping" above; none is left to implementation inference.
 - **Authority consistency:** `workflows:read`/`workflows:manage`/`approvals:decide` exist in
   `domain/authorization/permissions.py`; `workflows:manage` is in `_ADMIN_ONLY` in
-  `domain/authorization/policies.py`; both appear in ADR-004 §6's never-delegable list. Verified
-  against the code at the reconciled SHA.
+  `domain/authorization/policies.py`; `workflows:manage` and `approvals:decide` appear in ADR-004
+  §6's never-delegable list, while `workflows:read` is a delegable read-only grant. Verified against
+  the code at the reconciled SHA.
 - **Invariant consistency:** naive-UTC datetimes, clock port, squadron-scoped SQL filtering,
   repository-never-commits, one-transaction multi-step, versioned forward-only migrations, and
   append-only history all match `AGENTS.md` at the reconciled SHA.
@@ -983,6 +1041,15 @@ normative text changed from r12.
   wording (§2.1), the `## Validation` range and §12 list-row corrections, and the `D-050`
   record-accuracy corrections. D-051 authorizes no merge; acceptance of ADR-010 remains an owner
   decision.
+- `AI-DECISIONS.md` §D-052 — ZEUS adjudication `ZEUS-2026-12-10-12`, the r16 revisions this ADR
+  applied: the per-class cancel denial code and ADR-004 §4 evaluation order (§7), the idempotency
+  scope and `409` rule (§5), the reference postures and creation-authority limit (§2.1), and the
+  per-step exit (§7). D-052 authorizes no merge; acceptance of ADR-010 remains an owner decision.
+- `AI-DECISIONS.md` §D-053 — ZEUS adjudication `ZEUS-2026-12-10-13`, the r17 revisions this ADR
+  applies: the rejection of a `personal`-scope `task_id` at creation (§2.1), the one-mechanism-per-path
+  read and cancel statement (§7, §11, §12), the idempotency uniqueness and replay match (§1, §5), the
+  catalog `timeout_seconds` and the per-step exit (§2, §7), and W10 (§7). D-053 authorizes no merge;
+  acceptance of ADR-010 remains an owner decision.
 - `docs/SQUADRON_PLATFORM_EXPANSION.md` §10 (agent identity and delegation), §11 (agentic workflows),
   §13 (audit and activity history)
 - `AGENTS.md` — persistence, time, authorization, and seed/reset invariants

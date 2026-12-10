@@ -195,8 +195,10 @@ waives no check and changes no gate.
 
 **Context.** PR #216 is a documentation-only checkpoint carrying the U62-U64 handoff
 blocks. Five independent review cycles (`9a899f4`, `3eb9eb0`, `028a858`, `ed3a16b`,
-`9a361a0`) all failed, each on the same class: a statement about GitHub state that
-was true when drafted and false when reviewed. Cycle 5's blocking finding, named
+`9a361a0`) were run. Four failed on the same class — a statement about GitHub state
+that was true when drafted and false when reviewed; cycle 2 (`3eb9eb0`) failed
+instead on a broken-markdown regression (APOLLO G1) and head movement during
+verification (APOLLO G2), with THEMIS `APPROVE_WITH_NOTES`. Cycle 5's blocking finding, named
 identically by APOLLO (comment `7572866245`) and THEMIS (comment `7572872097`), is a
 single mislabelled verdict word: the U63 block called APOLLO's `922a057f` report
 (comment `7572548510`) `NOT_VERIFIED` when its verdict is `VERIFIED_WITH_GAPS`. U63's
@@ -223,7 +225,41 @@ run cannot read the deviation as an open-ended licence to keep cycling.
 independent APOLLO and THEMIS, and the nine-condition gate still governs any merge.
 The four rules now written into the U64 block (quote verdict, comment id, and SHA
 together; no live head in a block; freeze before review; reviews are PR comments)
-remove the mechanism that produced the five failures. If the fix is wrong, the gate
+remove the mechanism that produced the recurring failure class. If the fix is wrong, the gate
 fails closed and the PR escalates; nothing merges on this decision alone.
+
+### C-013 — PR #216: bounded documentation correction of the reviewer-named defects
+
+**Context.** The owner's 03:57Z instruction on PR #216 directs ATHENA to reconcile the
+live head and resolve the two THEMIS SHOULD-FIX findings and APOLLO's blocking finding
+"only if an authorized, bounded correction is approved; any new commit invalidates both
+reports and requires a fresh pair on the new final SHA." The live head was
+`4a2f7e308f17bc7fe5de61a2ef97f765db463d12`. The reports bound to that exact SHA were:
+APOLLO `NOT_VERIFIED` (comment `7573216791`), rejecting on one factual inaccuracy — the
+U64 block and C-010 claim "all five" failed cycles failed on the same class, which the
+`3eb9eb0` cycle falsifies; and THEMIS `APPROVE_WITH_NOTES` (comment `7573243182`),
+"Blocking conditions: None," with two SHOULD-FIX findings (the same "all five" claim;
+and a present-tense "reports are posted" for a head with no report) and three NITs.
+
+**Decision (ZEUS, `ZEUS-2026-12-10-U67-01`).** Approve a bounded, documentation-only
+correction of exactly the reviewer-named items: the "all five cycles" claim in the U64
+block and in C-010 (restate as "four of the five," naming cycle 2's actual basis); the
+present-tense "reports are posted" wording (make it forward-looking); and the three
+NITs (freeze-break timing, "not resolvable" → "not independently verifiable", and the
+cycle-4/cycle-5 antecedent split). This approval is the "authorized, bounded correction"
+the owner's instruction requires. It is within delegated authority: a documentation-
+accuracy disposition in a handoff document, with no architectural, interface, security,
+or gate question open.
+
+**Why bounded.** The change touches only historical prose in three documentation files;
+it adds no claim about live state, rewrites no correct history, and expands no scope.
+Every corrected item is a defect the two independent reviewers themselves named and
+quoted.
+
+**Consequence.** No gate condition is waived or created. Any commit to the branch
+invalidates both `4a2f7e3` reports, so fresh independent APOLLO and THEMIS reports are
+required on the new final SHA, and the nine-condition gate still governs any merge. This
+decision authorizes the correction only; it authorizes no merge and no waiver.
+
 
 

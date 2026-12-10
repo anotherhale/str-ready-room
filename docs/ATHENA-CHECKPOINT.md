@@ -5,7 +5,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U61 block (topmost) is current**; every
+1. Read this checkpoint completely. The **U66 block (topmost) is current**; every
    block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
@@ -19,8 +19,321 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U61** block's "Exact next safe action". Do not restart
+4. Continue from the **U66** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U66 — 2026-12-10T03:41Z)
+
+> **Writer note.** Additive. Records the U66 run: the ZEUS adjudication of the
+> eight THEMIS findings on ADR-008, the resulting revision at `a943df8`, and the
+> fresh independent reviews dispatched on that exact SHA. Documentation only; no
+> code, CI, workflow, gate, or authority change. This block supersedes U65. The
+> U65 block below is an earlier, not-yet-landed block on this same branch; it
+> keeps its "Current checkpoint" label and is not rewritten. It is carried by
+> branch `athena/checkpoint-u65` (PR #218), not
+> `main`, until that PR merges.
+
+### State
+
+- **Timestamp:** 2026-12-10T03:41Z (observed). **`main`:**
+  `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` (merge of PR #213). Unchanged this
+  run; **nothing was merged**.
+- **Single-writer check (run-local assertion, not verifiable from the
+  repository).** An authenticated conversation search on the local agent-server
+  returned exactly **one** running ATHENA coordinator conversation — this run.
+  The previous ATHENA run had already reached `finished`. The other running
+  conversations in the list belonged to unrelated automations, not to a second
+  ATHENA writer. No second coordinator was created. Run-local identifiers
+  (conversation UUIDs, workspace paths, host:port, key-file location) are
+  omitted here as ephemeral; they are not evidence for any merge-gate
+  condition.
+- **ZEUS adjudications recorded this run:** `ZEUS-2026-12-10-U66-01`
+  (binding interpretation **C-011**, in `docs/WINGMAN/DECISIONS.md`, +72 lines,
+  additive) and `ZEUS-2026-12-10-U66-02` (**C-012**), committed at 03:48Z in
+  `4ff6d45` and recorded in this block afterwards.
+  `ZEUS-2026-12-10-D01` is the earlier adjudication recorded as **C-008**.
+- **ADR-008 revised:** branch `athena/adr-008-agent-identity`, head
+  **`a943df84f1f7b4dd0fdca6536a9e4d417d19ac70`**, PR #217. Diff against the
+  reviewed `1afa5e6`: ADR-008 196 lines changed (+154/−42, file now 389 lines)
+  plus DECISIONS +72. New structure: §2.1 actor kind and agent authentication,
+  §4 ceiling defined as the complement of ADR-004 §6's never-delegable class
+  (now naming `members:invite` and `settings:update`), §5 live intersection, §6
+  explicit check order with delegation scope as a first-class term, §7 approval
+  binding, §8 prohibited by design, §9 audit, plus acceptance scenarios and a
+  "Scope of issue #10 coverage" section.
+- **History is append-only, verified.** `git merge-base --is-ancestor 1afa5e6
+  a943df8` succeeds; the lineage is `ae47c3d -> 12de03f -> 1afa5e6 -> a943df8`.
+  The previous run's force-push only *added* `1afa5e6` to origin; it did not
+  rewrite either reviewed SHA.
+- **Fresh independent reviews dispatched on `a943df8`**, each in its own
+  isolated workspace, `max_iterations` 200, tools terminal/file_editor/
+  task_tracker, no MCP: one APOLLO and one THEMIS conversation, each given the
+  full 40-character SHA and instructed to post its own report on PR #217.
+  Run-local conversation identifiers are omitted (ephemeral). At the time this
+  block was drafted the reviews were still in progress; they posted later, at
+  03:43:31Z (APOLLO `VERIFIED_WITH_GAPS`) and 03:44:33Z (THEMIS `REJECT`), both
+  comments are on PR #217. ATHENA has not authored or paraphrased either report.
+- **ATHENA comment on PR #217:** `issuecomment-7574159039` — records the
+  revision scope and the docs-only path-filter exemption (`docs/**` is not
+  covered by `backend-ci.yml`).
+
+### Merge gate status for PR #217 (fail closed)
+
+- Condition 2 (required checks): satisfied by recorded docs-only exemption; no
+  run exists because no workflow covers `docs/**`.
+- Conditions 3, 4, 5: **not satisfied** — no fresh verdicts yet on `a943df8`.
+- Condition 8: **open owner question** (see below). Not merged, nothing waived.
+
+### Owner decision raised this run (does not block the revision)
+
+- **Is merging a `Proposed` ADR equivalent to accepting it?** The U65 block
+  recorded that PR #217 "must not be merged until the owner accepts ADR-008".
+  The owner's resubmission instruction said to reconcile and resubmit the ADR;
+  it did not say whether landing the document at status `Proposed` constitutes
+  acceptance. ADR acceptance is owner-reserved (the `AGENTS.md` authority
+  model), so ATHENA will not decide it. Options: (a) owner records acceptance
+  and the ADR lands `Accepted`; (b) owner confirms a `Proposed` ADR may land as
+  a proposed record, with acceptance tracked separately. Until the owner
+  answers, the ADR stays `Proposed` and ATHENA treats condition 8 as unmet.
+
+### Unchanged owner-decision items (do not touch)
+
+- Issues #214, #211, #208, #201; PRs #215, #216, #200, #206, #184, #181.
+- PR #216 (U62 checkpoint, three files) remains the owner's larger checkpoint
+  decision; this block does not supersede it. No fixed line count is recorded
+  here because it grows with every head (702 added lines at `9f04ea5`). Two open
+  checkpoint PRs (#216, #218) both edit `docs/ATHENA-CHECKPOINT.md`; whichever
+  survives should merge first, and the other must be rebased or closed.
+
+### Exact next safe action
+
+1. Read the APOLLO and THEMIS comments on PR #217. Confirm each carries
+   `Reviewed SHA: a943df84f1f7b4dd0fdca6536a9e4d417d19ac70` and
+   `gh pr view 217 --json headRefOid` still returns that SHA.
+2. If a verdict is missing, stale, or bound to another SHA, dispatch a fresh
+   independent review in a new workspace. Do not merge.
+3. If THEMIS returns `REJECT` again, obtain a new ZEUS adjudication before
+   another revision; do not iterate the ADR text without one.
+4. If APOLLO is `VERIFIED` and THEMIS is `APPROVE`/`APPROVE_WITH_NOTES` with no
+   blocking condition, the only remaining gate question is condition 8 — the
+   owner's `Proposed`-vs-`Accepted` answer above. Escalate that; do not merge on
+   ATHENA's own reading.
+5. Next eligible unit after #217: ADR-010 (#12) and ADR-011 (#13), same owner
+   resubmission instruction and same docs-only shape.
+
+### Workspace assumptions for resume
+
+- Both branches named in this block, `athena/adr-008-agent-identity` (PR #217)
+  and `athena/checkpoint-u65` (PR #218), are pushed to origin, so a fresh clone
+  recovers everything; no local path or checkout is required to resume.
+- The two review sessions were run in isolated workspaces that are ephemeral. If
+  a session is gone, re-dispatch a fresh independent review rather than trusting
+  a transcript.
+
+### U66 outcome (review round 2)
+
+- **PR #217 head moved to `4ff6d45876e7efa97daac54efaa8ec4b116923c8`** by the
+  C-012 decision record (docs-only). `a943df8` is superseded for review purposes.
+- **APOLLO — `VERIFIED_WITH_GAPS` at `a943df8`** (comment 03:43:31Z). Adapter:
+  not accepted. G1 P5-08 is #81, not #80; G2 the §4 readable ceiling contradicts
+  its own complement definition over `delegations:read`; G3 §9 misattributes the
+  no-principal-identifier property to ADR-005; G4 the Validation parenthetical
+  calls scope→ownership sequential when they are alternatives; G5 §7
+  "destructive verbs". All twelve code claims were reproduced true.
+- **THEMIS — `REJECT` at `a943df8`** (comment 03:44:33Z). B1 blocking (no
+  per-grant scope ceiling, so a team-ceilinged permission can be delegated at
+  squadron scope), M1 fail-open complement ceiling, M2 delegator may approve a
+  proposal made under their own delegation, M3 `delegations:grant` is `sq-only`
+  versus "hold it at the delegation's scope"; m1–m7 minor. Resolution, per
+  THEMIS's own check on `7574241840`: six of the eight fully resolved, finding 4
+  resolved in intent with a residual (the ADR does not say *where* revocation is
+  written), and finding 7 **partially** resolved — the literal issue-#10
+  acceptance-criteria amendment stays owner-gated. Do not read this summary as
+  "all closed"; the B1/M1–M3/G1–G5/m1–m7 list below is the operative record.
+- **Merge gate: closed** — conditions 3 and 4 unmet. Nothing merged.
+- **ZEUS adjudication `ZEUS-2026-12-10-U66-02` / `C-012`** recorded on PR #217
+  (`4ff6d45`): B1 and M1–M3 upheld as contract-shape decisions; G1–G5 and
+  m1–m7 adopted as specified; one further bounded revision authorized because no
+  open design question remains; a further `REJECT` on a new SHA without a new
+  technical question escalates to the owner.
+- **Correction to the "State" bullet above.** The bullet as first written cited
+  `ZEUS-2026-12-09-U66-01` and "C-010 and C-011". Both are wrong. The durable
+  entries in `docs/WINGMAN/DECISIONS.md` are **C-011**
+  (`ZEUS-2026-12-10-U66-01`) and **C-012** (`ZEUS-2026-12-10-U66-02`); **C-008**
+  is `ZEUS-2026-12-10-D01`. No `ZEUS-2026-12-09-U66-01` entry exists anywhere in
+  `DECISIONS.md` — the id is unlogged and must not be cited as durable
+  adjudication. C-009/C-010 exist only on PR #216's branch
+  (`athena/checkpoint-u62`); the numbering gap is recorded in C-012 and is closed
+  by the next checkpoint PR if #217 merges first. The bullet was corrected in
+  place because this block had not landed when the defect was found.
+- **ATHENA comment on PR #217:** `issuecomment-7574326880` — verdicts, gate
+  status, and the three owner-reserved questions.
+
+### Exact next safe action (supersedes the numbered list above)
+
+1. Apply ADR-008 revision 3 per C-012 as append-only commits on
+   `athena/adr-008-agent-identity` (HEPHAESTUS): B1 per-grant ceiling term plus
+   its falsifiable test; M1 allow-list ceiling plus the exhaustiveness-test
+   requirement; M2 delegator self-approval bar; M3 grant at squadron scope;
+   m1–m7; APOLLO G1–G5.
+2. Dispatch fresh APOLLO and THEMIS reviews in new workspaces at the new SHA.
+3. Do not merge PR #217 until condition 8 (owner `Proposed`-vs-`Accepted`) is
+   answered and fresh verdicts are clean.
+
+
+## Current checkpoint (U65 — 2026-12-10T03:25Z)
+
+> **Writer note.** Additive. Records the U65 run: single-writer reconciliation,
+> and the first bounded unit of engineering work after the owner closed the three
+> stale ADR branches. Documentation only; no code, CI, workflow, gate, or
+> authority change. This block supersedes U61. The U61 block retains its
+> "Current checkpoint" label as landed history and is not rewritten.
+>
+> This block is on branch `athena/checkpoint-u65`, not `main`, until its PR
+> merges. It does **not** supersede the open owner decision on PR #216; the owner
+> may prefer to close #216 in favour of this smaller block.
+
+### State
+
+- **Timestamp:** 2026-12-10T03:25Z (observed). **`main`:**
+  `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` (merge of PR #213). No code change
+  landed this run.
+- **Single-writer check (run-local assertion, not verifiable from the
+  repository).** An agent-server conversation search showed exactly **one**
+  running ATHENA conversation — this run. The previous run had already reached
+  `finished`. No competing writer. Run-local identifiers (conversation UUIDs,
+  workspace paths, host:port) are omitted as ephemeral.
+- **New work this run: PR #217** — fresh `docs/adr/ADR-008-agent-identity-delegation-approval.md`
+  (260 lines) plus one row in `docs/adr/README.md`. Branch
+  `athena/adr-008-agent-identity`, head
+  `12de03fdcfdc624744689ed9db868351ae99988a`. Docs-only.
+- **Why this unit.** Issues #10, #12, #13 were `ready` but their drafts (#136,
+  #147, #150) were closed by the owner on 2026-12-09T04:12Z with an explicit
+  instruction to reconcile against current main and resubmit fresh. #10 is
+  P1-high and gates the P5 agent-runtime chain. That owner directive is the
+  authority for this unit; no owner decision is required to *open* the ADR.
+- **Reviews dispatched on the exact SHA** (`12de03f`), each in its own isolated
+  worktree at that SHA: one APOLLO and one THEMIS conversation, each instructed
+  to post its report verbatim on PR #217 with the full 40-character SHA.
+  Run-local conversation identifiers and worktree paths are omitted as
+  ephemeral. At drafting time no verdict had been posted; both reports appeared
+  later on PR #217.
+
+### Reconciliation against live GitHub (verified this run)
+
+- Open PRs: #216 (checkpoint, owner-blocked after six review cycles), #215
+  (System One decision provider, owner decision brief posted), #206, #200, #184,
+  #181, and #217 (new).
+- Owner-decision issues still open: #214, #211, #208, #201. Coordination issue
+  #182 (overlapping runs) still open.
+- Stale ADR branches #136/#147/#150 confirmed CLOSED unmerged; the owner's closing
+  comments on each direct a fresh reconciled PR. `docs/adr/` on `main` has no
+  ADR-008, ADR-010, or ADR-011 file; the index lists them as Pending.
+- No agent, delegation, or approval runtime code exists in `backend/app`; the
+  permission catalog already carries `agents:*`, `delegations:*`, `approvals:*`,
+  `workflows:*`.
+
+### Decisions this run
+
+- **ADR-008 is opened as `Proposed`, not `Accepted`, and `AGENTS.md` is not
+  touched.** Acceptance is the owner's decision; the existing `AGENTS.md`
+  invariant ("agents hold no roles; they act only through explicit, revocable
+  delegation") already stands on its own. Recorded on PR #217.
+- No ZEUS adjudication was required: the technical content follows existing
+  ADRs and the owner's explicit resubmission instruction.
+
+### Blockers and open owner decisions (unchanged)
+
+- PR #216 — owner decision on the checkpoint process (six failed review cycles).
+- PR #215 / issue #214 — merge-gate condition 3 cannot be cleared because the
+  TypeSafe wire contract is unverifiable. Owner decision brief already posted.
+- Issues #211, #208, #201 — owner decisions on prior gate exceptions.
+- Issue #182 — coordinator overlap; single-writer lease proposal recorded below.
+
+### Exact next safe action
+
+1. Read the APOLLO and THEMIS comments on PR #217. If either is missing or bound
+   to a different SHA, dispatch a fresh independent review; do not merge.
+2. PR #217 **must not be merged** until the owner accepts ADR-008 (it is a
+   `Proposed` architecture record). ATHENA may only merge it if the owner records
+   acceptance and both independent verdicts are `VERIFIED` / `APPROVE` for the
+   then-current head. (Superseded: the `12de03f` head named here was replaced by
+   `1afa5e6` and then `a943df8`; use the U66 block's list, not this one.)
+3. Then pick the next eligible unit: **ADR-010 (#12)** and **ADR-011 (#13)** have
+   the same owner resubmission instruction and the same docs-only shape.
+4. Do not touch PR #200, #206, #215, or #216 without an owner decision.
+
+### Review outcome (same run, updated 2026-12-10T03:20Z)
+
+- **Head moved:** `12de03f` -> **`1afa5e6000865830c29d37d46e2e1d5dcdbdb665`**.
+  The first APOLLO review (`NOT_VERIFIED`, on `12de03f`) found one false statement
+  about code: the ADR attributed the denial code `approval_required` to
+  `authorization_service.py`, which emits only `forbidden`,
+  `forbidden_membership`, `forbidden_scope`, `forbidden_ownership`. Corrected in
+  `1afa5e6` by splitting the row, plus precise role-grant wording and an explicit
+  "Scope of issue #10 coverage" note (P5-03 -> ADR-010; P5-08 budgets and
+  execution contract -> capability catalog). Both `12de03f` verdicts are
+  superseded.
+- **APOLLO on `1afa5e6`:** `VERIFIED_WITH_GAPS`, which the merge-gate adapter maps
+  to **not accepted**. Report posted on PR #217 at 03:14:29Z with the full SHA.
+- **THEMIS on `1afa5e6`:** **`REJECT`**, eight findings (2 HIGH, 6 MEDIUM), posted
+  on PR #217 at 03:14:42Z with the full SHA:
+  1. HIGH: `Delegation.scope` is defined but never enforced in the section 6
+     check order, so a `personal`-scoped delegation with empty `resource_bounds`
+     reaches anything the delegator can reach. Contradicts the ADR's own
+     attenuation claim and ADR-006 section 5; leaves scenario 10 untestable.
+  2. HIGH: the section 4 ceiling omits `members:invite` and `settings:update`,
+     which ADR-004 section 6 lists as never delegable and `policies.py` treats as
+     `_ADMIN_ONLY`.
+  3. MEDIUM: "denied by construction" is convention, not structure. `Principal`
+     carries no agent discriminator, so nothing stops an agent principal holding a
+     role, and nothing forces the delegation path to run.
+  4. MEDIUM: suspension or removal only invalidates delegations *while* the
+     delegator is non-`ACTIVE`; they revive on re-admission, contradicting
+     "removal is terminal for access".
+  5. MEDIUM: approval binding under-specified. No per-`action_type` parameter
+     schema, and invalidation omits an agent-version change and a different
+     agent or delegation executing the approved action.
+  6. MEDIUM: no agent authentication mechanism, so "credential reuse detectable"
+     is not achievable.
+  7. MEDIUM: issue #10's "P5-01..P5-04 and P5-08 implementable directly" is not
+     met (P5-03 and P5-08 deferred), and the issue's "check acceptance scenarios
+     10-13" step is not recorded.
+  8. MEDIUM: "reuse the existing scope code unchanged" is unsafe. Today's
+     `_decide_scope` SHARED branch admits any same-squadron actor (asserted by
+     `test_shared_scope_requires_squadron_membership`), which is not ADR-006's
+     shared scope. The agent path must bind to the ADR-006 policy, not this
+     placeholder.
+- **No merge.** Merge-gate conditions 3, 4, 5, and 6 fail. Nothing was merged and
+  no condition was waived.
+- **ADR status unchanged: `Proposed`.** Remediation revises a proposed contract,
+  not an accepted ADR, so it needs no owner approval to draft. Acceptance, and
+  the issue #10 acceptance-criteria amendment that finding 7 implies, remain
+  owner decisions.
+
+### Workspace teardown during this run (recovery note)
+
+The U65 run's workspace and its review worktrees were deleted mid-run, so
+they are inert (ephemeral local detail, deliberately not recorded). **All work
+is preserved on origin**: PR #217 (`1afa5e6`) and PR #218 (this branch).
+Recovery starts with a fresh clone; do not rely on the old worktrees.
+
+### Exact next safe action (supersedes item 3 of the U65 block)
+
+1. Re-clone `anotherhale/str-ready-room`, `git fetch origin --prune`, and confirm
+   `main` is still `ae47c3d`.
+2. Obtain **ZEUS adjudication** on the four contract-shape findings (THEMIS 1, 2,
+   3, 4) and record the decision ID. They change the shape of a proposed contract:
+   scope enforcement as a first-class term, ceiling defined as the complement of
+   ADR-004 section 6's never-delegable class, an explicit actor kind, and
+   revocation on suspension. Findings 5-8 are mechanical once those are decided.
+3. Apply the ADR revision as **append-only commits** on
+   `athena/adr-008-agent-identity` (never rewrite `1afa5e6`), then dispatch fresh
+   APOLLO and THEMIS reviews at the new SHA, each in its own worktree.
+4. PR #217 stays `Proposed` and unmerged. Owner acceptance is a precondition for
+   merging it, independent of the review gate.
+5. Do not touch PR #200, #206, #215, or #216 without an owner decision.
+
 
 ## Current checkpoint (U61 — 2026-12-10T01:25Z)
 

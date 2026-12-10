@@ -5,13 +5,16 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U92 block (topmost) is current**; every
-   block below it is history. The U92, U91, U90, U89, U88, U87, U84, U83, U82, U81, U80 and U79 blocks are carried on the
+1. Read this checkpoint completely. The **U93 block (topmost) is current**; every
+   block below it is history. U93 normalised the heading of every older block to
+   `## Checkpoint history (...)`; before U93, 49 superseded blocks still read
+   `## Current checkpoint`, which was the literal defect APOLLO recorded as GAP-1. The
+   U93, U92, U91, U90, U89, U88, U87, U84, U83, U82, U81, U80 and U79 blocks are carried on the
    open checkpoint PR #233 (`athena/checkpoint-u82`); PR #231 and PR #232 are closed as
    superseded, their blocks copied here. **No U85 or U86 block was ever committed** - those two
    runs recorded their state only in their automation-run context; the U87 block carries it
-   forward. The U77 and U78 blocks are on `main` (PR #229 merged
-   2026-12-10T14:17:07Z). The U75 block is on `main` (PR #227 merged
+   forward. The U77 block and the U78-close block (the block that records the PR #229
+   merge, commit `0b0364e`) are on `main` (PR #229 merged 2026-12-10T14:17:07Z). The U75 block is on `main` (PR #227 merged
    2026-12-10T13:02:32Z). The U74 block is on `main` (PR #225 merged
    2026-12-10T11:07:49Z). The U73 block is on `main` (PR #224 merged
    2026-12-10T09:42:29Z). The U72 block is on `main` (PR #223 merged
@@ -30,11 +33,195 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U92** block's "Exact next safe action". Do not
+4. Continue from the **U93** block's "Exact next safe action". Do not
    restart completed work. Advance this pointer in the same edit that adds a new block —
    leaving it on an older block is a BLOCKING recovery defect (PR #233 review F1).
 
-## Current checkpoint (U92 — U91's review corrections; both reviewers name record-accuracy defects; still no merge)
+## Current checkpoint (U93 — closes APOLLO GAP-1 and the five omitted findings; the only current block in this file)
+
+> **Writer note.** Additive, plus three declared in-place corrections to the U92 block (its M2 row, its
+> M3 row, and the APOLLO `MEDIUM-2` line in the residual set), each marked inline. Records run U93. U93
+> obtained independent APOLLO and THEMIS review of the U92 head `e639c7c`: APOLLO `VERIFIED_WITH_GAPS`
+> (`7598598733`) and THEMIS `REJECT` (`7598577458`). Neither found a wrong repository fact; both found
+> that U92 overstated what it had applied. U93 fixes exactly what they named, adds no new claim, and
+> changes no code, schema, CI, workflow, gate, or authority.
+
+### State (read 2026-12-10T19:57Z)
+
+- **`main`:** `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f` — unchanged since U78 (PR #230).
+- **PR #226 (ADR-010):** OPEN, head `0748defeb8e6e3e6637ed43c0519447967f98f82` (r17), MERGEABLE,
+  `mergedAt: null`, **paused** pending the owner's answer to the brief on issue #12 (`7597485278`)
+  and its addendum (`7597854366`).
+- **PR #233 (this checkpoint PR):** branch `athena/checkpoint-u82`. Heads `8f779d4` (U90), `6fedf98`
+  (U91) and `e639c7c` (U92) were each reviewed and not accepted. U93 is the head awaiting review.
+- **Head carrying this block:** the commit titled `docs(athena): U93 checkpoint ...` on
+  `athena/checkpoint-u82`. A block cannot contain its own commit SHA — writing the SHA changes it — so
+  the binding is the APOLLO/THEMIS comment on the PR head, each quoting the 40-character SHA. The
+  predecessor head is `e639c7c7dce61fc31d30c4435a453b264e9200cd`.
+
+### Review evidence at `e639c7c7dce61fc31d30c4435a453b264e9200cd` (U92)
+
+| Agent | Verdict | Comment | Reviewed SHA |
+|---|---|---|---|
+| APOLLO | **`VERIFIED_WITH_GAPS`** -> not `ACCEPT` | `7598598733` | `e639c7c7dce61fc31d30c4435a453b264e9200cd` |
+| THEMIS | **`REJECT`** -> blocks | `7598577458` | `e639c7c7dce61fc31d30c4435a453b264e9200cd` |
+
+Both verified the load-bearing GitHub-state facts resolve true, both in-place corrections (M3, L1) are
+genuinely applied and marked, and no merge, review, verdict or ZEUS adjudication is fabricated.
+APOLLO recorded **no BLOCKING or MEDIUM** finding. Both rejected the record's account of its own work.
+
+**Gate for PR #233 at `e639c7c`: conditions 3, 4, 5 and 6 fail.** No merge.
+
+### APOLLO findings at `e639c7c`, as APOLLO stated them, and their disposition
+
+| ID | Severity | Finding | Disposition in U93 |
+|---|---|---|---|
+| **GAP-1** | LOW | criterion 2 fails as literally stated: 50 `## Current checkpoint` headings, not one. APOLLO named this as *the* reason the verdict was not `VERIFIED`. Pre-existing convention, not introduced by U92. | **Fixed** — every older block heading is now `## Checkpoint history (...)`; this file has exactly one `## Current checkpoint`. |
+| **GAP-2** | LOW | U92 claimed "the one history edit U92 makes"; it made three, all marked. | **Fixed** — the U92 M3 row now states three and names them. |
+| **NIT-3-omission** | NIT | THEMIS's NIT-3 was not enumerated among U92's corrections. | **Fixed** — enumerated below. |
+| **dispatch-claim** | NIT | "Fresh APOLLO and THEMIS runs were dispatched" is not resolvable through the GitHub API. | **Accepted as a process claim** — it is not a merge, review or verdict claim; the reports themselves are the evidence, and they exist as comments. |
+
+### THEMIS findings at `e639c7c`, as THEMIS stated them, and their disposition
+
+| ID | Severity | Finding | Disposition in U93 |
+|---|---|---|---|
+| **BLOCKING** | BLOCKING | "U92 applies them" is false for 5 of the 17 findings the two reports name — APOLLO `GAP-1`, APOLLO `NIT-1`, `NIT-2`, `NIT-3`, and THEMIS `NIT-3` — and GAP-1 is the finding APOLLO named as the reason for non-acceptance. | **Fixed** — all five are enumerated and dispositioned here (GAP-1 fixed structurally; the three APOLLO NITs and THEMIS NIT-3 fixed or explicitly deferred below). |
+| **MEDIUM** | MEDIUM | the M2 row claimed "each candidate is named with its gate"; only 3 of 8 tracked candidates were named. | **Fixed** — the row is corrected in place and all eight are enumerated below. |
+| **LOW** | LOW | the block never records its own head SHA. | **Fixed by rule** — see "Head carrying this block" above: a block cannot contain its own SHA; the reviewer comment binds it. The predecessor SHA is recorded. |
+| **LOW** | LOW | APOLLO `MEDIUM-2` was enumerated incompletely (only half (a)). | **Fixed** — both halves recorded in the residual set above. |
+| **LOW** | LOW | checkpoint-contract gaps: no engineering-exercises section, decisions/sources and in-progress work only implicit, no automation run id. | **Fixed** — "Engineering exercises", "Decisions and their authoritative sources", "In progress" and the run identifier are now explicit below. |
+| **NIT** | NIT | "The U77 and U78 blocks are on `main`" does not name the U78-close block. | **Fixed** — "How to resume" step 1 now names the U78-close block (commit `0b0364e`). |
+| **NIT** | NIT | condition 6's "unresolved blocking review comment" sits in slight tension with THEMIS's "No BLOCKING finding remains". | **Clarified** — a `REJECT` review is itself an unresolved blocking review comment regardless of the severity labels inside it; that is the reading condition 6 uses. |
+
+### The three APOLLO NITs and THEMIS NIT-3 from the `6fedf98` review (omitted by U92)
+
+- **APOLLO NIT-1 (stale heading count "50 vs 4")** — moot: the counts are now 1 and 55.
+- **APOLLO NIT-2 (the F1 severity label conflates the two reviewers)** — accepted; this block labels each
+  finding with the reviewer that raised it and that reviewer's own severity.
+- **APOLLO NIT-3 (the F1-F7 labels collide with APOLLO's own F-numbering)** — accepted as a naming
+  hazard; this block uses reviewer-prefixed IDs.
+- **THEMIS NIT-3 ("workspace assumptions unfalsifiable")** — accepted: the workspace list below is
+  stated as a claim to check, not a fact. Each path either exists on this machine or the resuming run
+  must recreate it.
+
+### Merge gate — PR #233 at `e639c7c` (for the record)
+
+| # | Condition | State |
+|---|---|---|
+| 1 | In scope, correct repo | met |
+| 2 | Required checks for the head SHA | met by path-filter exemption, recorded **on this PR** at `7598364443` (docs-only diff; the only workflow is `backend-ci.yml`, path-filtered to `backend/**`) |
+| 3 | APOLLO `VERIFIED` -> `ACCEPT` | **FAILED** — `VERIFIED_WITH_GAPS` |
+| 4 | THEMIS `APPROVE`/`APPROVE_WITH_NOTES` | **FAILED** — `REJECT` |
+| 5 | Notes resolved, no blocking finding | **FAILED** — the BLOCKING omission was unresolved at that SHA |
+| 6 | Acceptance criteria satisfied | **FAILED** — an unresolved blocking review comment remained at that SHA |
+| 7 | Mergeable, not draft, protections satisfied | met — MERGEABLE/CLEAN, not a draft |
+| 8 | No owner hold | met — a `Status: Proposed` ADR is not a hold on a checkpoint PR, and neither reviewer raised one |
+| 9 | Approved merge method | met |
+
+### Next eligible backlog item
+
+**None is unblocked.** All eight open candidates this file tracks are owner-gated. Live state at this
+read: #206, #215, #217, #219, #226 and #233 report MERGEABLE; #181, #184, #200 and #216 report
+CONFLICTING. Mergeability is not permission — each is gated on the owner, not on the coordinator:
+
+| Candidate | Gate |
+|---|---|
+| PR #219 (issue #182) | APOLLO `VERIFIED_WITH_GAPS` (`7575881093`), THEMIS `APPROVE_WITH_NOTES` (`7575883214`) at `b8682529`; enforcement wiring needs owner authorisation (brief `7575962397`, unanswered) |
+| PR #206 (issue #188) | three-cycle remediation cap; owner decision on issue #208 |
+| PR #184 (issue #173) | `CONFLICTING`; owner decision `7547139847` |
+| PR #217 (ADR-008) | `Status: Proposed`; not an accepted ADR |
+| PR #216 | owner choice A/B/C (`7574823968`) |
+| PR #215 | owner-blocked on #214 |
+| PR #200 | owner-escalated through #201 |
+| PR #181 | owner-escalated |
+
+Until one is answered, the coordinator's only productive work is keeping this record accurate and
+reconciling live state at each run.
+
+### In progress
+
+Nothing is mid-edit. U93 is complete and pushed; the only outstanding action is its independent review.
+
+### Engineering exercises
+
+None this unit. No HEPHAESTUS exercise was commissioned; there is no open technical question that a
+bounded exercise would answer faster than the owner decision already pending on issue #12.
+
+### Decisions and their authoritative sources
+
+| Decision | Source of authority |
+|---|---|
+| Record the path-filter exemption on PR #233 itself | `AGENTS.md` and the ATHENA skill's required-check rule ("a path-filter exemption is valid only when recorded on the PR with its reason") |
+| Normalise all superseded block headings to `## Checkpoint history` | routine documentation accuracy; APOLLO `GAP-1` (`7598598733`) named the literal criterion, and the change alters labels only, never block content |
+| No ZEUS adjudication this unit | the remaining items are record-accuracy corrections with no architectural, interface, security or reliability content; the ATHENA skill directs routine implementation details away from ZEUS |
+| Do not push ADR-010 r18 or merge PR #226 | owner decision pending on issue #12; the three-cycle escalation is already recorded there |
+
+### Blockers, risks, and unresolved owner decisions
+
+- **Owner decision required (issue #12):** continue ADR-010 remediation for one more cycle, leave
+  ADR-010 `Proposed` with the residuals recorded, or supersede it. Blocks PR #226 and every r18 item.
+- **Owner decisions required:** #208 (PR #206), #173 (PR #184), `7575962397` (PR #219), #201 (PR #200),
+  #211 (PR #171).
+- **Risk (process, not code):** PR #233 has now been through four review cycles on record accuracy.
+  The findings are converging and are confined to the record's account of its own work — no reviewer
+  has found a wrong repository fact in two cycles. The three-cycle escalation rule is engaged for this
+  PR. The standing rule, unchanged: claim only what was verified, enumerate per reviewer, never write
+  "nothing omitted", and never present a coordinator action as an owner decision.
+- **Risk (recovery):** if this block is not merged, a resuming run must read it from
+  `athena/checkpoint-u82`, not from `main`.
+
+### Specialist assignments and ownership boundaries
+
+| Specialist | Assignment this unit | Boundary |
+|---|---|---|
+| APOLLO | independent verification of `e639c7c` (`7598598733`) | read-only; did not author the record |
+| THEMIS | independent adversarial review of `e639c7c` (`7598577458`) | read-only; did not author the record |
+| HEPHAESTUS | none | no code work in scope |
+| ZEUS | none this unit; ADR-010 adjudication stays paused with the owner decision | must not waive a review finding or authorise a merge |
+
+**Task ID:** `ATHENA-U93-CHECKPOINT-ACCURACY`. **Automation run:** the scheduled 30-minute ATHENA
+coordinator run of 2026-12-10T19:00Z.
+
+### Validation performed
+
+- `gh api repos/anotherhale/str-ready-room --include` returned `Date: Thu, 10 Dec 2026 19:57:32 GMT`;
+  the State timestamp above is that read, before this commit.
+- `gh pr view 233` — `head=e639c7c7dce61fc31d30c4435a453b264e9200cd`, `mergeable=MERGEABLE`,
+  `state=CLEAN`, `draft=false`, `base=0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f`.
+- `gh pr view 226` — `head=0748defeb8e6e3e6637ed43c0519447967f98f82`, `state=OPEN`,
+  `merged=null`, `mergeable=MERGEABLE`.
+- `gh pr list --state open` — 10 open PRs; mergeability as recorded in the candidate table.
+- `gh api .../issues/233/comments` — `7598577458` (THEMIS, `REJECT`, SHA `e639c7c`),
+  `7598598733` (APOLLO, `VERIFIED_WITH_GAPS`, SHA `e639c7c`), `7598364443` (exemption, on this PR).
+- `git diff --name-only origin/main...HEAD` = `docs/ATHENA-CHECKPOINT.md` only.
+- `grep -c '^## Current checkpoint'` = 1 and `grep -c '^## Checkpoint history'` = 55 after this edit.
+- `grep -c 'D-054' AI-DECISIONS.md` = 0; no ZEUS decision exists for this unit.
+
+### Exact next safe action
+
+1. Do not push ADR-010 r18 and do not merge PR #226 until the owner answers the issue #12 brief.
+2. Poll for fresh APOLLO and THEMIS reports on PR #233 at the U93 head. Merge only if all nine
+   conditions hold for that exact SHA. If a reviewer names a factual error in this record, fix exactly
+   that and re-review; never merge on a partial gate.
+3. If a fifth cycle is required, fix only what is named, add no new claims, and record the residual
+   rather than restating a completeness guarantee. Do not let this loop consume a run that could
+   reconcile live state.
+4. On the owner's answer to #12, follow the r18 plan in the U92 block or record the residuals and leave
+   ADR-010 `Proposed`.
+
+### Workspace assumptions to resume
+
+- Worktree `/tmp/ckpt-u84` — branch `athena/checkpoint-u84`, pushed to `athena/checkpoint-u82` (PR #233).
+  This is a claim to check: if the path is absent, re-clone `athena/checkpoint-u82`.
+- Worktree `/tmp/adr010-r10` — branch `athena/adr-010-workflow-persistence` at `0748defe` (paused).
+- Review workspaces `/tmp/apollo-233c`, `/tmp/themis-233c` (U92 review), `/tmp/apollo-233b`,
+  `/tmp/themis-233b` (U91 review), `/tmp/apollo-233`, `/tmp/themis-233` (U90 review), each holding a
+  `*-REPORT.md`.
+- Local agent API `http://127.0.0.1:18000`; GitHub through `gh`.
+
+---
+
+## Checkpoint history (U92 — U91's review corrections; both reviewers name record-accuracy defects; still no merge)
 
 > **Writer note.** Additive. Records run U92. U92 obtained independent APOLLO and THEMIS review of the
 > U91 head `6fedf98`: APOLLO `VERIFIED_WITH_GAPS` (`7597992401`) and THEMIS `REJECT` (`7598023484`).
@@ -42,7 +229,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > remaining record-accuracy defects. U92 applies them. Fresh APOLLO and THEMIS runs were dispatched
 > against this head; their reports appear as PR comments when they land, and no merge happens before
 > then. No code, schema, CI, workflow, gate, or authority changed. The U91 and U90 blocks below are
-> history; where this block contradicts them, this block wins.
+> history; where this block contradicts them, this block wins. **U93 corrects this block:** the claim
+> "U92 applies them" was true for 12 of the 17 findings the two reports name, not all of them, and the
+> M2 and M3 rows overstated what U92 did. See the U93 block.
 
 ### State (read 2026-12-10T19:47Z)
 
@@ -74,8 +263,8 @@ completely and accurately.
 | ID | Reviewer finding | Correction |
 |---|---|---|
 | **M1** | "full residual set (nothing omitted)" was false: APOLLO `LOW-3`, `LOW-4`, `LOW-5` and both APOLLO NITs were absent, and APOLLO's two MEDIUMs appeared only at LOW severity | the heading now claims no completeness, and the set below is enumerated per reviewer with that reviewer's own severities |
-| **M2** | "next eligible backlog item" named PR #219 and candidates #206/#184, all of which this file lists as owner-gated | corrected below: **no unblocked backlog item exists**; each candidate is named with its gate |
-| **M3** | U90's PR #226 gate table still read condition 5 "n/a", and U91 endorsed that table | the cell is corrected in place to **FAILED** (the one history edit U92 makes, marked inline), and the PR #226 gate fails on **3, 4, 5 and 6** |
+| **M2** | "next eligible backlog item" named PR #219 and candidates #206/#184, all of which this file lists as owner-gated | corrected below: **no unblocked backlog item exists**. The row originally claimed *each* candidate was named with its gate; only three were, so U93 enumerates all eight (corrected by U93) |
+| **M3** | U90's PR #226 gate table still read condition 5 "n/a", and U91 endorsed that table | the cell is corrected in place to **FAILED** (marked inline), and the PR #226 gate fails on **3, 4, 5 and 6**. U92 wrote "the one history edit"; it in fact made three in-place history edits (U91 State timestamp, U91 residual-set heading, U90 condition-5 cell), all marked (corrected by U93) |
 | **M4** | no "Validation performed" section, though `SKILL.md` requires validation evidence | added below |
 | **L1** | the U91 state timestamp (19:35Z) postdated its own commit (19:27:36Z) | corrected in place to the true read window, marked inline |
 | **L2** | condition 2's path-filter exemption was recorded on PR #226, not on this PR | posted on this PR: `7598364443`, and referenced below |
@@ -110,7 +299,9 @@ changes". **Gate closed. No merge.**
 APOLLO r17 (`7597412156`) — severity as APOLLO stated it:
 
 - **MEDIUM-1** — the `## Validation` range still reads `D-045`-`D-052`; r17 applies `D-053`.
-- **MEDIUM-2** — the PR body binds the gate to r16 `30cd5f1` instead of the r17 head.
+- **MEDIUM-2** — two halves: (a) the PR body binds the gate to r16 `30cd5f1` instead of the r17
+  head, and (b) the r17 table claims `## Validation` "now cites `D-045` through `D-053`", which is
+  false. U92 recorded only (a); both are recorded here (corrected by U93).
 - **LOW-1** — the post-creation task-narrowing edge (a task narrowed to `personal` after a run referenced it).
 - **LOW-2** — the r17 header's "every r1x finding" overclaim.
 - **LOW-3** — the PR body says the LOW-7 fix "reads each path that performs it"; that phrase is absent from the ADR, and the underlying finding is absent from the r16 THEMIS report.
@@ -758,7 +949,7 @@ the label reconciliation to the owner. The pre-existing `D-044` "accepted ADR-00
 
 ---
 
-## Current checkpoint (U87 — ADR-010 r14 closes the §3 `approval_rejected` enumerations; fresh reviews dispatched)
+## Checkpoint history (U87 — ADR-010 r14 closes the §3 `approval_rejected` enumerations; fresh reviews dispatched)
 
 > **Writer note.** Additive. Records runs U85-U87. U85 pushed r12 and dispatched its reviews; U86 took
 > the r13 follow-up; neither committed a checkpoint block, so this block records both from their run
@@ -888,7 +1079,7 @@ chase.
 
 ---
 
-## Checkpoint U84 (history — ADR-010 r11 pointer fix after APOLLO `VERIFIED_WITH_GAPS`, fresh review dispatched)
+## Checkpoint history (U84 — ADR-010 r11 pointer fix after APOLLO `VERIFIED_WITH_GAPS`, fresh review dispatched)
 
 > **Writer note.** Additive. Records run U84: the APOLLO verdict on r10 was **`VERIFIED_WITH_GAPS`**
 > (not acceptance), so r11 corrects the one cited gap — a revision-header cross-reference — and fresh
@@ -1002,7 +1193,7 @@ chase.
 
 ---
 
-## Checkpoint U83 (history — ADR-010 r10 pushed under ZEUS D-049, fresh review dispatched, checkpoint PRs consolidated)
+## Checkpoint history (U83 — ADR-010 r10 pushed under ZEUS D-049, fresh review dispatched, checkpoint PRs consolidated)
 
 > **Writer note.** Additive. Records run U83: the ADR-010 **r10** revision committed and pushed to
 > PR #226 under ZEUS adjudication **D-049**, the PR body rewritten for r10, fresh independent
@@ -1102,7 +1293,7 @@ only the docs merge, not ADR acceptance.
    existing ZEUS decision; otherwise escalate to the owner with the four-cycle history.
 4. Then merge this checkpoint PR under the same gate, and pick up the next eligible backlog item.
 
-## Current checkpoint (U82 — ADR-010 r8 pushed, ZEUS D-047, fresh review dispatched)
+## Checkpoint history (U82 — ADR-010 r8 pushed, ZEUS D-047, fresh review dispatched)
 
 > **Writer note.** Additive. Records the ADR-010 **r8** revision pushed to PR #226 under ZEUS
 > adjudication **D-047** (`ZEUS-2026-12-10-07`), and the fresh independent THEMIS/APOLLO runs
@@ -1203,7 +1394,7 @@ Closed. Condition 3 (APOLLO `VERIFIED` → `ACCEPT`) and condition 4 (THEMIS `AP
 - `GH_PAGER=cat` for all `gh` calls. `GITHUB_TOKEN` already exported.
 - Review prompts: `/tmp/themis_r8.md`, `/tmp/apollo_r8.md`; spawn helper `/tmp/spawn_review_r8.sh`.
 
-## Current checkpoint (U81 — ADR-010 r7 revision, ZEUS D-046, fresh review dispatched — history)
+## Checkpoint history (U81 — ADR-010 r7 revision, ZEUS D-046, fresh review dispatched — history)
 
 > **Writer note.** Additive. Records the ADR-010 **r7** revision pushed to PR #226 under ZEUS
 > adjudication **D-046** (`ZEUS-2026-12-10-06`), and the fresh independent THEMIS/APOLLO runs
@@ -1279,7 +1470,7 @@ Closed. Condition 3 (APOLLO `VERIFIED` → `ACCEPT`) and condition 4 (THEMIS `AP
    owner-reserved — the PR keeps `Status: Proposed`.
 4. Do not merge the checkpoint PRs (#232 / this branch) without the same gate.
 
-## Checkpoint (U80 — ADR-010 r6 revision and fresh independent review)
+## Checkpoint history (U80 — ADR-010 r6 revision and fresh independent review)
 
 > **Writer note.** Additive. Records the ADR-010 r6 revision pushed to PR #226 and the fresh
 > independent review/verification dispatched against it. No code, schema, migration, CI, workflow,
@@ -1381,7 +1572,7 @@ Closed. Condition 3 (APOLLO `VERIFIED` → `ACCEPT`) and condition 4 (THEMIS `AP
 5. Never hard-code the per-run workspace path; locate the repo from the current working directory and
    clone fresh if it has vanished.
 
-## U79 — ADR-010 r4 and independent review (history)
+## Checkpoint history (U79 — ADR-010 r4 and independent review)
 
 > **Writer note.** Additive. Records run U79: ADR-010 revised to r4 on PR #226 applying ZEUS D-044
 > and the U78-close THEMIS carry-forward actions; the docs-only path-filter exemption recorded; fresh
@@ -1685,7 +1876,7 @@ and THEMIS evidence for its exact head before merge.
   head branches.
 
 
-## Current checkpoint (U77)
+## Checkpoint history (U77)
 
 > **Writer note.** Additive. Records run U77: fresh independent review of **PR #226** at
 > `25c232c` (ADR-010 r3), the resulting findings, and why the PR still fails the gate. No code,
@@ -1809,7 +2000,7 @@ and therefore whether the approval gate applies.
 - Read `PR #226` comments `7587868297` (exemption + r3 change table), `7587946261` (THEMIS r3
   review), and `7587989867` (supplementary, not APOLLO) before revising.
 
-## Current checkpoint (U76)
+## Checkpoint history (U76)
 
 > **Writer note.** Additive. This block records run U76: closing the **PR #227** review loop and
 > merging it under the delegated gate. No code, schema, migration, CI, workflow, gate, or authority
@@ -1926,7 +2117,7 @@ review, the per-revision verdict table with links, and the CI exemption reason.
 - `gh` is authenticated for `anotherhale/str-ready-room`; branch `athena/checkpoint-u75` was merged
   and its head branch is deleted by `delete_branch_on_merge`.
 
-## Current checkpoint (U75)
+## Checkpoint history (U75)
 
 > **Writer note.** Additive. This block records run U75: dispatch of issue **#12 (ADR-010)** as the
 > U74 block's recorded next safe action, producing **PR #226**. No merge occurred, no code, CI,
@@ -2065,7 +2256,7 @@ a verdict is valid only for the head SHA it names, and any commit invalidates it
 4. Do not merge #226 before the gate clears. After #226 resolves, the next dispatchable item is
    **#13 (ADR-011)**, which carries no `ready` label — confirm with the owner before dispatching.
 
-## Current checkpoint (U74)
+## Checkpoint history (U74)
 
 > **Writer note.** Additive. Records this run: the merge of the U73 checkpoint
 > (PR #224) under the nine-condition gate with independent exact-SHA evidence, and
@@ -2246,7 +2437,7 @@ checkpoint and its review cycle. In priority order:
 - The gate, the verdict adapter, and the required-check derivation are as recorded
   in U73 and `AGENTS.md`; nothing in this run changed them.
 
-## Current checkpoint (U73)
+## Checkpoint history (U73)
 
 > **Writer note.** Additive. Records this run: reconciliation of live GitHub
 > state, a post-merge health check of `main`, the root-cause evidence surfaced
@@ -2417,7 +2608,7 @@ the #182 evidence record, and this checkpoint.
 - Local verification needs only the backend virtualenv; `python -m pytest`,
   `ruff`, and `mypy` all run offline.
 
-## Current checkpoint (U72)
+## Checkpoint history (U72)
 
 > **Writer note.** Additive. Records the PR #222 merge and post-merge state, the
 > restoration of owner-gated PR #184 after an accidental auto-close, and the
@@ -2508,7 +2699,7 @@ the #182 evidence record, and this checkpoint.
   `athena/checkpoint-u62` (#216), `athena/checkpoint-u50` (#200),
   `athena/checkpoint-u30` (#181). No local path required.
 
-## Current checkpoint (U71)
+## Checkpoint history (U71)
 
 > **Writer note.** Additive. Records the reconciliation of live GitHub state and
 > the reviewed head of PR #222, in which the block asserts only
@@ -2577,7 +2768,7 @@ Diff: one file, `docs/ATHENA-CHECKPOINT.md`.
   `athena/checkpoint-u67` (#220), `athena/issue-182-coordinator-lease` (#219),
   `athena/adr-008-agent-identity` (#217). No local path required.
 
-## Current checkpoint (U70)
+## Checkpoint history (U70)
 
 > **Writer note.** Additive. Records the U70 block: the PR #221 merge, the
 > carrying-forward of PR #220's U67/U68 facts so a single checkpoint lineage
@@ -2732,7 +2923,7 @@ Verdicts, comment ids, and reviewed SHAs are recorded here and on PR #222.
   (#217), `athena/checkpoint-u67` (#220). The #221 branch is deleted.
 - No local path or checkout is required to resume.
 
-## Current checkpoint (U69 — 2026-12-10T06:20Z)
+## Checkpoint history (U69 — 2026-12-10T06:20Z)
 
 > **Writer note.** Additive. Records the U69 run: the merge of PR #218 at
 > `2f715b9` under the nine-condition gate, and a correction of this repository's
@@ -2809,7 +3000,7 @@ Verdicts, comment ids, and reviewed SHAs are recorded here and on PR #222.
    replaced by a fresh reviewed SHA — never by asserting that a review does not
    exist.
 
-## Current checkpoint (U66 — 2026-12-10T03:41Z)
+## Checkpoint history (U66 — 2026-12-10T03:41Z)
 
 > **Writer note.** Additive. Records the U66 run: the ZEUS adjudication of the
 > eight THEMIS findings on ADR-008, the resulting revision at `a943df8`, and the
@@ -2968,7 +3159,7 @@ Verdicts, comment ids, and reviewed SHAs are recorded here and on PR #222.
    answered and fresh verdicts are clean.
 
 
-## Current checkpoint (U65 — 2026-12-10T03:25Z)
+## Checkpoint history (U65 — 2026-12-10T03:25Z)
 
 > **Writer note.** Additive. Records the U65 run: single-writer reconciliation,
 > and the first bounded unit of engineering work after the owner closed the three
@@ -3122,7 +3313,7 @@ Recovery starts with a fresh clone; do not rely on the old worktrees.
 5. Do not touch PR #200, #206, #215, or #216 without an owner decision.
 
 
-## Current checkpoint (U61 — 2026-12-10T01:25Z)
+## Checkpoint history (U61 — 2026-12-10T01:25Z)
 
 > **Writer note.** Additive. Records the U61 run: independent review of the U60
 > checkpoint PR (#212), a clean nine-condition merge-gate pass, the merge of PR
@@ -3191,7 +3382,7 @@ authority fact. Recommended for a future checkpoint block (not urgent):
    escalation, and #208 respectively).
 4. Optionally fold the L1-L5 wording fixes above into the next checkpoint block.
 
-## Current checkpoint (U60 — 2026-12-10T01:15Z)
+## Checkpoint history (U60 — 2026-12-10T01:15Z)
 
 > **Writer note.** Additive. Records the U60 run: independent review of the
 > U57/U58/U59 checkpoint PR (#210), remediation of the two documentation-accuracy
@@ -3294,7 +3485,7 @@ authority fact. Recommended for a future checkpoint block (not urgent):
   otherwise surface the pending owner decisions rather than starting owner-gated
   work. Do not restart #171/#157 or #210 (both merged).
 
-## Current checkpoint (U59 — 2026-12-10T00:52Z)
+## Checkpoint history (U59 — 2026-12-10T00:52Z)
 
 > **Writer note.** Additive. Records the U59 run: remediation of PR #171 to head
 > `b238625`, fresh independent APOLLO + THEMIS evidence on that exact head, a
@@ -3400,7 +3591,7 @@ authority fact. Recommended for a future checkpoint block (not urgent):
 
 ---
 
-## Checkpoint (U58 — 2026-12-10T00:35Z)
+## Checkpoint history (U58 — 2026-12-10T00:35Z)
 
 > **Writer note.** Additive. Records the U58 run: independent APOLLO and THEMIS
 > evidence obtained for PR #171 on the remediated head, the resulting gate
@@ -3530,7 +3721,7 @@ separate from the implementer's.
 
 ---
 
-## Checkpoint (U57 — 2026-12-10T00:50Z; header timestamp is a later revision)
+## Checkpoint history (U57 — 2026-12-10T00:50Z; header timestamp is a later revision)
 
 > **Writer note.** Additive. Records the U57 run: the remediation of PR #171
 > (#157) against APOLLO's two code gaps, one ZEUS adjudication of the remaining
@@ -3622,7 +3813,7 @@ separate from the implementer's.
   `wingman` tests; `ruff` is available.
 
 
-## Current checkpoint (U56 — 2026-12-09T23:12Z)
+## Checkpoint history (U56 — 2026-12-09T23:12Z)
 
 > **Writer note.** Additive. Records the U56 run: the merge of PR #207 (the U55
 > checkpoint block) under the nine-condition gate, its post-merge verification,
@@ -3794,7 +3985,7 @@ separate from the implementer's.
   `695e5889-df7e-43ed-8667-9b8f0e175926`, THEMIS
   `76561d9d-d293-48c0-a898-8cf25eb61f36`.
 
-## Current checkpoint (U55 — 2026-12-09T22:31Z)
+## Checkpoint history (U55 — 2026-12-09T22:31Z)
 
 > **Writer note.** Additive. Records the U55 run: remediation round 3 on issue
 > #188 / PR #206, which closes the last LOW residual the independent reviews of
@@ -3914,7 +4105,7 @@ separate from the implementer's.
   `~/.openhands/agent-canvas/api-key.txt`; dispatch scripts are
   `/tmp/dispatch_reviews_206_r3.py`.
 
-## Current checkpoint (U45 — 2026-12-09T16:21Z)
+## Checkpoint history (U45 — 2026-12-09T16:21Z)
 
 > **Writer note.** Additive. Records the U45 run: the merge of PR #194 (the
 > remaining non-owner-gated part of #177's skill port) under the nine-condition
@@ -4053,7 +4244,7 @@ Then, with no owner decision available:
   `c1dfd79a…` (SHA `70ce512`), APOLLO `749ca0eb…` and THEMIS `f11f43ad…`
   (`094b880`).
 
-## Current checkpoint (U44 — 2026-12-09T15:33Z)
+## Checkpoint history (U44 — 2026-12-09T15:33Z)
 
 > **Writer note.** Additive. Records the U44 run: the merge of the U43
 > checkpoint PR #192 under the nine-condition gate, its post-merge
@@ -4157,7 +4348,7 @@ nine-condition gate before other work. Then:
   prompt file, workspace, title). The conversations events API rejects
   `limit=500`; use `limit<=100`.
 
-## Current checkpoint (U43 — 2026-12-09T14:59Z)
+## Checkpoint history (U43 — 2026-12-09T14:59Z)
 
 > **Writer note.** Additive. Records the U43 reconciliation, the merge of the
 > checkpoint PR #190 under the nine-condition gate, and post-merge
@@ -4262,7 +4453,7 @@ successor that treats U42 as history must not lose the holds.
   `terminal`, `file_editor`, and `task_tracker` tools; each prompt is staged in a
   local file for the run that dispatches it.
 
-## Current checkpoint (U42 — 2026-12-09T14:12Z, rev. 2026-12-09T14:33Z)
+## Checkpoint history (U42 — 2026-12-09T14:12Z, rev. 2026-12-09T14:33Z)
 
 > **Writer note.** Additive. Records the U42 reconciliation, the merge of PR
 > #189 under the nine-condition gate, post-merge verification, and the
@@ -4408,7 +4599,7 @@ record instead of restating it.
   `terminal`, `file_editor`, and `task_tracker` tools; each prompt is staged in a
   local file for the run that dispatches it.
 
-## Current checkpoint (U41 — 2026-12-09T12:47Z, local 05:47 MST)
+## Checkpoint history (U41 — 2026-12-09T12:47Z, local 05:47 MST)
 
 > **Writer note.** Additive. Records the U41 reconciliation, the merge of the
 > checkpoint PR #186 under the nine-condition gate, and post-merge verification.
@@ -4502,7 +4693,7 @@ pointers, and next actions.
    the idle outcome. Do not invent work to fill the slot.
 5. Keep this file non-self-referential (see the convention above).
 
-## Current checkpoint (U40 — 2026-12-09T11:31Z, local 04:31 MST)
+## Checkpoint history (U40 — 2026-12-09T11:31Z, local 04:31 MST)
 
 > **Writer note.** Additive. Records the U40 reconciliation, post-merge
 > verification of PR #187 on `main`, and the content changes listed below.
@@ -4615,7 +4806,7 @@ pointers, and next actions.
 - The checkout is grafted/shallow: `git diff main...<branch>` has no merge base;
   use `gh pr diff` or an explicit fetched range.
 
-## Current checkpoint (U39 — 2026-12-09T11:20Z, local 04:20 MST)
+## Checkpoint history (U39 — 2026-12-09T11:20Z, local 04:20 MST)
 
 > **Writer note.** Additive. Records the U39 reconciliation and the #180 gate
 > cycle. **#180 is merged** (PR #187) under the nine-condition gate with
@@ -4680,7 +4871,7 @@ pointers, and next actions.
 - Local agent-server at `http://127.0.0.1:18000`; `GITHUB_TOKEN` available via
   `/api/settings/secrets/GITHUB_TOKEN` for delegated review conversations.
 
-## Current checkpoint (U38 — 2026-12-09T10:35Z, revised 11:05Z, local 04:05 MST)
+## Checkpoint history (U38 — 2026-12-09T10:35Z, revised 11:05Z, local 04:05 MST)
 
 > **Writer note.** Additive. Records the U38 reconciliation. Nothing was merged
 > when this block was written. This block claims no merge of its own. PR #184
@@ -4774,7 +4965,7 @@ SHA. The PR comment list is the authoritative log and is not duplicated here.
   a merge base; use `gh pr diff` or an explicit `FETCH_HEAD` range. Checkpoint
   edits are made in a separate worktree beside the main checkout.
 
-## Current checkpoint (U37 — 2026-12-09T10:14Z, local 03:14 MST)
+## Checkpoint history (U37 — 2026-12-09T10:14Z, local 03:14 MST)
 
 > **Writer note.** Additive. Records the merge of PR #185 (checkpoint U33–U36)
 > under the owner-delegated gate, the corrected resume header, and the
@@ -4920,7 +5111,7 @@ SHA. The PR comment list is the authoritative log and is not duplicated here.
   (`X-Expose-Secrets: encrypted`, `secrets_encrypted: true`), tools
   `terminal`/`file_editor`/`task_tracker`, `load_*_skills: true`.
 
-## Current checkpoint (U36 — 2026-12-09T10:05Z, local 03:05 MST)
+## Checkpoint history (U36 — 2026-12-09T10:05Z, local 03:05 MST)
 
 > **Writer note.** Additive. Records the cycle-3 verification results, the
 > **third refused** gate on PR #184, and the owner escalation. Nothing was
@@ -5033,7 +5224,7 @@ SHA. The PR comment list is the authoritative log and is not duplicated here.
 5. Do not touch PR #171 or PR #181; do not act on #178 or #182 without an owner
    decision.
 
-## Current checkpoint (U35 — 2026-12-09T09:38Z, local 02:38 MST)
+## Checkpoint history (U35 — 2026-12-09T09:38Z, local 02:38 MST)
 
 > **Writer note.** Additive. Records the reconciliation, the cycle-3 remediation
 > head, and the fresh independent reviews dispatched for it. Nothing was merged
@@ -5123,7 +5314,7 @@ SHA. The PR comment list is the authoritative log and is not duplicated here.
    exemption on it with its reason and obtain APOLLO + THEMIS for its final head
    before merging. Do not touch PR #171 or PR #181.
 
-## Current checkpoint (U34 — 2026-12-09T09:20Z, local 02:20 MST)
+## Checkpoint history (U34 — 2026-12-09T09:20Z, local 02:20 MST)
 
 > **Writer note.** Additive. Records the **second refused** gate on PR #184, the
 > verification evidence for `ccda69f`, and remediation cycle 2 (dispatched,
@@ -5221,7 +5412,7 @@ SHA. The PR comment list is the authoritative log and is not duplicated here.
    exemption on it with its reason and obtain APOLLO + THEMIS evidence for its
    head before merging.
 
-## Current checkpoint (U33 — 2026-12-09T08:52Z, local 01:52 MST)
+## Checkpoint history (U33 — 2026-12-09T08:52Z, local 01:52 MST)
 
 > **Writer note.** Additive and short by design. Records the **refused** gate on
 > PR #184 and remediation cycle 1. Nothing was merged in U33.
@@ -5367,7 +5558,7 @@ report; it quoted the verdicts only.
   the recipe above is the durable record.
 
 
-## Current checkpoint (U32 — 2026-12-09T08:26Z, local 01:26 MST)
+## Checkpoint history (U32 — 2026-12-09T08:26Z, local 01:26 MST)
 
 > **Writer note.** Additive and short by design. Records the merge of PR #183 and
 > the handoff to the #173 gate review.
@@ -5446,7 +5637,7 @@ report; it quoted the verdicts only.
   each reviewer an explicit clone path and forbid checkout outside it.
 
 
-## Current checkpoint (U31 — 2026-12-09T08:05Z, local 01:05 MST)
+## Checkpoint history (U31 — 2026-12-09T08:05Z, local 01:05 MST)
 
 > **Writer note.** Additive and short by design. Earlier checkpoint prose grew
 > long enough that independent review kept finding defects in the narrative
@@ -5574,7 +5765,7 @@ gh issue view 182 --repo anotherhale/str-ready-room
 
 ---
 
-## Current checkpoint (U29 — 2026-12-09T06:45Z, local 23:45 MST)
+## Checkpoint history (U29 — 2026-12-09T06:45Z, local 23:45 MST)
 
 > **Writer note.** Additive; supersedes nothing. Read U29, then U28, then U27.
 > U29 records the PR #171 gate refusal on a canonical `VERIFIED_WITH_GAPS`
@@ -5766,7 +5957,7 @@ gh issue view 178 --json state
 ```
 
 
-## Current checkpoint (U28 — 2026-12-09T06:15Z, local 23:15 MST)
+## Checkpoint history (U28 — 2026-12-09T06:15Z, local 23:15 MST)
 
 > **Writer note.** Additive; supersedes nothing. Read U28, then U27, then U26.
 > U28 does not correct any prior fact. It records the merge of PR #176, the
@@ -5962,7 +6153,7 @@ gh issue view 180 --json state                          # expect OPEN
 ```
 
 
-## Current checkpoint (U27 — 2026-12-09T05:58Z, local 22:58 MST)
+## Checkpoint history (U27 — 2026-12-09T05:58Z, local 22:58 MST)
 
 > **Writer note.** Additive; supersedes nothing. Read U27, then U26, then U25.
 > U27 corrects one factual claim in U25: the APOLLO verdict on `abd91c9` was
@@ -6062,7 +6253,7 @@ remediate the gap the gate found.
    port, #171 rebase).
 
 
-## Current checkpoint (U26 — 2026-12-09T05:22Z, local 22:22 MST)
+## Checkpoint history (U26 — 2026-12-09T05:22Z, local 22:22 MST)
 
 > **Writer note.** Additive. Supersedes nothing in U25 or below. Read U26, then
 > U25, then U24. All U23/U24 hazards still apply: work from
@@ -6211,7 +6402,7 @@ the new contract does not.
    a rebase changes the SHA, so #171 needs fresh reviews afterwards.
 
 
-## Current checkpoint (U25 — 2026-12-09T05:12Z, local 22:12 MST)
+## Checkpoint history (U25 — 2026-12-09T05:12Z, local 22:12 MST)
 
 > **Writer note.** Additive. Supersedes nothing in U24 or below. Read U25, then
 > U24, then U23. All U23/U24 hazards still apply: work from
@@ -6321,7 +6512,7 @@ No code was changed. The unit closed the outstanding review gap on #176.
    SHA. Never merge; report readiness.
 
 
-## Current checkpoint (U24 — 2026-12-09T04:50Z, local 21:50 MST)
+## Checkpoint history (U24 — 2026-12-09T04:50Z, local 21:50 MST)
 
 > **Writer note.** Additive. Supersedes nothing in U23 or below. Read U24, then
 > U23, then U22b. U23's hazards still apply: work from
@@ -6425,7 +6616,7 @@ after proving the #142 gate was inert.
 4. Run the backend and architecture suites, then APOLLO + THEMIS on the exact
    head SHA. Never merge; report readiness.
 
-## Current checkpoint (U23 — 2026-12-09T04:10Z, run `3044ade3`)
+## Checkpoint history (U23 — 2026-12-09T04:10Z, run `3044ade3`)
 
 > **Writer note.** Third run resident in this window (see "Three concurrent
 > runs"). Additive: supersedes nothing in U22b or U22. Read U23, then U22b, then
@@ -6612,7 +6803,7 @@ but the window demonstrates the need for a single-writer lease.
 - Export `GH_PAGER=cat PAGER=cat GIT_PAGER=cat`. Backend interpreter: `uv`
   Python 3.13.
 
-## Current checkpoint (U22b — 2026-12-09T04:20Z, run `f09b7823`)
+## Checkpoint history (U22b — 2026-12-09T04:20Z, run `f09b7823`)
 
 > **Writer note.** Written by run `f09b7823` — the **duplicate WINGMAN
 > automation run** that was already in flight when the canonical ATHENA run
@@ -6691,7 +6882,7 @@ Overlap produced a **duplicate follow-up issue**: this run opened #172 at
   heredoc has hung this shell.
 
 
-## Current checkpoint (U22 — 2026-12-09T04:12Z, scheduled ATHENA run)
+## Checkpoint history (U22 — 2026-12-09T04:12Z, scheduled ATHENA run)
 
 > **Writer note.** Written by the scheduled ATHENA run that started
 > 2026-12-08T21:01Z local (America/Denver), run `809d8dde`. Supersedes U21;
@@ -6808,7 +6999,7 @@ Overlap produced a **duplicate follow-up issue**: this run opened #172 at
 - Checkpoint worktree used this run: `/tmp/athena-ckpt-u22` (disposable).
   `/tmp/athena-ckpt` is a stale clone from an earlier run — do not reuse it.
 
-## Current checkpoint (U21 — 2026-12-09T03:31Z, scheduled ATHENA run)
+## Checkpoint history (U21 — 2026-12-09T03:31Z, scheduled ATHENA run)
 
 > **Writer note.** Written by the scheduled ATHENA run that started
 > 2026-12-08T20:31Z local (America/Denver). Supersedes U20; U20 and earlier
@@ -6893,7 +7084,7 @@ Overlap produced a **duplicate follow-up issue**: this run opened #172 at
   Python (3.13); PR worktrees at `/tmp/pr170` and `/tmp/athena-cp` are
   disposable.
 
-## Current checkpoint (U20 — 2026-12-09T03:01Z, scheduled ATHENA run)
+## Checkpoint history (U20 — 2026-12-09T03:01Z, scheduled ATHENA run)
 
 > **Writer note.** Written by the scheduled ATHENA run that started
 > 2026-12-08T20:01Z local (America/Denver). Supersedes U19; U19 and earlier
@@ -6971,7 +7162,7 @@ gh pr view 168 --json headRefOid,mergeStateStatus   # checkpoint PR
 git -C <repo> worktree add /tmp/athena-uNN -b athena/checkpoint-init origin/athena/checkpoint-init
 ```
 
-## Current checkpoint (U19 — 2026-12-09T02:55Z, scheduled ATHENA run)
+## Checkpoint history (U19 — 2026-12-09T02:55Z, scheduled ATHENA run)
 
 > **Writer note.** Written by the scheduled ATHENA run that started
 > 2026-12-08T19:31Z local (America/Denver). Supersedes U18; U18 and earlier
@@ -7078,7 +7269,7 @@ gh pr view 168 --json headRefOid,mergeStateStatus  # checkpoint PR, CLEAN
 git -C <repo> worktree add /tmp/athena-uNN -b athena/checkpoint-init origin/athena/checkpoint-init
 ```
 
-## Current checkpoint (U18 — 2026-12-09T02:26Z, scheduled ATHENA run)
+## Checkpoint history (U18 — 2026-12-09T02:26Z, scheduled ATHENA run)
 
 > **Writer note.** Written by the scheduled ATHENA run that started
 > 2026-12-08T19:01Z local (America/Denver). Supersedes U17; U17 and earlier
@@ -7199,7 +7390,7 @@ verdicts above are void for any other SHA.
 - `/tmp` worktrees are ephemeral: re-clone and re-install a venv; never assume
   they survive between scheduled runs.
 
-## Current checkpoint (U17 — 2026-12-09T02:08Z, scheduled ATHENA run)
+## Checkpoint history (U17 — 2026-12-09T02:08Z, scheduled ATHENA run)
 
 > **Writer note.** Written by the scheduled ATHENA run that started
 > 2026-12-08T19:0xZ local (America/Denver). Supersedes U15; U15 and earlier
@@ -7383,7 +7574,7 @@ chases them again.
   present the PR to the owner. If the owner chooses B1 Option A, implement
   strict mode as its own bounded unit with tests for both modes.
 
-## Current checkpoint (U14 — 2026-12-09T01:30Z, scheduled ATHENA run)
+## Checkpoint history (U14 — 2026-12-09T01:30Z, scheduled ATHENA run)
 
 > **Writer note.** Written by the scheduled ATHENA automation run started
 > 2026-12-08T18:2xZ. This block supersedes U13; U13 and the earlier blocks are

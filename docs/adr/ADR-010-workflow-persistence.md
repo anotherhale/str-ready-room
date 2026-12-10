@@ -9,9 +9,18 @@
   ADR-009 (Jev provider and context), ADR-011 (notification channels and audit retention — pending),
   ADR-013 (decision intelligence)
 - **Reconciled against:** `main` at `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f`
-- **Revision:** r11 (2026-12-10 UTC) - header cross-reference corrected only: the r10 text below
-  attributed the squadron-scoped source lookup to §5/§12, but the lookup itself is stated in §11
-  (§2.1 and §5 point to it). No normative text changed from r10. The r10 entry follows as written.
+- **Revision:** r12 (2026-12-10 UTC) - applies the r10 THEMIS MEDIUMs **M-1** (cross-ADR series scope:
+  §2.1 describes the current schema and requires the derivation to reconcile to ADR-007 §1's series
+  `scope`/`team_id` when those land) and **M-2** (an approval that ends `rejected` or `invalidated`
+  now has a named exit from `waiting_approval`), the r10 THEMIS LOWs **L-2** (owner-scoped list-path
+  wording), **L-3** (the owner-scoped block reason) and **L-4** (denial layering), the r11 THEMIS
+  LOWs **L1** (revision-record label) and **L2** (the r10 entry is described accurately), and nits
+  **N1**/**N2**. One closed-enum value is added, `approval_rejected`. No code, schema, route, or
+  migration change.
+- **Revision (previous):** r11 (2026-12-10 UTC) - corrected one cross-reference inside the r10 entry
+  (`§5/§12` -> `§11`, the section that actually states the squadron-scoped source lookup) and added a
+  Validation paragraph for it; no normative text changed from r10, and the r10 entry is otherwise
+  verbatim as first published. r11 closed the APOLLO gap on r10.
 - **Revision (previous):** r10 (2026-12-10 UTC) - resolves the r9 THEMIS MEDIUMs and LOWs and the r9 APOLLO
   gap, applying ZEUS adjudication `D-049` (`ZEUS-2026-12-10-09`). **MEDIUMs:** §3 gains the missing
   `running -> failed (abandoned)` recovery row and the mid-step `approval_required` refusal row;
@@ -84,7 +93,7 @@ mutable head plus append-only history, so a later revision can never reinterpret
 | `waiting_since` | timestamp (naive UTC), null | set on entering `waiting_approval`, cleared on leaving it; the parked interval is added to `deadline_at` on resume (§3) |
 | `cancel_requested_at` | timestamp (naive UTC), null | set by cancel, never cleared |
 | `started_at` / `finished_at` | timestamp (naive UTC), null | |
-| `error_code` | text, null | the terminal reason code, closed enum: `deadline_exceeded` \| `approval_expired` \| `abandoned` \| `step_failed` \| `denied` \| `cancelled`; null while non-terminal |
+| `error_code` | text, null | the terminal reason code, closed enum: `deadline_exceeded` \| `approval_expired` \| `approval_rejected` \| `abandoned` \| `step_failed` \| `denied` \| `cancelled`; null while non-terminal. `approval_rejected` covers a gated approval that ends `rejected` or `invalidated` (r10 THEMIS M-2) |
 | `last_error` | text, null | the bounded, redacted human-readable message that accompanies `error_code`; never a payload dump (§9) |
 | `agent_id` / `agent_version` | text, null | the executing agent when ADR-008 delegation applies |
 | `created_at` / `updated_at` | timestamp (naive UTC), not null | from the clock port |
@@ -202,10 +211,17 @@ its typed input, and the derivation is stated per type so an implementer never h
 | `task_owner_recommendation` | `task_id` input (`primary_task_id`) | the referenced task's `team_id`; the task's `scope` must be `team` |
 | `recurring_responsibility_preparation` | `rule_id` input | the `team_id` of the series' most recent occurrence task; that occurrence's `scope` must be `team` |
 
-A recurrence rule carries no team of its own (`RecurrenceRuleRow` has no `team_id` or `scope`);
-scope lives on the occurrence `TaskRow`, which the ADR-007 snapshot fixes per occurrence. The
-series derivation therefore reads the latest occurrence, and a series whose latest occurrence is
-`personal` or `shared` is rejected rather than promoted to a team aggregate. Every reference must
+In the **current** schema a recurrence rule carries no team of its own (`RecurrenceRuleRow` has no
+`team_id` or `scope`); scope lives on the occurrence `TaskRow`, which the ADR-007 snapshot fixes per
+occurrence. ADR-007 §1 (Accepted) specifies that the series definition gains its own `scope` and
+`team_id`, and §2 has every occurrence inherit the series' scope at generation; those series fields
+are **not yet implemented**. The derivation therefore reads the latest occurrence today, and a series
+whose latest occurrence is `personal` or `shared` is rejected rather than promoted to a team
+aggregate. **When ADR-007 §1 lands, the derivation reads the series' own `scope`/`team_id`**, not
+the latest occurrence: a series narrowing "keeps existing occurrences as they were", so the latest
+occurrence's scope can differ from the series' current scope, and the series' value is the one the
+run must be scoped to. ADR-010's implementation must not land before that reconciliation is recorded
+here, so the two ADRs cannot disagree at run time (r10 THEMIS M-1). Every reference must
 resolve inside the installation's single squadron; the resolved value is a **read predicate**,
 never an authority grant. Holding `workflows:manage` is what authorizes creation; the resolved
 team only narrows what the artifact may contain and who may read it (§11). A reference that does
@@ -253,13 +269,14 @@ Terminal states are `succeeded`, `failed`, `cancelled`.
 | `running` | gated step reached | `waiting_approval` | the type sets `approval_required` and this step is its `approval_step_key` |
 | `running` | step failed, attempts left | `running` | `attempt_count < max_attempts`; transient error |
 | `running` | step failed, attempts exhausted | `failed` | transient error |
-| `running` | step denied | `failed` | `forbidden*`, validation error |
+| `running` | step denied | `failed` | `denied` for a `forbidden*` denial; `step_failed` for a validation error |
 | `running` | step refused (`approval_required` discovered mid-step) | `failed` | `denied`; a consequential action found with no prior approval is a refusal, not a wait (§4) |
 | `running` | recovery lease expired (heartbeat stale past the lease) | `failed` | `abandoned`, driven by the recovery pass (§8) |
 | `running` | cancel observed at a step boundary | `cancelled` | `cancel_requested_at` set |
 | `running` | deadline passed | `failed` | `deadline_exceeded` |
 | `waiting_approval` | valid approval | `running` | moment-1 binding holds: `run_id`, `step_key`, `parameters_hash` (the gated step's action parameters), `input_digest`, `agent_id`, `agent_version` (§4) |
-| `waiting_approval` | approval expired | `failed` | `approval_expired`, driven by the approval-expiry sweep (§8) |
+| `waiting_approval` | approval expired | `failed` | `approval_expired`, driven by the approval sweep (§8) |
+| `waiting_approval` | approval ended `rejected` or `invalidated` | `failed` | `approval_rejected`, driven by the approval sweep (§8) |
 | `waiting_approval` | cancel | `cancelled` | `cancel_requested_at` set; the cancel route moves a parked run directly (§7) |
 
 Rules:
@@ -272,22 +289,24 @@ Rules:
   slot only while a step executes, so it can wait for approval across a restart. A restart does not
   move it, does not mark it `abandoned`, and does not re-execute its step.
 - `waiting_approval` is left only by a valid approval (→ `running`, re-entering the same step),
-  cancellation (→ `cancelled`), or approval expiry (→ `failed`, `approval_expired`). Each exit has a
+  cancellation (→ `cancelled`), approval expiry (→ `failed`, `approval_expired`), or an approval that
+  ends `rejected`/`invalidated` (→ `failed`, `approval_rejected`). Each exit has a
   named driver, because a parked run holds no worker (§7, §8): the cancel route moves a parked run
-  directly, and a bounded approval-expiry sweep fails one whose ADR-008 approval has **expired or is
-  missing**. Entry into `waiting_approval` is atomic with creation of the ADR-008 approval request
-  (one transaction, §4/§8), so a run cannot be parked without a corresponding approval; if the
-  approval is nonetheless absent at sweep time — never created by an earlier bug, or purged under
-  ADR-011 retention — the run fails as `approval_expired` rather than parking forever. A parked run
-  is **never** failed by `deadline_at`, which is suspended while the run waits on a human (T6).
-  **Suspension is recorded, not implied (r7 MEDIUM):** entering `waiting_approval` sets
-  `waiting_since` from the clock port; leaving it (approval, cancel, or expiry) adds
-  `max(0, now - waiting_since)` to `deadline_at` and clears `waiting_since` in the same guarded
-  update, so the remaining budget is exactly the pre-park budget. The clamp makes a backward clock
-  step extend nothing instead of shortening the budget (`ZEUS-2026-12-10-07e`). A run whose `waiting_since` is set is never
-  evaluated against `deadline_at`; the arithmetic is a pure function of three clock-port reads and is
-  unit-testable without sleeping.
-  Approval expiry is ADR-008's rule; ADR-010 adds no second expiry clock.
+  directly, and a bounded approval sweep fails one whose ADR-008 approval has **expired or is
+  missing**, or has ended **`rejected`/`invalidated`**. Entry into `waiting_approval` is atomic
+  with creation of the ADR-008 approval request (one transaction, §4/§8), so a run cannot be
+  parked without a corresponding approval; if the approval is nonetheless absent at sweep time —
+  never created by an earlier bug, or purged under ADR-011 retention — the run fails as
+  `approval_expired` rather than parking forever, and one whose approval was decided against it
+  fails as `approval_rejected` (r10 THEMIS M-2). A parked run is **never** failed by
+  `deadline_at`, which is suspended while the run waits on a human (T6). **Suspension is recorded,
+  not implied (r7 MEDIUM):** entering `waiting_approval` sets `waiting_since` from the clock port;
+  leaving it (approval, cancel, or expiry) adds `max(0, now - waiting_since)` to `deadline_at` and
+  clears `waiting_since` in the same guarded update, so the remaining budget is exactly the
+  pre-park budget. The clamp makes a backward clock step extend nothing instead of shortening the
+  budget (`ZEUS-2026-12-10-07e`). A run whose `waiting_since` is set is never evaluated against
+  `deadline_at`; the arithmetic is a pure function of three clock-port reads and is unit-testable
+  without sleeping. Approval expiry is ADR-008's rule; ADR-010 adds no second expiry clock.
 - Every state is reachable from `queued` **in the full state machine including ADR-008-gated types**,
   and every terminal state is absorbing. In the first release no type sets `approval_required`, so
   `waiting_approval` is unreachable until an ADR-008-gated type lands (§2, §4); that is a deliberate
@@ -359,7 +378,9 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
 - The initiator and the approver must be different principals when the proposal was produced by an
   agent acting under a delegation.
 - Missing, expired, or mismatched approval yields `409 approval_required`; it never degrades into
-  "proceed".
+  "proceed". **Layering (r10 THEMIS L-4):** `409 approval_required` is the denial code for an *action
+  attempt* that lacks a valid bound approval; `denied`, `approval_expired` and `approval_rejected` are
+  run-level `error_code`s written on the run row. The two layers never substitute for each other.
 - `deadline_at` does not apply to `waiting_approval` (T6). Approval expiry is ADR-008's rule; when
   the runner observes an expired approval for a parked run it moves that run to `failed` with
   `approval_expired` (§3). A run that is waiting on a human is never failed merely because the
@@ -440,13 +461,16 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
 - **A separate, bounded approval-expiry sweep drives the parked-run expiry exit (M4).** On the same
   startup-plus-interval schedule as the recovery pass but as a distinct pass, the runner scans
   `waiting_approval` runs whose ADR-008 approval has **expired or is missing** and moves each to
-  `failed` with `approval_expired`. A "missing" approval — one never created, or purged under ADR-011
-  retention — is treated exactly like an expired one, so a parked run can never become permanently
-  stuck. The transition into `waiting_approval` is atomic with creation of the ADR-008 approval
-  request (one transaction, §3/§4), so the missing case is a defence against an earlier fault or a
-  purge, not an expected state. The sweep never abandons a run for age alone and never touches a run
-  whose approval is still valid. With the cancel route (§7) this gives every `waiting_approval` exit
-  a named actor even though the run holds no worker.
+  `failed` with `approval_expired`, and those whose approval ended **`rejected` or `invalidated`** and
+  moves each to `failed` with `approval_rejected` (r10 THEMIS M-2). A decided-against approval is
+  neither expired nor missing, so without this the parked-run guarantee below would have a hole. A
+  "missing" approval — one never created, or purged under ADR-011 retention — is treated exactly
+  like an expired one, so a parked run can never become permanently stuck. The transition into
+  `waiting_approval` is atomic with creation of the ADR-008 approval request (one transaction,
+  §3/§4), so the missing case is a defence against an earlier fault or a purge, not an expected
+  state. The sweep never abandons a run for age alone and never touches a run whose approval is
+  still valid. With the cancel route (§7) this gives every `waiting_approval` exit a named actor
+  even though the run holds no worker.
 - Recovery never resumes a step automatically: resuming could double-execute a side effect whose
   commit status is unknown. The operator re-runs deliberately, which creates a new run.
 - Recovery is bounded (a page of runs per pass), logged, and never blocks API readiness.
@@ -523,10 +547,11 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
   entities. Reads take application-owned criteria built once from the resolved principal, and are
   filtered by `squadron_id` in SQL — never post-fetch.
 - **Run content follows task visibility, and the filter is SQL-expressible (T3, M3,
-  ZEUS-2026-12-10-03, ZEUS-2026-12-10-05).** `input_json` and `output_json` describe tasks, so a read
-  of run content is returned only through the **same ADR-006 §8 visibility policy** as every other
-  task read path. Squadron filtering in SQL is necessary but not sufficient: a `read_only` member must
-  not read run content describing tasks outside its visibility. The list and detail paths build the
+  ZEUS-2026-12-10-03, ZEUS-2026-12-10-05).** `input_json` and `output_json` describe tasks — or, for
+  the single `owner`-scoped type, the owner's own captured sources — so a read of run content is
+  returned only through the **same ADR-006 §8 visibility policy** as every other task read path.
+  Squadron filtering in SQL is necessary but not sufficient: a `read_only` member must not read
+  run content describing tasks outside its visibility. The list and detail paths build the
   criteria once from the resolved principal and apply the one pure policy in the SQL `WHERE`; no
   second visibility path is added, and nothing is filtered in Python after fetch.
   - *Aggregate content is bounded by its exact scope, at generation and at read (r7 HIGH,
@@ -570,9 +595,10 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
     widens the scope predicate. This is the narrowest class and exactly one type uses it.
   - *One owner-scoped rule, used everywhere (`ZEUS-2026-12-10-09a`).* The class behaves identically at
     every entry point, so a reader never has to guess which status a denial produces:
-    - **List paths** (`GET /api/workflows/runs`) add `owner_id = the resolved principal's user id` to
-      the SQL `WHERE`, because a post-fetch filter would leak through counts, pagination, and timing
-      (ADR-006 §8). Another owner's runs are simply absent from the list.
+    - **List paths for an owner-scoped run** (`GET /api/workflows/runs`) add
+      `owner_id = the resolved principal's user id` to the SQL `WHERE`, because a post-fetch
+      filter would leak through counts, pagination, and timing (ADR-006 §8). Another owner's
+      runs are simply absent from the list.
     - **Single-row reads** (`GET /api/workflows/runs/{id}`) apply the squadron predicate in SQL and
       then the personal-scope policy: another owner's run in the same squadron returns
       `403 forbidden_ownership`, and a run id in another squadron returns `404`. The `403` is
@@ -620,7 +646,10 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
   need the Z-2 execution principal; a human-initiated run does not execute inline under its creator's
   principal. Until the owner answers Z-2, the schema, catalog, repository, and the create/cancel/read
   routes are implementable, but no run can execute a step. The `owner`-scoped type is blocked with
-  it, because its read predicate is defined in terms of the execution principal (§11).
+  it, because reading the owner's mailbox or calendar source at generation time needs the execution
+  principal §10 describes — a system component that "never impersonates the owner" — while its read
+  predicate is defined from the *request* principal (§11); the two cannot both be satisfied until
+  Z-2 is answered (r10 THEMIS L-3).
 - There is no retry route. Re-running a failed or cancelled run is a new `POST` with a new run, which
   keeps terminal rows immutable and the history honest.
 - An approval decision is taken on ADR-008's approval use case; the runner observes the consumed
@@ -745,18 +774,28 @@ squadron-scoped source lookup named as the read path that makes a `403` possible
 idempotency key is owner-scoped and a replay is authorized like a fresh creation; and the Validation
 and References sections name the decision records this revision actually applies.
 
-The r11 check (the r9 APOLLO gap): the revision header names §11, where the squadron-scoped source
-lookup is stated, with §2.1 and §5 pointing to it; no normative text changed from r10.
+The r11 check (the APOLLO gap on r10): the revision header names §11, where the squadron-scoped
+source lookup is stated, with §2.1 and §5 pointing to it; no normative text changed from r10.
+
+The r12 check (r10 THEMIS M-1, M-2, L-2, L-3, L-4; r11 THEMIS L1, L2, N1, N2): §2.1 states the
+current schema and the ADR-007 §1 reconciliation the derivation must adopt when those series fields
+land, so the two ADRs cannot disagree at run time; §1, §3 and §8 give an approval that ends
+`rejected`/`invalidated` a named exit (`approval_rejected`) from `waiting_approval`, closing the
+"never permanently stuck" hole; §11 scopes the list-path `owner_id` filter to the owner-scoped class
+and states the `input_json`/`output_json` generalization accurately; §12 gives the owner-scoped block
+its actual reason; §4 separates the `409` action-attempt code from the run-level `error_code`s; §3
+names the per-edge `error_code` for a step denial; and the revision record describes r10 and r11
+accurately.
 
 - **State machine reachability:** every state in §3 is reachable from `queued` **in the full state
   machine including ADR-008-gated types**; in the first release `waiting_approval` is unreachable
   because no type sets `approval_required` (§2, §3), which is a deliberate consequence of the closed
   gate, not a dead state. `succeeded`, `failed` and `cancelled` are absorbing; every non-terminal
   state has an exit to a terminal state, including `queued → failed` when the deadline passes, so a
-  never-claimed run cannot linger; `waiting_approval` has exactly three exits (approval,
-  cancellation, approval expiry) and is excluded from the recovery pass in §8. Checked line by line
-  against the §3 transition table, including the absence of any `succeeded → running` or
-  `failed → running` edge.
+  never-claimed run cannot linger; `waiting_approval` has exactly four exits (approval,
+  cancellation, approval expiry, approval rejection or invalidation) and is excluded from the recovery
+  pass in §8. Checked line by line against the §3 transition table, including the absence of any
+  `succeeded → running` or `failed → running` edge.
 - **Acceptance criteria:** each of the five criteria in issue #12 maps to a section in
   "Requirements and acceptance mapping" above; none is left to implementation inference.
 - **Authority consistency:** `workflows:read`/`workflows:manage`/`approvals:decide` exist in

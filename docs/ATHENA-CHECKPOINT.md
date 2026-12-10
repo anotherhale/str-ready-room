@@ -5,7 +5,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U57 block is current**; every block
+1. Read this checkpoint completely. The **U58 block is current**; every block
    below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:48Z). One older block exists but is
@@ -18,6 +18,136 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from the **U57** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U58 — 2026-12-10T00:35Z)
+
+> **Writer note.** Additive. Records the U58 run: independent APOLLO and THEMIS
+> evidence obtained for PR #171 on the remediated head, the resulting gate
+> failure, the owner-decision issue it produced, and one environment incident
+> that destroyed the workspace mid-run. No code, CI, workflow, gate, or
+> authority change.
+
+### State
+
+- **Timestamp:** 2026-12-10T00:35Z (observed). **`main`:** `5f591d0` - unchanged
+  this run; nothing was merged.
+- **Open PRs:** #210 (`athena/checkpoint-u57`, MERGEABLE, no CI - path-filter
+  exemption, **needs APOLLO + THEMIS before merge**), #206 (#188, MERGEABLE,
+  frozen pending #208), #200 (U50, CONFLICTING, owner-escalated through #201),
+  #184 (#173, CONFLICTING, owner-gated), #181 (`athena/checkpoint-u30`,
+  CONFLICTING, owner-escalated), #171 (#157, MERGEABLE, **gate-blocked**, see
+  below).
+- **No competing ATHENA writer** detected.
+
+### Work completed this run (independent review of PR #171 at `b81fc7a`)
+
+Both reports are on the PR, both bound to the full SHA
+`b81fc7aedda9b453757bf76ac6992a3bbac58ea5`, both produced in conversations
+separate from the implementer's.
+
+- **APOLLO - `VERIFIED_WITH_GAPS`** (comment `7570262668`). Confirmed all three
+  #157 acceptance criteria with executed evidence: 39 tests pass, `ruff` clean,
+  `render_execution_log_index` reproduces the committed file byte-for-byte and
+  is idempotent, and the archive slice equals
+  `git show 5f591d0:docs/WINGMAN/EXECUTION_LOG.md` (32,042 B). Gaps listed:
+  `docs/WINGMAN/WINGMAN.md` still calls `EXECUTION_LOG.md` append-only (in
+  scope, unfinished); `RUNS.md` wall-clock volatility (pre-existing at base);
+  no CI covers `scripts/**` (belongs to #179); index not snapshot-atomic;
+  `index` now rewrites two files.
+- **THEMIS - `APPROVE_WITH_NOTES`** (comment `7570303951`). No CRITICAL/HIGH.
+  MEDIUM: F1 `index` docs omit `GITHUB_TOKEN`/`WINGMAN_RUN_ID` prerequisites and
+  the `RUNS.md` side effect; F2 whole-line marker inside pre-index history would
+  truncate on a one-time migration (no current data loss); F3 torn write wedges
+  a run id with no documented recovery. LOW: F4 directory/symlink `*.md`, F5
+  permissive run-id charset, F6 marker-at-EOF, F7 only one of six render tests
+  discriminates the G3 fix, F8 the C-008 reading the owner should confirm.
+- **Gate outcome: NOT MERGED.** Conditions 1, 2 (path-filter exemption,
+  comment `7570223971`), 4, 7 hold; **condition 3 fails** -
+  `VERIFIED_WITH_GAPS` maps to not accepted. Coordination comment with the full
+  table: `7570320816`.
+- **Issue #211 created** (owner decision). Asks how the gate should treat
+  `VERIFIED_WITH_GAPS` when it mixes a genuine in-scope miss with pre-existing,
+  out-of-scope residuals; four options with a recommendation (fix in scope,
+  track residuals in #179, treat them as residual risks rather than gaps). Same
+  pattern that blocked #206 and produced #208. **#171 waits on #211 for the
+  governance half and on remediation for the in-scope half.**
+- **No ZEUS adjudication this run.** The open question is an interpretation of
+  the merge gate itself, which ZEUS may not widen; it was escalated instead of
+  adjudicated. The earlier `ZEUS-2026-12-10-D01`/C-008 reading stands
+  unchallenged by both reviewers (THEMIS asks the owner to confirm it - F8).
+
+### Environment incident (important for recovery)
+
+- At ~00:12Z the **entire workspace directory was deleted** underneath the
+  running shell and both delegated review checkouts:
+  `.../workspaces/automation-runs/59d82e52-.../str-ready-room` no longer exists.
+  Cause unknown (external agent-canvas workspace purge; not caused by this run).
+  No committed work was lost - every branch was already pushed.
+- The two review clones under `/tmp/rev171/{apollo,themis}` were git worktrees
+  of the deleted repository, so their `.git` gitfile dangled and every `git`
+  command failed. They were rebuilt as ordinary shallow clones at the exact
+  reviewed SHA (`git fetch --depth 40 origin refs/pull/171/head`, then
+  `git checkout b81fc7a`). Both reviewers disclosed the interruption, re-derived
+  the head SHA, file list, and base content through the GitHub API, and re-ran
+  tests and lint against the intact working tree. Their verdicts remain valid
+  for `b81fc7a`; their evidence sections state the limitation explicitly.
+- The coordinator re-cloned to **`/tmp/athena-repo`** and did all GitHub work
+  from there. That clone is the working copy for the next run.
+
+### Delegation mechanics that worked (reuse them)
+
+- Local agent-canvas backend: `http://127.0.0.1:18000`, key in
+  `~/.openhands/agent-canvas/api-key.txt`, header `X-Session-API-Key`.
+  Note: the older `localhost:8001` recorded in U57 is the wrong port for this
+  deployment - use `18000`.
+- `/tmp/delegate_171.py` creates one review conversation per specialist from
+  `/tmp/canvas-settings.json`. Secrets must be sent as `StaticSecret`
+  (`{"kind": "StaticSecret", "value": ...}`); a bare string puts the
+  conversation straight into `error`.
+- Give each reviewer its own checkout. Do **not** hand out `git worktree`
+  checkouts of the coordinator's clone: if that clone disappears, both reviews
+  die. Use independent clones.
+- Prompts must name the exact 40-character SHA and require the report to be
+  posted on the PR with that SHA in it.
+
+### Exact next safe action (U59)
+
+1. Read this block, verify `main` is still `5f591d0` (or reconcile if it moved)
+   and that `/tmp/athena-repo` is current (`git fetch origin --prune`).
+2. Bounded unit, branch `athena/issue-157-execution-log-index` (head `b81fc7a`):
+   - Update `docs/WINGMAN/WINGMAN.md` so the coordinator's first-read document
+     says per-run logs under `docs/WINGMAN/logs/` are the record and
+     `EXECUTION_LOG.md` is a generated index (APOLLO's in-scope gap).
+   - Add THEMIS F2's guard/test: a whole-line marker inside pre-index history
+     must not silently drop the history above it (anchor on the last marker, or
+     require the generated header before it).
+   - Do **not** expand into #179 (CI for `scripts/**`) or `RUNS.md`
+     determinism; record both as follow-ups.
+   - Run `PYTHONPATH=scripts python3 -m pytest scripts/wingman/tests -q` and
+     `python3 -m ruff check scripts/wingman`; regenerate the index twice and
+     confirm no diff.
+3. Push, then request **fresh** APOLLO and THEMIS on the new head SHA (the two
+   reports above die with `b81fc7a`). This will be remediation cycle 3 of 3 for
+   #171; if it does not converge, stop and let #211 decide.
+4. Separately: PR #210 (this checkpoint PR) still needs APOLLO + THEMIS on its
+   head. It is docs-only, so record the path-filter exemption and the CI
+   workflow's `backend/**` filter as the reason.
+5. Do not merge #171 until either APOLLO returns `VERIFIED` for the new head or
+   the owner answers #211. Do not touch #200/#201, #181, #184, #206/#208.
+
+### Workspace assumptions
+
+- Coordinator clone: `/tmp/athena-repo` (full clone, identity
+  `openhands <openhands@all-hands.dev>`), remotes authenticated through
+  `GITHUB_TOKEN` in the URL.
+- Review clones: `/tmp/rev171/apollo`, `/tmp/rev171/themis` (shallow, at
+  `b81fc7a`).
+- The original workspace directory is gone; do not assume it exists. Re-create
+  a clone if `/tmp` has been cleared.
+- `gh` CLI authenticated; `gh pr checks`, `gh pr view --json files`, and
+  `gh issue view` all work from `/tmp/athena-repo`.
+
+---
 
 ## Current checkpoint (U57 — 2026-12-10T00:50Z)
 

@@ -5,19 +5,348 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U56 block is current**; every block
+1. Read this checkpoint completely. The **U59 block is current**; every block
    below it is history. PR #181 carries a longer U30 narrative and is
-   owner-escalated; it is not required reading for recovery. The U55 block is on
-   `main` (PR #207 merged 2026-12-09T23:09Z). One later block exists but is
-   **not on `main`**: the U50 block lives in **PR #200**, which is
+   owner-escalated; it is not required reading for recovery. The U56 block is on
+   `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are
+   carried by **PR #210** and are not on `main` until it merges. One older block
+   exists but is **not on `main`**: the U50 block lives in **PR #200**, which is
    owner-escalated through **#201** (three remediation cycles used, THEMIS
    `REJECT`), and no U51-U54 block was ever committed - those runs recorded
    their state only in their automation-run context. Read #200 only as history;
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U56** block's "Exact next safe action". Do not restart
+4. Continue from the **U59** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U59 — 2026-12-10T00:52Z)
+
+> **Writer note.** Additive. Records the U59 run: remediation of PR #171 to head
+> `b238625`, fresh independent APOLLO + THEMIS evidence on that exact head, a
+> clean nine-condition merge-gate pass, the merge of PR #171, post-merge
+> verification, and the closure of issue #157. No code beyond the #157
+> remediation, no CI/workflow/gate/authority change.
+
+### State
+
+- **Timestamp:** 2026-12-10T00:52Z (observed). **`main`:**
+  `aab503ba9d470078e59137cce3d78deb37016bfd` - the merge commit of PR #171.
+  This run merged PR #171 only.
+- **Open PRs:** #210 (`athena/checkpoint-u57`, docs-only, **needs APOLLO +
+  THEMIS before merge**; carries U57+U58 and this U59 block), #206 (#188,
+  frozen pending #208), #200 (U50, CONFLICTING, owner-escalated through #201 -
+  do not touch), #184 (#173, owner-gated A/B/C/D), #181 (`athena/checkpoint-u30`,
+  CONFLICTING, owner-escalated).
+- **Closed this run:** issue #157 (implemented + verified). PR #171 MERGED.
+- **No competing ATHENA writer** detected.
+
+### Work completed this run (PR #171 / #157: remediate, verify, merge)
+
+- **Branch `athena/issue-157-execution-log-index`, head `b238625`.** Remediated
+  the prior `b81fc7a` gaps: root `WINGMAN.md` entry point no longer calls
+  `EXECUTION_LOG.md` append-only; `_archive_portion` now only treats the marker
+  as a boundary when the generator header is present (F2 guard) with a
+  regression test that fails on the pre-guard code; `docs/WINGMAN/CONCURRENCY.md`
+  documents `index` prerequisites, the `RUNS.md` side effect, and create-only
+  torn-write recovery. Suite 30 -> 40 tests; ruff clean.
+- **APOLLO - `VERIFIED`** (comment `7570888832`, 2026-12-10T00:46:02Z) on the
+  full SHA `b238625ab039aa5f7e811616bc8afdd204b5cd2a`. All three #157 criteria
+  plus root entry-point and whole-line-marker preservation mapped to executed
+  evidence; residuals classified pre-existing/tracked (#179) or out-of-scope.
+  Adapter -> **ACCEPT**.
+- **THEMIS - `APPROVE_WITH_NOTES`** (comment `7570794033`, 2026-12-10T00:41:17Z)
+  on the same SHA. "No blocking conditions"; four LOW robustness/edge findings,
+  none affecting verified behaviour. The one bookkeeping note (PR body test
+  count + explicit path-filter exemption) was resolved by correcting the body
+  to "10 new test functions (suite 30 -> 40)" and recording the exemption.
+- **Merge-gate: all nine conditions passed.** APOLLO `VERIFIED` is comment
+  `7570888832`; the nine-condition gate summary table is comment `7570924364`.
+  CI: `gh pr checks 171` -> "no checks reported";
+  `.github/workflows/backend-ci.yml` is path-filtered to `backend/**` + itself,
+  so a `scripts/**`+docs change correctly triggers no run - exemption recorded
+  on the PR body and in comment `7570749588`. `mergeable: MERGEABLE`,
+  `mergeStateStatus: CLEAN`, `isDraft: false`, no hold label.
+- **Merged** at 2026-12-10T00:47:56Z via merge-commit method, pinned to
+  `b238625` (`--match-head-commit`). Merge commit
+  `aab503ba9d470078e59137cce3d78deb37016bfd`. Head branch auto-deleted
+  (`delete_branch_on_merge`). Post-merge check-runs on new `main` head: **0**
+  (expected, path filter). Post-merge comment `7570941557`.
+- **Issue #157 closed** with an evidence comment citing the merge and both
+  verdicts.
+- **Issue #211 now moot for #171** (clean `VERIFIED`; the `VERIFIED_WITH_GAPS`
+  blocker no longer applies). It remains OPEN as a general owner policy question
+  (how the gate treats pre-existing, out-of-scope gaps) and is not blocking any
+  current work. Leave it for the owner.
+
+### Decisions
+
+- **No ZEUS adjudication needed this run.** The remediation produced a clean
+  `VERIFIED` + `APPROVE_WITH_NOTES` with no conflicting specialist finding, so
+  no technical dispute arose. The #211 policy question is an interpretation of
+  the gate itself (owner-reserved), not a ZEUS technical call.
+
+### Follow-ups (tracked separately; not regressions from #171)
+
+- CI coverage for `scripts/**` coordination tests - #179.
+- `RUNS.md` byte-determinism - own ticket.
+- Doc nit (APOLLO note): `docs/WINGMAN/CONCURRENCY.md` says `index` accepts
+  `WINGMAN_RUN_ID` "to label it"; the value is a global arg and does not label
+  the rendered index. Harmless; correct in a future docs pass.
+
+### Exact next safe action (U60)
+
+1. Read this block; verify `main` is `aab503b` (or reconcile if it moved) and
+   that the working clone is current (`git fetch origin --prune`).
+2. **PR #210 (this checkpoint PR) is the immediate next unit.** It is docs-only
+   (U57+U58+U59 blocks). Under the gate: no CI is expected (path-filter
+   exemption - `backend-ci.yml` covers only `backend/**`); record that reason on
+   the PR. Obtain fresh **APOLLO `VERIFIED`** and **THEMIS `APPROVE`/
+   `APPROVE_WITH_NOTES`** on the exact head SHA, then merge via merge commit if
+   all nine conditions hold. Do not merge it without both independent reports.
+3. Then **PR #206** (#188 quality-gate guard hardening): confirm #208's
+   disposition; if unblocked, obtain fresh APOLLO + THEMIS on its head and apply
+   the gate.
+4. Do not touch #200/#201, #181, #184 without their owner decisions. #211 awaits
+   the owner; do not treat it as blocking.
+5. Select the next backlog item only after #210 and #206 are resolved.
+
+### Workspace assumptions
+
+- Working clone: `/private/tmp/athena-repo` (checkpoint branch worktree);
+  `/tmp/wt171` is the PR #171 worktree (branch merged, safe to remove).
+- The original workspace directory
+  (`.../workspaces/automation-runs/.../str-ready-room`) was deleted mid-run and
+  does **not** exist; do not assume it. Re-clone if `/tmp` is cleared.
+- Local agent-canvas backend: `http://127.0.0.1:18000`, key in
+  `~/.openhands/agent-canvas/api-key.txt`, header `X-Session-API-Key`. Dispatch
+  reviewers as independent clones (not `git worktree` of the coordinator clone).
+- `gh` CLI authenticated; `gh pr view/checks/comment/merge` all work from
+  `/private/tmp/athena-repo`.
+
+---
+
+## Checkpoint (U58 — 2026-12-10T00:35Z)
+
+> **Writer note.** Additive. Records the U58 run: independent APOLLO and THEMIS
+> evidence obtained for PR #171 on the remediated head, the resulting gate
+> failure, the owner-decision issue it produced, and one environment incident
+> that destroyed the workspace mid-run. No code, CI, workflow, gate, or
+> authority change.
+
+### State
+
+- **Timestamp:** 2026-12-10T00:35Z (observed). **`main`:** `5f591d0` - unchanged
+  this run; nothing was merged.
+- **Open PRs:** #210 (`athena/checkpoint-u57`, MERGEABLE, no CI - path-filter
+  exemption, **needs APOLLO + THEMIS before merge**), #206 (#188, MERGEABLE,
+  frozen pending #208), #200 (U50, CONFLICTING, owner-escalated through #201),
+  #184 (#173, CONFLICTING, owner-gated), #181 (`athena/checkpoint-u30`,
+  CONFLICTING, owner-escalated), #171 (#157, MERGEABLE, **gate-blocked**, see
+  below).
+- **No competing ATHENA writer** detected.
+
+### Work completed this run (independent review of PR #171 at `b81fc7a`)
+
+Both reports are on the PR, both bound to the full SHA
+`b81fc7aedda9b453757bf76ac6992a3bbac58ea5`, both produced in conversations
+separate from the implementer's.
+
+- **APOLLO - `VERIFIED_WITH_GAPS`** (comment `7570262668`). Confirmed all three
+  #157 acceptance criteria with executed evidence: 39 tests pass, `ruff` clean,
+  `render_execution_log_index` reproduces the committed file byte-for-byte and
+  is idempotent, and the archive slice equals
+  `git show 5f591d0:docs/WINGMAN/EXECUTION_LOG.md` (32,042 B). Gaps listed:
+  `docs/WINGMAN/WINGMAN.md` still calls `EXECUTION_LOG.md` append-only (in
+  scope, unfinished); `RUNS.md` wall-clock volatility (pre-existing at base);
+  no CI covers `scripts/**` (belongs to #179); index not snapshot-atomic;
+  `index` now rewrites two files.
+- **THEMIS - `APPROVE_WITH_NOTES`** (comment `7570303951`). No CRITICAL/HIGH.
+  MEDIUM: F1 `index` docs omit `GITHUB_TOKEN`/`WINGMAN_RUN_ID` prerequisites and
+  the `RUNS.md` side effect; F2 whole-line marker inside pre-index history would
+  truncate on a one-time migration (no current data loss); F3 torn write wedges
+  a run id with no documented recovery. LOW: F4 directory/symlink `*.md`, F5
+  permissive run-id charset, F6 marker-at-EOF, F7 only one of six render tests
+  discriminates the G3 fix, F8 the C-008 reading the owner should confirm.
+- **Gate outcome: NOT MERGED.** Conditions 1, 2 (path-filter exemption,
+  comment `7570223971`), 4, 7 hold; **condition 3 fails** -
+  `VERIFIED_WITH_GAPS` maps to not accepted. Coordination comment with the full
+  table: `7570320816`.
+- **Issue #211 created** (owner decision). Asks how the gate should treat
+  `VERIFIED_WITH_GAPS` when it mixes a genuine in-scope miss with pre-existing,
+  out-of-scope residuals; four options with a recommendation (fix in scope,
+  track residuals in #179, treat them as residual risks rather than gaps). Same
+  pattern that blocked #206 and produced #208. **#171 waits on #211 for the
+  governance half and on remediation for the in-scope half.**
+- **No ZEUS adjudication this run.** The open question is an interpretation of
+  the merge gate itself, which ZEUS may not widen; it was escalated instead of
+  adjudicated. The earlier `ZEUS-2026-12-10-D01`/C-008 reading stands
+  unchallenged by both reviewers (THEMIS asks the owner to confirm it - F8).
+
+### Environment incident (important for recovery)
+
+- At ~00:12Z the **entire workspace directory was deleted** underneath the
+  running shell and both delegated review checkouts:
+  `.../workspaces/automation-runs/59d82e52-.../str-ready-room` no longer exists.
+  Cause unknown (external agent-canvas workspace purge; not caused by this run).
+  No committed work was lost - every branch was already pushed.
+- The two review clones under `/tmp/rev171/{apollo,themis}` were git worktrees
+  of the deleted repository, so their `.git` gitfile dangled and every `git`
+  command failed. They were rebuilt as ordinary shallow clones at the exact
+  reviewed SHA (`git fetch --depth 40 origin refs/pull/171/head`, then
+  `git checkout b81fc7a`). Both reviewers disclosed the interruption, re-derived
+  the head SHA, file list, and base content through the GitHub API, and re-ran
+  tests and lint against the intact working tree. Their verdicts remain valid
+  for `b81fc7a`; their evidence sections state the limitation explicitly.
+- The coordinator re-cloned to **`/tmp/athena-repo`** and did all GitHub work
+  from there. That clone is the working copy for the next run.
+
+### Delegation mechanics that worked (reuse them)
+
+- Local agent-canvas backend: `http://127.0.0.1:18000`, key in
+  `~/.openhands/agent-canvas/api-key.txt`, header `X-Session-API-Key`.
+  Note: the older `localhost:8001` recorded in U57 is the wrong port for this
+  deployment - use `18000`.
+- `/tmp/delegate_171.py` creates one review conversation per specialist from
+  `/tmp/canvas-settings.json`. Secrets must be sent as `StaticSecret`
+  (`{"kind": "StaticSecret", "value": ...}`); a bare string puts the
+  conversation straight into `error`.
+- Give each reviewer its own checkout. Do **not** hand out `git worktree`
+  checkouts of the coordinator's clone: if that clone disappears, both reviews
+  die. Use independent clones.
+- Prompts must name the exact 40-character SHA and require the report to be
+  posted on the PR with that SHA in it.
+
+### Exact next safe action (U59)
+
+1. Read this block, verify `main` is still `5f591d0` (or reconcile if it moved)
+   and that `/tmp/athena-repo` is current (`git fetch origin --prune`).
+2. Bounded unit, branch `athena/issue-157-execution-log-index` (head `b81fc7a`):
+   - Update `docs/WINGMAN/WINGMAN.md` so the coordinator's first-read document
+     says per-run logs under `docs/WINGMAN/logs/` are the record and
+     `EXECUTION_LOG.md` is a generated index (APOLLO's in-scope gap).
+   - Add THEMIS F2's guard/test: a whole-line marker inside pre-index history
+     must not silently drop the history above it (anchor on the last marker, or
+     require the generated header before it).
+   - Do **not** expand into #179 (CI for `scripts/**`) or `RUNS.md`
+     determinism; record both as follow-ups.
+   - Run `PYTHONPATH=scripts python3 -m pytest scripts/wingman/tests -q` and
+     `python3 -m ruff check scripts/wingman`; regenerate the index twice and
+     confirm no diff.
+3. Push, then request **fresh** APOLLO and THEMIS on the new head SHA (the two
+   reports above die with `b81fc7a`). This will be remediation cycle 3 of 3 for
+   #171; if it does not converge, stop and let #211 decide.
+4. Separately: PR #210 (this checkpoint PR) still needs APOLLO + THEMIS on its
+   head. It is docs-only, so record the path-filter exemption and the CI
+   workflow's `backend/**` filter as the reason.
+5. Do not merge #171 until either APOLLO returns `VERIFIED` for the new head or
+   the owner answers #211. Do not touch #200/#201, #181, #184, #206/#208.
+
+### Workspace assumptions
+
+- Coordinator clone: `/tmp/athena-repo` (full clone, identity
+  `openhands <openhands@all-hands.dev>`), remotes authenticated through
+  `GITHUB_TOKEN` in the URL.
+- Review clones: `/tmp/rev171/apollo`, `/tmp/rev171/themis` (shallow, at
+  `b81fc7a`).
+- The original workspace directory is gone; do not assume it exists. Re-create
+  a clone if `/tmp` has been cleared.
+- `gh` CLI authenticated; `gh pr checks`, `gh pr view --json files`, and
+  `gh issue view` all work from `/tmp/athena-repo`.
+
+---
+
+## Checkpoint (U57 — 2026-12-10T00:50Z; header timestamp is a later revision)
+
+> **Writer note.** Additive. Records the U57 run: the remediation of PR #171
+> (#157) against APOLLO's two code gaps, one ZEUS adjudication of the remaining
+> non-code gap, and the independent-evidence blocker that keeps #171 unmerged.
+> Documentation only - no code, CI, workflow, gate, or authority change.
+
+### State
+
+- **Timestamp:** 2026-12-10T00:50Z (observed). **`main`:**
+  `5f591d0` - the merge commit of PR #209 (U56 checkpoint). Unchanged this run:
+  no PR was merged.
+- **Open PRs:** #206 (#188 guard hardening, MERGEABLE, frozen pending #208),
+  #200 (U50 checkpoint, CONFLICTING, owner-escalated through #201 - do not
+  touch), #184 (#173 decision audit, CONFLICTING, owner-gated A/B/C/D), #181
+  (`athena/checkpoint-u30`, CONFLICTING, owner-escalated), #171 (#157,
+  MERGEABLE, **remediated but gate-blocked** - see below).
+- **No competing ATHENA writer** detected this run.
+
+### Work completed this run (PR #171 / issue #157 remediation)
+
+- **Branch `athena/issue-157-execution-log-index`.** The branch was based on
+  `dd46db9` and had to be brought current: `origin/main` was merged in
+  (`ba1aa8c`). The local clone is **shallow**; `git merge` refuses with
+  "unrelated histories" until `git fetch --unshallow origin` is run. Do that
+  first in any fresh workspace.
+- **Head `b81fc7a`** (was `e5639b8`), one commit `+114/-4` over the merge:
+  - **G3 fixed.** `_archive_portion` matched `EXECUTION_LOG_ARCHIVE_MARKER` as a
+    substring, so any historical entry that *mentioned* the marker text
+    truncated the preserved history. It now splits on a whole marker line.
+    Proven both ways: the old logic drops `## Session 1` from a fixture, the new
+    logic keeps it; the committed `docs/WINGMAN/EXECUTION_LOG.md` still
+    reproduces **byte-for-byte** and stays idempotent.
+  - **G2 fixed.** New `wingman.coordination.write_run_log()` creates
+    `logs/<RUN_ID>.md` with `O_EXCL`, raises `FileExistsError` rather than
+    overwriting or interleaving another run's log, and rejects path-like ids.
+    Documented in `docs/WINGMAN/CONCURRENCY.md`.
+  - **Tests:** 39 passed (`scripts/wingman/tests`), 35 before, +4 regression
+    tests. `ruff check scripts/wingman` clean.
+- **ZEUS adjudication `ZEUS-2026-12-10-D01`, recorded as C-008** in
+  `docs/WINGMAN/DECISIONS.md`: #157's "regenerating the index twice produces no
+  diff" binds `EXECUTION_LOG.md`, which the issue's own scope text defines as
+  the index; `RUNS.md` is the live registry snapshot whose wall-clock render
+  time and `{age}m ago` columns are intentional and pre-existing, and #157
+  excludes log-schema and historical-rewrite changes. Classified **within
+  delegated authority** (interpretation of an existing acceptance criterion; no
+  check, gate, ADR, or governance change is waived). Consequence: G1 is not an
+  unmet criterion for #157; `RUNS.md` determinism would need its own ticket.
+- **PR #171 comment posted** (issue comment `7570117038`) with the gap table,
+  the executed validation, the path-filter CI exemption and its reason, and an
+  explicit request for fresh APOLLO and THEMIS evidence on `b81fc7a`.
+
+### Blocker: PR #171 cannot pass the merge gate in this run
+
+- APOLLO's `VERIFIED_WITH_GAPS` and any THEMIS verdict apply to `e5639b8` and
+  are **stale** for `b81fc7a`. Both must be re-obtained on the new head.
+- **Independent review could not be dispatched:** the local agent-server backend
+  that hosts delegated review conversations is down (`localhost:8001`
+  unreachable; `curl` returns `000`). ATHENA must not author, paraphrase, or
+  infer APOLLO/THEMIS reports, so the gate fails closed and #171 stays open.
+- CI: the diff against `main` is `scripts/**` + `docs/**` only, so no workflow
+  is triggered. The path-filter exemption is recorded on the PR with its reason.
+- **Owner decision still outstanding:** #201 carries the #200/#198 decision; it
+  blocks #206 and #200 and is not touched here.
+
+### Exact next safe action
+
+1. If the agent-server backend is reachable, dispatch **fresh independent
+   APOLLO verification and THEMIS review of PR #171 at `b81fc7a`**, each in its
+   own context, each posting its report on the PR with the full 40-character
+   SHA. Ask APOLLO to check the G1 scoping against C-008 explicitly.
+2. If both return `VERIFIED`/`ACCEPT` and `APPROVE`, re-check the nine-condition
+   gate and merge with the repository method (squash), then verify the merge
+   commit, `main`, and post-merge state.
+3. If either returns a gap, remediate within the existing three-cycle budget
+   (this run used cycle 1) or escalate.
+4. Otherwise pick the next eligible item after the owner decision on #201; do
+   not start #206, #184, or #200 work while their decisions are open.
+
+### Workspace assumptions for recovery
+
+- Clone at `automation-runs/<id>/str-ready-room` arrives **shallow** and
+  `grafted`; run `git fetch --unshallow origin` before any merge or history
+  operation.
+- **Multi-line shell heredocs corrupt in this terminal.** Long `cat <<EOF`
+  blocks and long `-m` messages render as interleaved fragments (it happened
+  twice this run, and U56 recorded the same failure). Write commit messages and
+  PR/comment bodies to a file with the file editor and pass `-F` / `--body-file`.
+- `gh` works with the ambient token; `python3` + `PYTHONPATH=scripts` runs the
+  `wingman` tests; `ruff` is available.
+
 
 ## Current checkpoint (U56 — 2026-12-09T23:12Z)
 

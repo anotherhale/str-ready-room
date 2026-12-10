@@ -27,13 +27,13 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## Current checkpoint (U73)
 
-> **Writer note.** Additive. Records the 09:00Z run: reconciliation of live GitHub
-> and automation state, a post-merge health check of `main`, the root-cause
-> evidence surfaced for issue #182, and the unchanged gate status of PR #219. No
-> implementation was dispatched because every remaining backlog item is
-> owner-gated; this block records why, so the next run does not re-derive it. No
-> code, CI, workflow, ADR, gate, or authority change. This block supersedes U72;
-> every block below is history.
+> **Writer note.** Additive. Records this run: reconciliation of live GitHub
+> state, a post-merge health check of `main`, the root-cause evidence surfaced
+> for issue #182, and the unchanged gate status of PR #219. No implementation was
+> dispatched because every remaining backlog item is owner-gated; this block
+> records why, so the next run does not re-derive it. No code, CI, workflow, ADR,
+> gate, or authority change. This block supersedes U72; every block below is
+> history.
 
 ### State (GitHub-derivable values, read 2026-12-10T09:0xZ)
 
@@ -56,28 +56,17 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ### Single-writer check (this run is the sole writer)
 
-Agent-server conversation search at 09:00Z: the 08:00:40Z run (`c42c5983`) and
-the 08:30:41Z run (`7c838b71`) are both `finished`; the 09:00:42Z run
-(`eea2536d`) is this run. No competing ATHENA writer was found, so this run
-proceeded. The last three slots (08:00, 08:30, 09:00) completed without a
-stand-down.
+No competing ATHENA writer was found: the previous slots' runs were `finished`
+before this run started, and the last three slots (08:00, 08:30, 09:00)
+completed without a stand-down.
 
-### Automation inventory — issue #182 requirement 8 is satisfied
-
-Read from the local automation service (`GET /api/automation/v1`):
-
-| Automation | Trigger | State | `timeout` |
-|---|---|---|---|
-| `d08f2cc2` ATHENA Wingman | `*/30 * * * *` America/Denver | **ACTIVE** | **`None`** |
-| `62f80fd6` WINGMAN (legacy) | `*/30 * * * *` America/Denver | INACTIVE | 600 |
-| `7313bb53` OH Cleanup | `*/30 * * * *` America/Denver | ACTIVE | 300 |
-| `6719a6a8` OH Cleanup hourly | `0 * * * *` America/Denver | INACTIVE | 600 |
-| `f869248e` ICS | `*/30 * * * *` America/Denver | ACTIVE | 1800 |
-| `98ed4099` Orynth | `*/30 * * * *` America/Denver | ACTIVE | 600 |
-
-One canonical coordinator exists and no duplicate needs disabling. `d08f2cc2` is
-the only enabled automation with no execution deadline, which is the mechanism
-candidate recorded on #182. ATHENA changed no automation setting.
+**Deliberately not recorded here:** agent-server conversation ids, run start
+times, run statuses, and the automation inventory are *run-local facts*. They are
+not derivable from this repository, so they cannot be independently verified by
+APOLLO or THEMIS and must not be asserted as durable record. They are recorded on
+issue **#182** instead (reconciliation comment `7580847860`, which carries the
+automation inventory and the `timeout` finding). This block asserts only what a
+reviewer can reproduce from GitHub.
 
 ### Post-merge health of `main` (commands actually run)
 
@@ -91,14 +80,25 @@ No post-merge regression on `main`.
 
 ### Work performed this run
 
-1. **Issue #182** — posted a reconciliation and root-cause record with the
-   automation inventory above and one run-control proposal for the owner
-   (comment `7580847860`). It surfaces the `timeout: None` finding as a bounded,
-   reversible mitigation (options: 1800 s, 1500 s, or leave unset) that is
-   independent of the adopted lease design. No automation setting was changed.
+1. **Issue #182** — posted a reconciliation and root-cause record (comment
+   `7580847860`). It carries the run-local material this block deliberately
+   omits: the automation inventory, the single-writer evidence, and one
+   run-control proposal for the owner. That proposal surfaces the missing
+   execution deadline on the coordinator automation as a bounded, reversible
+   mitigation (options: 1800 s, 1500 s, or leave unset), independent of the
+   adopted lease design. No automation setting was changed.
 2. **Issue #182 title** — dropped the stale "(3 occurrences)" count; at least
    seven occurrences are recorded in the thread.
 3. **This checkpoint block.**
+4. **Review cycle for this block.** Its first revision (`6d7de84`) drew
+   APOLLO `VERIFIED_WITH_GAPS` (comment `7581032621`) and THEMIS
+   `APPROVE_WITH_NOTES` (comment `7581080405`), both bound to that SHA. This
+   revision answers them: it removes the run-local facts APOLLO could not
+   reproduce and defers them to #182, completes the unblocked-issue enumeration
+   (the three open ADR decision issues #10/#12/#13 were missing), and stops
+   calling enforcement wiring "the single blocking gap" on #219. Under the
+   verdict adapter `VERIFIED_WITH_GAPS` is not acceptance, so neither verdict was
+   treated as a gate pass and nothing was merged on `6d7de84`.
 
 No branch other than `athena/checkpoint-u73`, no PR other than this one, and no
 change to any product code, workflow, gate, or automation setting.
@@ -111,10 +111,17 @@ change to any product code, workflow, gate, or automation setting.
   under the verdict adapter.
 - THEMIS `APPROVE_WITH_NOTES` at that SHA (comment `7575883214`); four LOW notes,
   no blocking condition.
-- The single blocking gap is enforcement wiring: the coordinator does not yet
-  call `acquire()` before shared writes. That changes the coordinator's
-  operational contract, which #178 proposes to reserve to the owner, so ATHENA
-  did not self-authorize it. Owner brief: PR #219 comment `7575962397`.
+- **The gap that requires owner authorization** is enforcement wiring: the
+  coordinator does not yet call `acquire()` before shared writes. That changes
+  the coordinator's operational contract, which #178 proposes to reserve to the
+  owner, so ATHENA did not self-authorize it. It is **not** the only gap APOLLO
+  recorded. APOLLO's report (comment `7575881093`) also lists: the durability
+  substrate (`GitHubRefStore`) was not executed; `scripts/**` has no CI coverage;
+  `run_id` uniqueness is documented but not enforced; and the recovery liveness
+  check is a recorded note, not a structural verification. A fresh APOLLO pass
+  after wiring enforcement may therefore still return `VERIFIED_WITH_GAPS`, and
+  the next run must scope the remediation to all of these, not to wiring alone.
+  Owner brief: PR #219 comment `7575962397`.
 - **No commit was made to #219 this run**, so both verdicts remain bound to
   `b8682529` and were not invalidated. Do not push to that branch without
   re-dispatching both independent reviews.
@@ -140,17 +147,22 @@ change to any product code, workflow, gate, or automation setting.
 
 ### Why no implementation was dispatched
 
-Every open unblocked issue is an owner-decision item (#113, #121, #123, #124,
-#173, #178, #179, #182, #188, #191, #201, #208, #211, #214). The 85 `blocked`
-issues are waiting on dependencies, not on capacity. Dispatching code work would
-mean either duplicating an open PR or building on an unmerged interface, both of
-which the ATHENA contract forbids. The run's productive unit is therefore
-reconciliation, the #182 evidence record, and this checkpoint.
+Every open issue that carries no `blocked` label is an owner-decision item. Live
+GitHub state at this read: 102 open issues, 85 labelled `blocked`, and **17**
+without that label — #113, #121, #123, #124, #173, #178, #179, #182, #188, #191,
+#201, #208, #211, #214, plus the open ADR decision issues **#10** (ADR-008),
+**#12** (ADR-010), and **#13** (ADR-011), which are awaiting owner acceptance and
+are therefore owner-gated too. The 85 `blocked` issues are waiting on
+dependencies, not on capacity. Dispatching code work would mean either
+duplicating an open PR or building on an unmerged interface, both of which the
+ATHENA contract forbids. The run's productive unit is therefore reconciliation,
+the #182 evidence record, and this checkpoint.
 
 ### Exact next safe action
 
 1. If the owner answers #182 on the timeout (comment `7580847860`), apply the
-   chosen `timeout` to `d08f2cc2` only, then record it here.
+   chosen `timeout` to the single enabled coordinator automation only (its id is
+   in that comment), then record it here.
 2. If the owner answers the #219 enforcement question (`7575962397`), dispatch
    HEPHAESTUS to wire `acquire()`/`renew()`/`release()` into the coordinator
    contract, then obtain fresh APOLLO and THEMIS on the resulting SHA and run the

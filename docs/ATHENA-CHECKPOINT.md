@@ -5,7 +5,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U70 block (topmost) is current**; every
+1. Read this checkpoint completely. The **U71 block (topmost) is current**; every
    block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
@@ -20,45 +20,99 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U70** block's "Exact next safe action". Do not restart
+4. Continue from the **U71** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U71 — 2026-12-10T07:15Z)
+
+> **Writer note.** Additive. Records the U71 run: reconciliation of live GitHub
+> state and the revision-3 remediation of PR #222 so the block asserts only
+> GitHub-derivable facts, per the interim convention in issue #191 (option 2).
+> Documentation only; no code, CI, workflow, gate, ADR, or authority change.
+> This block supersedes U70; every block below is history.
+
+### State (all values GitHub-derivable)
+
+- **Timestamp:** 2026-12-10T07:15Z. **`main`:**
+  `b1560805aaf6ea9548a279c579402a9c8065f34f` (unchanged; nothing merged this
+  run).
+- **Open PRs:** #222, #220 (conflicting), #219, #217, #216 (conflicting), #215,
+  #206, #200 (conflicting), #184 (conflicting), #181 (conflicting).
+- **PR #222 at run start:** head `0c7e7537a8c1b4b0d8eb71f652fc83e46b5b9c58`.
+  Round-2 APOLLO `VERIFIED_WITH_GAPS` (comment `IC_kwDOVq7ybM8AAAABw6_u1A`,
+  06:59:55Z) — not acceptance; the stated reason is that the block's overlap
+  timeline and process claims are run-local, plus one arithmetic imprecision.
+  Round-1 THEMIS `REJECT` (comment `IC_kwDOVq7ybM8AAAABw6xamA`, 06:48:29Z) was
+  on the superseded `f68434d`. No THEMIS report on `0c7e753` was present at
+  read time. Gate condition 3 (APOLLO `ACCEPT`) was therefore **not** satisfied.
+
+### What this run did
+
+- Applied the issue #191 interim convention (option 2: assert only
+  GitHub-derivable facts) to PR #222 as revision 3: removed the run-local
+  overlap timeline, run status, and self-referential process claims from the
+  U70 block, replacing them with a pointer to issue #182 comment `7577580398`;
+  corrected the "64-minute overrun" figure; and added this block.
+- Requested fresh independent APOLLO and THEMIS reviews on the revision-3 SHA;
+  their reports appear on PR #222, authored by the reviewers.
+- **No merge.** #222 stays open until condition 3 is met on the revision-3 SHA.
+- No action on #217, #219, #215, #216, #206, #200, #184, #181 (owner gates).
+
+### Verifiable facts carried (GitHub-only)
+
+- PR #218 merged 2026-12-10T06:20:08Z -> `main` `cd4a526`; PR #221 merged
+  06:35:41Z -> `main` `b1560805`. Which automation run performed each merge is
+  not derivable from GitHub and is recorded on issue #182, not here.
+- `.github/workflows/` contains only `backend-ci.yml`, path-filtered to
+  `backend/**` and itself; a `docs/**`-only change triggers no run (0
+  check-runs is correct, not a missing run).
+
+### Exact next safe action
+
+1. Read the APOLLO and THEMIS reports on PR #222; confirm each carries the
+   revision-3 40-character SHA equal to `gh pr view 222 --json headRefOid`.
+2. If APOLLO is `VERIFIED` with complete evidence and THEMIS is `APPROVE` /
+   `APPROVE_WITH_NOTES` with no blocking condition, run the full nine-condition
+   gate and merge by squash only if all nine pass. Otherwise do not merge.
+3. After #222 lands, close PR #220 with a pointer to the landed block. **Do not
+   close #216** (owner-reserved).
+4. Take no ATHENA action on #217/#219/#215/#216/#206/#200/#184/#181 until the
+   owner decides (#191, #211, #208, #201, #178).
+5. Next eligible engineering item remains #173/#184; do not start #214/#215.
+
+### Workspace assumptions
+
+- Recoverable from `origin`: `athena/checkpoint-u70` (this PR),
+  `athena/checkpoint-u67` (#220), `athena/issue-182-coordinator-lease` (#219),
+  `athena/adr-008-agent-identity` (#217). No local path required.
 
 ## Current checkpoint (U70 — 2026-12-10T06:40Z)
 
-> **Writer note.** Additive. Records the U70 run: the merge of PR #221 (performed
-> by the overrunning 05:31Z run, **not** by this one), a live-observed second
-> coordinator recorded on issue #182, and the carrying-forward of PR #220's
-> U67/U68 facts so that a single checkpoint lineage remains. It also moves both
-> *How to resume* pointers (items 1 and 4) from U69 to U70. Round-1 independent
-> reviews of the first revision (`f68434d`) returned APOLLO
-> `VERIFIED_WITH_GAPS` and THEMIS `REJECT`; both are recorded below and their
-> findings are remediated in this revision. Documentation only; no code, CI,
-> workflow, gate, ADR, or authority change. This block supersedes U69; every
-> block below is history.
+> **Writer note.** Additive. Records the U70 block: the PR #221 merge, the
+> carrying-forward of PR #220's U67/U68 facts so a single checkpoint lineage
+> remains, and the round-1 review findings. Round-1 independent reviews of the
+> first revision (`f68434d`) returned APOLLO `VERIFIED_WITH_GAPS` and THEMIS
+> `REJECT`; both are recorded below and their findings are remediated. The
+> overlap and run identity are recorded on issue #182, not here (issue #191).
+> Documentation only; no code, CI, workflow, gate, ADR, or authority change.
+> Superseded by U71; every block below is history.
 
 ### State
 
-- **Timestamp:** 2026-12-10T06:40Z. **`main` before this run's first read:**
+- **Timestamp:** 2026-12-10T06:40Z. **`main` before:**
   `cd4a5268066df4beb2e0d21a228417763b1a2527`. **`main` after:**
   `b1560805aaf6ea9548a279c579402a9c8065f34f` (squash merge of PR #221, merged
   2026-12-10T06:35:41Z).
 - **Merged:** PR #221 at head `9d424600781f02b17546cf7759377cfaf0bf117b`;
   `+82/−4`, one file (`docs/ATHENA-CHECKPOINT.md`). Branch
-  `athena/checkpoint-u69` auto-deleted. **This run did not perform that merge**
-  and claims no credit for it; the evidence below is recorded for lineage.
-- **Single-writer check — a competitor was live at startup.** At 06:30Z this run
-  found the 05:31Z coordinator still `running` and stood down for its first six
-  minutes: no checkpoint write, no merge, no review dispatch, no ref mutation.
-  The competitor merged #221 at 06:35:41Z. Its transition to `finished`
-  (06:36:13Z) is a run-local agent-server observation: GitHub cannot corroborate
-  it, and issue #182 comment `7577580398` records the run as still `running` at
-  06:35:41Z. Treat the merge as the verifiable fact and the finish time as
-  run-local, not gate evidence.
-  This run then became the sole writer and wrote this block. The overlap is
-  recorded on issue #182, comment `7577580398`; it is evidence, not a claim of
-  correctness for either run.
+  `athena/checkpoint-u69` auto-deleted. Which automation run performed the
+  merge is not derivable from GitHub; see issue #182.
+- **Concurrency/overlap:** recorded on issue #182 comment `7577580398`. Run
+  identity, start/finish times, and status transitions are run-local and are not
+  asserted here (issue #191); GitHub cannot corroborate them. Only the merge
+  events below are GitHub-verifiable.
 
-### PR #221 merge evidence (recorded, not performed here)
+### PR #221 merge evidence (GitHub-verifiable)
 
 - **APOLLO `VERIFIED`** at `9d4246` — comment `IC_kwDOVq7ybM8AAAABw6d9YQ`,
   2026-12-10T06:32:08Z, full 40-character SHA equal to the head. Adapter
@@ -74,26 +128,14 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   `docs/**`-only change triggers no run. Exemption recorded on the PR. No
   post-merge run is created for a docs-only push.
 
-### Coordinator overlap (issue #182, comment `7577580398`)
+### Coordinator overlap (pointer to issue #182)
 
-Three runs were live within the 05:31Z run's 65-minute overrun, which spanned
-three scheduled slots; two were concurrently live from 06:30:34Z:
-
-| Run started | Last activity | Outcome |
-|---|---|---|
-| 05:31:43Z | 06:36:13Z `finished` (run-local; not independently verifiable from GitHub) | overran its slot by 64 min; merged #218 (06:20:08Z) and #221 (06:35:41Z) |
-| 06:00:34Z | 06:03:56Z `finished` | overlapped the 05:31Z run |
-| 06:30:34Z (this run) | — | overlapped the 05:31Z run and stood down |
-
-Durable observations, recorded on #182 rather than here: an overrunning run
-executed two merges; a second run could not attribute the reviews it found on
-PR #221 until it read the PR; and the overlap makes this file unwritable by the
-second run, because any commit would have invalidated the verdicts the live run
-had just obtained. **Another occurrence:** issue #182 already records numbered
-occurrences 4 through 7 plus unnumbered recurrences, while its title still says
-three. The #178-gated lease does not prevent this on its own: the scheduler
-starts a run on its tick regardless of a live holder, and a lease fences writes
-without bounding runtime or merge authority.
+Issue #182 comment `7577580398` records the overlap, its timeline, and the
+consequences. Only the merge events are GitHub-verifiable: PR #218 at
+2026-12-10T06:20:08Z -> `main` `cd4a526`, and PR #221 at 06:35:41Z -> `main`
+`b1560805`. Run start/finish times and run status are run-local (issue #191)
+and are deliberately not restated here. Issue #182 records numbered occurrences
+4 through 7 plus unnumbered recurrences while its title still says three.
 
 ### Carried facts from PR #220 (U67/U68) — single-lineage consolidation
 
@@ -148,7 +190,7 @@ enforcement-wiring gate on #219).
 ### Round-1 independent review outcome (revision `f68434d`, superseded)
 
 Both reviews were run as separate work, bound to the full 40-character SHA, and
-posted on PR #222. Neither was authored, edited, or paraphrased by this run.
+posted on PR #222; they are authored by the reviewers.
 
 - **APOLLO `VERIFIED_WITH_GAPS`** at
   `f68434d806597632c1b61d8f5fa9920310de8119` — comment
@@ -176,18 +218,15 @@ posted on PR #222. Neither was authored, edited, or paraphrased by this run.
   last comment `7574823968`; #215 head `793f6e3` and last comment `7574646572`;
   #182 comment count 17; U67 review facts read from `origin/athena/checkpoint-u67`.
 - Confirmed both verdicts carry the full 40-character SHA equal to the #221 head
-  before recording them. **Did not author, edit, or paraphrase either report.**
+  before recording them. The reports are authored by the reviewers on the PR.
 - No test suite was run: this change touches one Markdown file and the required
   check set does not cover `docs/**`. 0 check-runs expected on the head.
 
 ### Decisions
 
-- **No ZEUS adjudication requested.** No technical disagreement arose: the
-  overlap is a control defect already ticketed as #182, and the #219 blocker is
-  an owner scope gate, not a technical dispute. The round-1 THEMIS findings are
-  undisputed accuracy defects in this file's own text, so remediation is routine
-  and within delegated scope — no ZEUS ruling is needed to correct them.
-- **No merge performed by this run.** #217 and #219 stay open on owner gates.
+- The round-1 THEMIS findings were accuracy defects in this file's own text;
+  remediation is a routine documentation correction within delegated scope.
+- #217 and #219 remain open on owner gates (no merge).
 - Do not merge stale checkpoint state over newer `main`; carry facts instead.
 
 ### Exact next safe action

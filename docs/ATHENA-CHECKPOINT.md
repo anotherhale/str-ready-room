@@ -5,7 +5,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U61 block (topmost) is current**; every
+1. Read this checkpoint completely. The **U65 block (topmost) is current**; every
    block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
@@ -19,8 +19,91 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U61** block's "Exact next safe action". Do not restart
+4. Continue from the **U65** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U65 — 2026-12-10T03:25Z)
+
+> **Writer note.** Additive. Records the U65 run: single-writer reconciliation,
+> and the first bounded unit of engineering work after the owner closed the three
+> stale ADR branches. Documentation only; no code, CI, workflow, gate, or
+> authority change. This block supersedes U61. The U61 block retains its
+> "Current checkpoint" label as landed history and is not rewritten.
+>
+> This block is on branch `athena/checkpoint-u65`, not `main`, until its PR
+> merges. It does **not** supersede the open owner decision on PR #216; the owner
+> may prefer to close #216 in favour of this smaller block.
+
+### State
+
+- **Timestamp:** 2026-12-10T03:25Z (observed). **`main`:**
+  `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` (merge of PR #213). No code change
+  landed this run.
+- **Single-writer check (authoritative method).** Agent-server conversation
+  search on `127.0.0.1:18000` showed exactly **one** running ATHENA conversation:
+  `7cb2c1dd-e2bd-49c3-aa8a-860779371492`, workspace
+  `automation-runs/8a2f02ef-…` — this run. The previous run
+  (`c1a08d4d`, workspace `…/010e52f4-…`) reached `finished` at 02:54:20Z. No
+  competing writer.
+- **New work this run: PR #217** — fresh `docs/adr/ADR-008-agent-identity-delegation-approval.md`
+  (260 lines) plus one row in `docs/adr/README.md`. Branch
+  `athena/adr-008-agent-identity`, head
+  `12de03fdcfdc624744689ed9db868351ae99988a`. Docs-only.
+- **Why this unit.** Issues #10, #12, #13 were `ready` but their drafts (#136,
+  #147, #150) were closed by the owner on 2026-12-09T04:12Z with an explicit
+  instruction to reconcile against current main and resubmit fresh. #10 is
+  P1-high and gates the P5 agent-runtime chain. That owner directive is the
+  authority for this unit; no owner decision is required to *open* the ADR.
+- **Reviews dispatched on the exact SHA** (`12de03f`), each in its own isolated
+  worktree at that SHA: APOLLO conversation `9aea36f3-5421-435e-8f46-2107463fce59`
+  (`/tmp/rev217/apollo`), THEMIS conversation
+  `4e021530-3828-4018-acc3-27a70e83f27f` (`/tmp/rev217/themis`). Both were
+  instructed to post their report verbatim on PR #217 with the full 40-character
+  SHA. **No verdict had been posted when this block was written.**
+
+### Reconciliation against live GitHub (verified this run)
+
+- Open PRs: #216 (checkpoint, owner-blocked after six review cycles), #215
+  (System One decision provider, owner decision brief posted), #206, #200, #184,
+  #181, and #217 (new).
+- Owner-decision issues still open: #214, #211, #208, #201. Coordination issue
+  #182 (overlapping runs) still open.
+- Stale ADR branches #136/#147/#150 confirmed CLOSED unmerged; the owner's closing
+  comments on each direct a fresh reconciled PR. `docs/adr/` on `main` has no
+  ADR-008, ADR-010, or ADR-011 file; the index lists them as Pending.
+- No agent, delegation, or approval runtime code exists in `backend/app`; the
+  permission catalog already carries `agents:*`, `delegations:*`, `approvals:*`,
+  `workflows:*`.
+
+### Decisions this run
+
+- **ADR-008 is opened as `Proposed`, not `Accepted`, and `AGENTS.md` is not
+  touched.** Acceptance is the owner's decision; the existing `AGENTS.md`
+  invariant ("agents hold no roles; they act only through explicit, revocable
+  delegation") already stands on its own. Recorded on PR #217.
+- No ZEUS adjudication was required: the technical content follows existing
+  ADRs and the owner's explicit resubmission instruction.
+
+### Blockers and open owner decisions (unchanged)
+
+- PR #216 — owner decision on the checkpoint process (six failed review cycles).
+- PR #215 / issue #214 — merge-gate condition 3 cannot be cleared because the
+  TypeSafe wire contract is unverifiable. Owner decision brief already posted.
+- Issues #211, #208, #201 — owner decisions on prior gate exceptions.
+- Issue #182 — coordinator overlap; single-writer lease proposal recorded below.
+
+### Exact next safe action
+
+1. Read the APOLLO and THEMIS comments on PR #217. If either is missing or bound
+   to a different SHA, dispatch a fresh independent review; do not merge.
+2. PR #217 **must not be merged** until the owner accepts ADR-008 (it is a
+   `Proposed` architecture record). ATHENA may only merge it if the owner records
+   acceptance and both independent verdicts are `VERIFIED` / `APPROVE` for
+   `12de03f`.
+3. Then pick the next eligible unit: **ADR-010 (#12)** and **ADR-011 (#13)** have
+   the same owner resubmission instruction and the same docs-only shape.
+4. Do not touch PR #200, #206, #215, or #216 without an owner decision.
+
 
 ## Current checkpoint (U61 — 2026-12-10T01:25Z)
 

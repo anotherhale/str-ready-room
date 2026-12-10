@@ -5,7 +5,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U78-close block (topmost) is current**; every
+1. Read this checkpoint completely. The **U81 block (topmost) is current**; every
    block below it is history. The U77 and U78 blocks are on `main` (PR #229 merged
    2026-12-10T14:17:07Z). The U75 block is on `main` (PR #227 merged
    2026-12-10T13:02:32Z). The U74 block is on `main` (PR #225 merged
@@ -26,10 +26,86 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U80** block's "Exact next safe action". Do not
+4. Continue from the **U81** block's "Exact next safe action". Do not
    restart completed work.
 
-## Current checkpoint (U80 — ADR-010 r6 revision and fresh independent review)
+## Current checkpoint (U81 — ADR-010 r7 revision, ZEUS D-046, fresh review dispatched)
+
+> **Writer note.** Additive. Records the ADR-010 **r7** revision pushed to PR #226 under ZEUS
+> adjudication **D-046** (`ZEUS-2026-12-10-06`), and the fresh independent THEMIS/APOLLO runs
+> dispatched against the r7 head. No code, schema, migration, CI, workflow, gate, or authority
+> changed. The U80 block below is now history.
+
+### State (read 2026-12-10T09:0xZ UTC)
+
+- **`main`:** `0b0364e` — unchanged this unit.
+- **PR #226 (ADR-010):** OPEN, not draft, docs-only, head **`05781263525a946be52fffdb264fd3565b57d08a`**
+  (r7). `gh pr checks 226` → **no checks reported** (docs-only path-filter exemption, recorded on
+  the PR).
+- **PR #232 (U80 checkpoint):** OPEN on `athena/checkpoint-u80`; this U81 block continues on
+  `athena/checkpoint-u81`.
+- **PR #217 (ADR-008):** still `Pending`, not merged — so r7 cites it as *proposed*, not merged.
+
+### Work completed this unit
+
+- **ZEUS adjudication recorded:** `AI-DECISIONS.md` **D-046** / `ZEUS-2026-12-10-06`, four bounded
+  decisions (a–d) framed by ATHENA from the r6 review findings:
+  - **06a (r6 THEMIS HIGH):** a closed, code-owned **`artifact`** class per catalog type —
+    `task`-bound, or `squadron`/`team` **aggregate** generated *only* from facts of that exact
+    scope class and read by exactly the principals who can see that class. Personal/shared facts
+    may never enter a persisted aggregate; a type that cannot be built from exact-scope facts is
+    not admitted. Cost accepted: deliberate under-disclosure, matching the AGENTS.md ASK GOOSE
+    posture. Rejected: per-reader projection (unbounded fan-out) and per-item redaction at read
+    (post-fetch filtering).
+  - **06b (r6 THEMIS MEDIUM):** the scope **kind** stays a type property and is never run input;
+    the team **value** comes from a validated `team_id` **resource reference** in the typed input
+    and is stored as `scope_team_id`. It is a read predicate, never an authority grant
+    (`workflows:manage` authorizes creation). Unresolvable `team_id` → `422`.
+  - **06c (r6 THEMIS MEDIUM):** `deadline_at` is **not null**; new `waiting_since` records the
+    suspension; leaving `waiting_approval` adds the parked interval to `deadline_at` and clears it
+    in the same guarded update; a parked run is never evaluated against `deadline_at`. Arithmetic
+    uses clock-port reads only (pure unit test).
+  - **06d (APOLLO G-1):** run-level `error_code` closed enum (`deadline_exceeded`,
+    `approval_expired`, `abandoned`, `step_failed`, `denied`), written in the same guarded terminal
+    update as `last_error` (redefined as its bounded, redacted message).
+- **ADR-010 revised to r7** and pushed to `athena/adr-010-workflow-persistence`
+  (`05781263525a946be52fffdb264fd3565b57d08a`): §1 columns (`waiting_since`, `error_code`,
+  `deadline_at` not null), §2 artifact enum + per-type values, §2.1 resource-reference resolution,
+  §3 transitions and suspension arithmetic, §4/§8/§11 reconciled (opening rule + per-class bullets
+  now state the same predicate at generation and at read), Validation and References updated.
+  LOWs also closed: ADR-008 cited as proposed (PR #217); step-table indexes lead with
+  `squadron_id`; per-type step lists; 404/403 mechanism named; Validation names the workflow file
+  and its path filter.
+- **Blocked and untouched:** §10 execution-principal text and §12 scheduler sentence remain blocked
+  on the owner decision `ZEUS-2026-12-10-02` (Z-2, issue #12). r7 does not touch them.
+
+### Independent assurance for `0578126` (dispatched, not yet returned)
+
+- Dispatched two **independent** local conversations (distinct sessions, not authored by ATHENA):
+  - THEMIS — `503370e5-20c7-4031-872f-84e77b474499`
+    (`http://localhost:8000/conversations/503370e5-20c7-4031-872f-84e77b474499`)
+  - APOLLO — `9f53a63a-4632-42ca-b68b-488b52aafb5d`
+    (`http://localhost:8000/conversations/9f53a63a-4632-42ca-b68b-488b52aafb5d`)
+  Both were told to review the exact SHA, post their own report on PR #226, and never modify files.
+  **No verdict is recorded yet.** Do not infer approval from silence.
+
+### Blocker / decision required
+
+- **Owner decision `ZEUS-2026-12-10-02` (Z-2, issue #12)** — execution principal for scheduled
+  runs and the §12 scheduler sentence. Still open; r7 keeps both sections blocked.
+
+### Exact next safe action
+
+1. Poll both conversations for completion; verify each posted a report on PR #226 containing the
+   full SHA `05781263525a946be52fffdb264fd3565b57d08a` and a verdict.
+2. Adjudicate any new finding (ZEUS if technical; owner if reserved), revise to r8 if needed, and
+   obtain fresh reviews on the new head (a new SHA invalidates both).
+3. Only then evaluate the nine-condition merge gate for PR #226 (docs-only: no CI check exists;
+   record the exemption; APOLLO + THEMIS still required). ADR-010 **acceptance** remains
+   owner-reserved — the PR keeps `Status: Proposed`.
+4. Do not merge the checkpoint PRs (#232 / this branch) without the same gate.
+
+## Checkpoint (U80 — ADR-010 r6 revision and fresh independent review)
 
 > **Writer note.** Additive. Records the ADR-010 r6 revision pushed to PR #226 and the fresh
 > independent review/verification dispatched against it. No code, schema, migration, CI, workflow,

@@ -8,8 +8,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 1. Read this checkpoint completely. The **U59 block is current**; every block
    below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
-   `main` (PR #209 merged 2026-12-09T23:48Z). One older block exists but is
-   **not on `main`**: the U50 block lives in **PR #200**, which is
+   `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are
+   carried by **PR #210** and are not on `main` until it merges. One older block
+   exists but is **not on `main`**: the U50 block lives in **PR #200**, which is
    owner-escalated through **#201** (three remediation cycles used, THEMIS
    `REJECT`), and no U51-U54 block was ever committed - those runs recorded
    their state only in their automation-run context. Read #200 only as history;
@@ -59,8 +60,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   none affecting verified behaviour. The one bookkeeping note (PR body test
   count + explicit path-filter exemption) was resolved by correcting the body
   to "10 new test functions (suite 30 -> 40)" and recording the exemption.
-- **Merge-gate: all nine conditions passed.** Comment `7570888832`/gate summary
-  posted (condition table). CI: `gh pr checks 171` -> "no checks reported";
+- **Merge-gate: all nine conditions passed.** APOLLO `VERIFIED` is comment
+  `7570888832`; the nine-condition gate summary table is comment `7570924364`.
+  CI: `gh pr checks 171` -> "no checks reported";
   `.github/workflows/backend-ci.yml` is path-filtered to `backend/**` + itself,
   so a `scripts/**`+docs change correctly triggers no run - exemption recorded
   on the PR body and in comment `7570749588`. `mergeable: MERGEABLE`,
@@ -69,7 +71,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   `b238625` (`--match-head-commit`). Merge commit
   `aab503ba9d470078e59137cce3d78deb37016bfd`. Head branch auto-deleted
   (`delete_branch_on_merge`). Post-merge check-runs on new `main` head: **0**
-  (expected, path filter). Post-merge comment `7570910187`.
+  (expected, path filter). Post-merge comment `7570941557`.
 - **Issue #157 closed** with an evidence comment citing the merge and both
   verdicts.
 - **Issue #211 now moot for #171** (clean `VERIFIED`; the `VERIFIED_WITH_GAPS`
@@ -254,7 +256,7 @@ separate from the implementer's.
 
 ---
 
-## Current checkpoint (U57 — 2026-12-10T00:50Z)
+## Checkpoint (U57 — 2026-12-10T00:50Z; header timestamp is a later revision)
 
 > **Writer note.** Additive. Records the U57 run: the remediation of PR #171
 > (#157) against APOLLO's two code gaps, one ZEUS adjudication of the remaining

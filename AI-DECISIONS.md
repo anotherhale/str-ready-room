@@ -1570,8 +1570,9 @@ appended as decisions are made. Each entry is tagged with its category:
     no role widens the scope predicate. Option (a) is rejected because it would let an administrator
     act on content it cannot read, contradicting ADR-006 §4 and the `AGENTS.md` scope invariant. Option
     (c) is rejected because an unspecified entry point is exactly what the r12 THEMIS LOW found.
-  - **10c:** option (b). The obligation is "before ADR-007 §1's series `scope`/`team_id` fields are
-    implemented, this derivation must be changed here to read them". Option (a) gates nothing.
+  - **10c:** option (b). The obligation is "the change that implements ADR-007 §1's series
+    `scope`/`team_id` fields must change this derivation to read them in that same change" (wording
+    corrected in r15, THEMIS LOW-1). Option (a) gates nothing.
   - **10d:** option (b). The enum has three values (`task`, `aggregate`, `owner`), and `aggregate` is
     qualified by its fixed scope; `event` is "outside the first-release enum" in both places.
 - **Evidence examined:** the r12 THEMIS report (`REJECT`, SHA `1c6650d...`, posted on PR #226), the r13
@@ -1583,8 +1584,147 @@ appended as decisions are made. Each entry is tagged with its category:
   contract and closes the decision-record gap the r12 review identified.
 - **Conditions, limits, and follow-up:** this decision authorizes no merge and does not accept ADR-010.
   Acceptance remains owner-reserved on issue #12. The cancel predicate is stated for the `owner`-scoped
-  class only; no other class gains a new denial path.
+  class only; no other class gains a new denial path. (`D-051` §11a later widens this to the per-class
+  predicate §11 already defines; that adds no denial code and no authorization path.)
 - **Authority classification:** within delegated authority — interpreting accepted ADRs (ADR-005 §2,
-  ADR-006 §4/§8, ADR-008) and correcting the ADR's own text. It creates no new architecture.
+  ADR-006 §4/§8) and the Proposed ADR-008 §7 approval binding this ADR depends on, plus correcting the
+  ADR's own text. It creates no new architecture. (Corrected in r15: ADR-008 is Proposed, not
+  accepted — r15 APOLLO F2 / THEMIS LOW-6.)
+- **ID hygiene:** `D-050` follows `D-049`; all of `D-045`-`D-050` are introduced by PR #226.
 - **ATHENA next action:** push r14 on PR #226 and obtain fresh independent APOLLO and THEMIS review of
+  the new head before any merge decision.
+
+## D-051 — ADR-010 r15: cancel reachability for every class, owner-not-`ACTIVE` lifecycle, and creation-time task visibility
+
+- **Decision IDs:** `ZEUS-2026-12-10-11` (`11a`-`11f`)
+- **Timestamp:** 2026-12-10 (UTC)
+- **Question / task:** PR #226, ADR-010 (`Proposed`), head `10e6e395d66c91b8a6856bedbeda42322498a818`
+  (r14). The r14 APOLLO verification returned `VERIFIED_WITH_GAPS` (twelve findings, all LOW or NIT) and
+  the r14 THEMIS review returned `APPROVE_WITH_NOTES` (eight LOWs, four NITs, no blocking condition).
+  Both independently found the same two record defects (the stale `## Validation` range and `D-050`
+  calling the Proposed ADR-008 "accepted"), and THEMIS raised three design questions the ADR left
+  unstated: what happens to an `owner`-scoped run whose owner leaves `ACTIVE`; whether the terminal
+  no-op or the scope predicate wins; and whether a task reference is checked under the caller's
+  visibility at creation. Question: what is the correct text, and which of these is a wording
+  correction rather than a new architecture decision?
+- **Options considered:**
+  - **11a (cancel predicate scope):** (a) state the reachability predicate for the `owner`-scoped class
+    only, as `D-050` did; (b) apply the per-class predicate §11 already defines for a read of that
+    class, so every class behaves the same way.
+  - **11b (terminal no-op versus predicate):** (a) leave the no-op unconditional; (b) state that the
+    predicate is evaluated first, so an unreachable terminal run returns `403`/`404` and the `200`
+    never confirms existence.
+  - **11c (owner no longer `ACTIVE`):** (a) add a metadata-only `squadron_admin` cancel; (b) document
+    the fail-closed lifecycle and rely on the §8 sweeps as the terminal actors, recording an admin
+    path as open question W9.
+  - **11d (task reference at creation):** (a) leave the `422` unqualified; (b) resolve the reference
+    under the caller's ADR-006 §8 visibility so invisible and nonexistent are the same `422`.
+  - **11e (per-step bound):** (a) leave the deadline guarantee contingent on a well-behaved step;
+    (b) state that each step runs under a timeout bounded by the remaining `deadline_at`.
+  - **11f (record and wording corrections):** (a) leave them; (b) correct the `## Validation` range,
+    the `D-050` authority parenthetical and `ID hygiene` bullet, the §2.1 obligation wording, the §3
+    attempts-exhausted row, and the §12 list row.
+- **Decision:**
+  - **11a:** option (b). §11 already defines one predicate per class, and §7/§11 already state that a
+    role decides *whether* and the predicate decides *which rows*. Stating it once for the owner-scoped
+    class invited the reading that a `team` or task-bound run could be cancelled by an administrator
+    that cannot read it. This supersedes `D-050`'s condition that the cancel predicate is stated for
+    the `owner`-scoped class only. It adds no new denial code and no new authorization path.
+  - **11b:** option (b). Both outcomes cannot be true for the same input. Predicate-first is the only
+    ordering consistent with §11's "the `403` is returned only for a row the scoped read actually
+    returned" and with the "never confirm existence" discipline.
+  - **11c:** option (b). The run is unreachable by design once its owner leaves `ACTIVE`; a role must
+    never widen the predicate (ADR-006 §4, `AGENTS.md`). It is not a stuck run — every non-terminal
+    state still exits without a human actor — and the membership transition already raises the
+    `reassignment_required` attention item. A metadata-only admin cancel would be a new authorization
+    path, which is an owner decision, so it is recorded as W9 rather than assumed.
+  - **11d:** option (b). The ADR's own rule is that a `422` must not become an existence oracle across
+    a scope boundary; resolving the reference under the caller's visibility makes invisible and
+    nonexistent indistinguishable without widening any read.
+  - **11e:** option (b). The §8 heartbeat keeps `updated_at` fresh, so the lease cannot rescue a hung
+    step; without a per-step bound the "every non-terminal state has an exit" guarantee would depend
+    on the step behaving.
+  - **11f:** option (b). These are factual self-inconsistencies inside the document and its record,
+    not design choices.
+- **Evidence examined:** the r14 APOLLO report (`VERIFIED_WITH_GAPS`, SHA `10e6e39...`, posted on PR
+  #226), the r14 THEMIS report (`APPROVE_WITH_NOTES`, SHA `10e6e39...`), the ADR at r14, `AI-DECISIONS.md`
+  `D-045`-`D-050`, ADR-005 §2, ADR-006 §4/§8, ADR-007 §1 (Accepted), ADR-008 (Proposed, PR #217), and
+  the `AGENTS.md` membership and authorization invariants.
+- **Rationale:** two independent assurance runs converged on the same record defects, and THEMIS
+  identified three places where a reader must guess an ordering or a lifecycle the ADR's own
+  principles already imply. Each fix states the implication; none changes the closed `error_code`
+  enum, a transition, or a denial code.
+- **Conditions, limits, and follow-up:** this decision authorizes no merge and does not accept ADR-010.
+  Acceptance remains owner-reserved on issue #12. W9 (metadata-only admin cancel for an `owner`-scoped
+  run whose owner is not `ACTIVE`) and the `docs/adr/README.md` / ADR-010 label mismatch for ADR-008
+  (r13 O1 / r14 THEMIS NIT-2) remain open for the owner. The per-step timeout is a design obligation on
+  the implementer, not a new mechanism.
+- **Authority classification:** within delegated authority — interpreting accepted ADRs (ADR-005 §2,
+  ADR-006 §4/§8, ADR-007 §1), the Proposed ADR-008 §7 binding, and the `AGENTS.md` membership
+  invariants, and correcting the ADR's own text. It creates no new architecture and no new
+  authorization path; W9 is explicitly left to the owner.
+- **ID hygiene:** `D-051` follows `D-050`; all of `D-045`-`D-051` are introduced by PR #226.
+- **ATHENA next action:** push r15 on PR #226 and obtain fresh independent APOLLO and THEMIS review of
+  the new head before any merge decision.
+
+## D-052 — ADR-010 r16: cancel evaluation order and denial code, idempotency key scope, and reference posture
+
+- **Decision IDs:** `ZEUS-2026-12-10-12` (`12a`-`12e`)
+- **Timestamp:** 2026-12-10 (UTC)
+- **Question / task:** PR #226, ADR-010 (`Proposed`), head
+  `d54f53495ebb1a4a4e0d6eff7d5827c2e15ffd1d` (r15). The r15 THEMIS review returned `REJECT` with three
+  MEDIUMs it treats as required changes: §7 gave every unreachable class the personal-scope denial
+  code; §7 stated the scope predicate before the role check, reversing ADR-004 §4; and §5's
+  idempotency uniqueness omitted `workflow_type`, so a cross-type key reuse could return the wrong
+  run. The r15 APOLLO verification returned `VERIFIED_WITH_GAPS`, its only acceptance-criterion
+  failure being the PR body's `action_type` row, plus LOW notes on the two reference postures and the
+  per-step exit. Question: which of these are wording corrections inside existing accepted rules, and
+  which would need owner authority?
+- **Options considered:**
+  - **12a (denial code per class):** (a) keep the generic `forbidden_ownership`; (b) name the class's
+    own stable code, `forbidden_ownership` for the `owner`-scoped row and `forbidden_scope` for a
+    `team`-scope or task-bound row.
+  - **12b (evaluation order):** (a) predicate before the role check, as r15 read; (b) ADR-004 §4's
+    fixed order — `ACTIVE` membership, then `workflows:manage`, then the per-class predicate, then
+    the terminal no-op.
+  - **12c (idempotency scope):** (a) `(squadron_id, owner_id, idempotency_key)`; (b) add
+    `workflow_type`, and match `workflow_version` too, with a different type stated as `409`.
+  - **12d (reference posture):** (a) leave the `422`-versus-`403` divergence unexplained; (b) state
+    that a task reference is a scope selector validated at `422` (not a denial code) and an
+    `owner`-scoped `source_id` is the subject of the run and is denied with the scope code, and state
+    that creation authority does not imply readership of a team-scope run.
+  - **12e (per-step exit):** (a) leave `step_failed` or `deadline_exceeded` ambiguous; (b) name which
+    exit applies and note the timeout is derived from the remaining `deadline_at`.
+- **Decision:**
+  - **12a:** option (b). ADR-004 §4 and ADR-006 §4 already assign `forbidden_scope` to a non-reaching
+    scope and reserve `forbidden_ownership` for personal scope; a generic code in §7 contradicted
+    §11's own class-specific bullet and §12's stable set. This adds no code and no path.
+  - **12b:** option (b). The invariant is ordered and short-circuiting; putting the predicate first
+    would let a caller without `workflows:manage` distinguish reachable from nonexistent rows before
+    the permission gate. Predicate-before-*no-op* is preserved; predicate-before-*permission* is
+    rejected.
+  - **12c:** option (b). Two catalog types share an input shape, so key plus digest is not a
+    sufficient identity for a replay; a different type under the same key is a different creation
+    request and is `409`, exactly like a different digest.
+  - **12d:** option (b). Both postures are correct for their own reference kind; the ADR's defect was
+    leaving the difference unstated, which invited an implementer to unify them in either direction.
+  - **12e:** option (b). A guarantee that names two exits without saying which one applies is not
+    checkable.
+- **Evidence examined:** the r15 THEMIS report (`REJECT`, SHA `d54f534...`, posted on PR #226), the r15
+  APOLLO report (`VERIFIED_WITH_GAPS`, same SHA), the ADR at r15, `AI-DECISIONS.md` `D-045`-`D-051`,
+  ADR-004 §4, ADR-005 §2, ADR-006 §4/§8, and the `AGENTS.md` ordered-authorization invariant.
+- **Rationale:** each of the three MEDIUMs is a contradiction between the r15 text and a rule the ADR
+  already cites; the fixes restate the cited rule and change no enum, transition, or denial code.
+  The idempotency change narrows a uniqueness key inside one type's own rows, which is a correctness
+  fix, not a new authorization.
+- **Conditions, limits, and follow-up:** this decision authorizes no merge and does not accept ADR-010.
+  Acceptance remains owner-reserved on issue #12. W9 (metadata-only admin cancel) and the
+  `docs/adr/README.md` / ADR-010 label mismatch for ADR-008 remain open for the owner. The PR body
+  correction (removing the `action_type` claim and the stale r14 head) is a narrative fix, recorded
+  here so the body and the diff stay honest.
+- **Authority classification:** within delegated authority — reconciling the ADR with accepted ADR-004
+  §4, ADR-005 §2, and ADR-006 §4/§8, and correcting the ADR's own text. It creates no new
+  architecture and no new authorization path.
+- **ID hygiene:** `D-052` follows `D-051`; all of `D-045`-`D-052` are introduced by PR #226.
+- **ATHENA next action:** push r16 on PR #226 and obtain fresh independent APOLLO and THEMIS review of
   the new head before any merge decision.

@@ -40,7 +40,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   (U74 checkpoint), merged 2026-12-10T11:07:49Z at head `435765acde7160eef96053946a9fa2379dc109de`.
 - **PR #225 is MERGED.** The "PR #225 merge gate" carried as pending by the prior session's
   context is closed. Live state wins over that stale item: nothing about #225 remains actionable.
-- **Open PRs (9):** #226 (this run's ADR-010, `MERGEABLE` pending review), #219, #217, #216
+- **Open PRs (9, excluding this one):** #226 (this run's ADR-010, `MERGEABLE`; THEMIS
+  `APPROVE_WITH_NOTES` with open findings, APOLLO absent), #219, #217, #216
   (CONFLICTING), #215, #206, #200 (CONFLICTING), #184 (CONFLICTING), #181 (CONFLICTING).
 - **Issue #12:** OPEN, labels `wingman`, `ready`, `architecture`, `P1-high`. No open duplicate PR;
   the earlier draft **#147 is CLOSED**.
@@ -63,20 +64,21 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   and `workflows:manage`. Requirement mapping for R-WF-01..04 and R-ARCH-06 is included.
 - Updated `docs/adr/README.md` index row (Proposed — awaiting owner acceptance, #12).
 - Authority claims checked against the code at `9557cd1`: `workflows:read`, `workflows:manage`,
-  `approvals:decide` exist in `domain/authorization/permissions.py`; `WORKFLOWS_MANAGE` is in
-  `_ADMIN_ONLY` in `domain/authorization/policies.py`.
+  `approvals:decide` exist in `backend/app/domain/authorization/permissions.py`; `WORKFLOWS_MANAGE`
+  is in `_ADMIN_ONLY` in `backend/app/domain/authorization/policies.py`.
 - **PR #226** opened: `athena/adr-010-workflow-persistence` → `main`, head
   `31387b1acce0dc929a0d5aa477869acfa563ef0a`, commit `31387b1`, diff two files (`+410`/−1).
-  Coordination state recorded on the PR at comment `7584710897`. Verified `MERGEABLE`/`CLEAN`,
-  not a draft.
+  Coordination state recorded on the PR at comment `7584710897`. At that snapshot it was
+  `MERGEABLE`/`CLEAN`, not a draft.
 - **Owner decision brief posted on issue #12** at comment `7584739375`: options A (accept),
   B (accept with named changes), C (defer), D (reject/redirect), with the two design points that
   deserve scrutiny — persisted `waiting_approval` excluded from recovery with no wait timeout, and
   no first-release catalog type setting `approval_required`.
-- **This checkpoint** ships as **PR #227** (`athena/checkpoint-u75`), `MERGEABLE`/`CLEAN`,
-  `docs/ATHENA-CHECKPOINT.md` only, additive block plus three resume-pointer edits. The exact line
-  count is deliberately omitted: a self-referential size figure goes stale on the commit that fixes
-  it, which is the defect both independent reviewers found on the previous revision.
+- **This checkpoint** ships as **PR #227** (`athena/checkpoint-u75`), `docs/ATHENA-CHECKPOINT.md`
+  only, additive block plus three resume-pointer edits. The exact line count is deliberately
+  omitted: a self-referential size figure goes stale on the commit that fixes it, which is the
+  defect both independent reviewers found on the previous revision. Mergeability is likewise not
+  asserted here — read it live.
 
 ### Decisions
 
@@ -84,21 +86,35 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   safe action; it is open, `ready`, dependency-free, and had no competing branch or PR. No ZEUS
   adjudication was needed: the ADR documents a technical design inside an existing approved
   direction and raised no disagreement between specialists.
-- **No merge was attempted.** Two of the nine gate conditions are unsatisfied by construction:
-  independent APOLLO/THEMIS evidence does not exist for `31387b1`, and ADR acceptance is an
-  owner-reserved decision. A `Proposed` ADR is not merged as accepted by ATHENA.
+- **No merge was attempted.** Three of the nine gate conditions are unsatisfied: APOLLO
+  verification does not exist for `31387b1`, THEMIS returned `APPROVE_WITH_NOTES` with findings
+  still open, and ADR acceptance is an owner-reserved decision. A `Proposed` ADR is not merged as
+  accepted by ATHENA.
 
 ### Review status for PR #226
 
-**No independent verdict exists for head `31387b1`.** The local agent server
-(`http://localhost:8001`) was unreachable in this run, so no distinct-context APOLLO or THEMIS
-session could be started. No verdict is asserted, paraphrased, or implied. Per the merge gate this
-PR fails closed until fresh exact-SHA evidence exists.
+Read again at **2026-12-10T12:20Z UTC**, after this block's state snapshot:
+
+- **THEMIS: `APPROVE_WITH_NOTES`** bound to `31387b1acce0dc929a0d5aa477869acfa563ef0a`, posted on
+  PR #226 as comment `7585420282` at 2026-12-10T12:07:49Z. Three MEDIUM and four LOW findings.
+- **APOLLO: absent.** No independent verification exists for any #226 head.
+
+THEMIS's MEDIUM findings are design gaps in the ADR, not formatting: a `queued` run past its
+deadline has no legal transition and is never recovered; the execution principal for a
+background/scheduled run is unspecified (the safety hinge for "can a model-driven step gain
+authority"); and R-WF-02's "proposed actions"/"outputs" are not durably inspectable when only an
+`output_digest` is stored. Per gate condition 5, `APPROVE_WITH_NOTES` is not acceptance while any
+finding remains, so **#226 fails closed**.
+
+This subsection is a snapshot, not a standing claim. Re-derive it from live GitHub before acting;
+a verdict is valid only for the head SHA it names, and any commit invalidates it.
 
 ### Blockers and risks
 
-- **#226 needs independent review.** Obtain THEMIS review and APOLLO verification bound to the
-  current head, then re-check the gate. If the head changes, both are invalidated.
+- **#226 needs APOLLO verification.** None exists for any head. THEMIS reviewed `31387b1` with
+  `APPROVE_WITH_NOTES`; its three MEDIUM findings must be remediated first, and remediation changes
+  the head, which invalidates that verdict — so APOLLO verification and a THEMIS re-review both
+  follow the fix, not precede it.
 - **#226 needs owner acceptance of ADR-010.** Until the owner accepts (or redirects) the ADR, the
   document stays `Proposed` and P5-03/P5-10 remain undispatched.
 - Unchanged from U74: **#219** awaits owner authorization for the enforcement wiring (APOLLO
@@ -112,22 +128,25 @@ PR fails closed until fresh exact-SHA evidence exists.
 
 ### Next eligible backlog
 
-- #12 ADR-010 — **PR #226 open, awaiting independent review and owner acceptance.**
+- #12 ADR-010 — **PR #226 open: THEMIS `APPROVE_WITH_NOTES` at `31387b1` (comment `7585420282`),
+  APOLLO absent, ADR acceptance owner-reserved.**
 - #13 ADR-011 — owner-directed, unblocked, no PR. Not dispatched; #12 was the recorded priority.
 - #10 ADR-008 — tracked in open PR #217, `Proposed`; acceptance is an owner decision.
 
 ### Exact next safe action
 
-1. Obtain independent THEMIS and APOLLO evidence for PR #226 at
-   `31387b1acce0dc929a0d5aa477869acfa563ef0a` in a session with a working agent server. Post both
-   reports on the PR with the full SHA.
-2. Escalate ADR-010 acceptance to the owner on issue #12 with the decision brief (accept, revise,
+1. Adjudicate and remediate THEMIS's three MEDIUM findings on PR #226 — the `queued`-past-deadline
+   transition, the background-run execution principal, and R-WF-02 output inspectability. The
+   principal question is the one that needs a recorded decision rather than an edit: it must be
+   resolved without deriving authority from run data and without executing as the initiator's
+   permissions, per ADR-004 and the model-untrusted invariant.
+2. After the fix lands, obtain APOLLO verification and a fresh THEMIS review bound to the new head,
+   then re-check all nine gate conditions.
+3. Escalate ADR-010 acceptance to the owner on issue #12 with the decision brief (accept, revise,
    or defer), naming the two design points that deserve scrutiny: persisted `waiting_approval`
    excluded from recovery, and no first-release type setting `approval_required`.
-3. Do not merge #226 before both conditions clear. If review requires a head change, re-obtain both
-   verdicts.
-4. After #226 resolves, the next dispatchable item is **#13 (ADR-011)**, which carries no `ready`
-   label — confirm with the owner before dispatching.
+4. Do not merge #226 before the gate clears. After #226 resolves, the next dispatchable item is
+   **#13 (ADR-011)**, which carries no `ready` label — confirm with the owner before dispatching.
 
 ## Current checkpoint (U74)
 

@@ -7,9 +7,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 1. Read this checkpoint completely. The **U94 block (topmost) is current**; every
    block below it is history. U93 normalised 56 older block headings to `## Checkpoint history (...)`
-   and U94 the remaining five; before U93, 50 blocks read `## Current checkpoint` (49 superseded
-   blocks plus U92) and 5 more read `## Previous checkpoint`. That was the literal defect APOLLO
-   recorded as GAP-1. The
+   and U94 the remaining five. Before U93, 50 blocks read `## Current checkpoint` (49 superseded blocks
+   plus U92) and six carried other checkpoint-form titles such as `## Checkpoint U84 (...)`; 50 + 6 = 56,
+   which is why U93 renamed 56 and the five `## Previous checkpoint` blocks fell to U94. The
+   `## Current checkpoint` multiplicity was the literal defect APOLLO recorded as GAP-1. The
    U93, U92, U91, U90, U89, U88, U87, U84, U83, U82, U81, U80 and U79 blocks are carried on the
    open checkpoint PR #233 (`athena/checkpoint-u82`); PR #231 and PR #232 are closed as
    superseded, their blocks copied here. **No U85 or U86 block was ever committed** - those two
@@ -40,12 +41,11 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## Current checkpoint (U94 — closes APOLLO's two count/completeness defects and THEMIS's two notes; the only current block)
 
-> **Writer note.** Additive. It also makes six corrections to earlier text: five inside the U93 block —
-> its GAP-1 row, its NIT-1 bullet, its `## Validation` heading-count line, its writer note, and its
-> `Automation run` line — and one outside it, the "How to resume" step-1 heading count. Four carry a
-> "(corrected by U94)" marker; the GAP-1 row says "renamed by U94" and the `Automation run` line carries
-> no marker, by design, since it is a factual substitution rather than a correction note. Records run U94.
-> At the U93 head `225ae75` the two
+> **Writer note.** Additive, plus corrections to earlier text. Inside the U93 block: its GAP-1 row, its
+> NIT-1 bullet, its `## Validation` heading-count line, its writer note, and its `Automation run` line.
+> Outside it: the "How to resume" step-1 heading count. Some of these carry a "(corrected by U94)" marker
+> and some say "renamed by U94" or carry no marker, so this note does not tally markers — the markers are
+> visible in place. Records run U94. At the U93 head `225ae75` the two
 > independent reviewers both named the same narrow defect — the record mis-reported its own heading
 > counts and over-claimed that it had normalised *every* older block heading. U94 fixes exactly those,
 > renames the five missed blocks, and states no claim it has not measured. No code, schema, CI, workflow,
@@ -114,7 +114,16 @@ revision of the U94 block; the findings are not re-argued.
 | State read said 20:12Z; the carrying commit is 20:10Z | LOW | State read is 19:57Z, with the commit time cited in Validation |
 | Run identifier unverifiable as a GitHub artifact | NIT | stated as the workspace id, with where it is and is not verifiable |
 
-No code, schema, CI, workflow, gate, or authority changed, and no measured number in this block changed.
+A second narrow review of the revised head `2311d2b` returned APOLLO `VERIFIED_WITH_GAPS` (`7599545358`)
+and THEMIS `APPROVE_WITH_NOTES` (`7599593261`), both at that SHA. Both named one remaining false
+self-description — a claim about how many "(corrected by U94)" markers the note contained — and THEMIS
+added wording notes (a paraphrase inside quotation marks, a "three corrections" count, an unexplained 56,
+and U93's "three declared corrections" not counting the annotation it added to the U92 writer note). This
+revision removes the marker tally entirely, quotes APOLLO verbatim, drops the "three corrections" count,
+explains the 56, and leaves U93's own count as it was written. The lesson is applied structurally: this
+block no longer asserts any count of its own edits.
+
+No code, schema, CI, workflow, gate, or authority changed, and no measured heading count changed.
 
 ### Merge gate — PR #233 at `225ae75` (for the record)
 
@@ -174,7 +183,8 @@ faster by one than by the owner decision already pending on issue #12.
   #211 (PR #171).
 - **Risk (process, not code):** this is the fifth review cycle on PR #233. At `225ae75` both reviewers
   said the remaining defects were trivial and that a further full cycle was not warranted; APOLLO said
-  "correct the two counts ... and merge". The gate still requires an APOLLO `VERIFIED` and a THEMIS
+  "Fix the two numbers and either rename the five headings or narrow the two claims, then merge." The
+  gate still requires an APOLLO `VERIFIED` and a THEMIS
   `APPROVE`/`APPROVE_WITH_NOTES` **bound to the new head**, so U94 obtains a narrow re-verification
   rather than a full cycle. If that re-verification returns another self-description defect, escalate
   to the owner under the three-cycle rule instead of iterating again.
@@ -214,8 +224,8 @@ artifact records it. The scheduled slot is 2026-12-10T19:00Z.
 
 1. Do not push ADR-010 r18 and do not merge PR #226 until the owner answers the issue #12 brief.
 2. Obtain a narrow, independent re-verification and re-review of the U94 head on PR #233: confirm the
-   three corrections and the heading counts, and nothing else. Merge only if all nine conditions hold
-   for that exact SHA.
+   corrections listed above and the heading counts, and nothing else. Merge only if all nine conditions
+   hold for that exact SHA.
 3. If the re-verification names a further self-description defect, stop iterating and escalate to the
    owner under the three-cycle rule with the evidence trail (`8f779d4`, `6fedf98`, `e639c7c`,
    `225ae75`).

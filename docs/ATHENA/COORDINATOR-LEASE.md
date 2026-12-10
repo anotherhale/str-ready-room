@@ -52,26 +52,44 @@ python3 -m athena.lease status
 the path). The token comes from `GITHUB_TOKEN`/`GH_TOKEN`; the repo defaults to
 `anotherhale/str-ready-room` (override with `--repo` / `$READY_ROOM_REPO`).
 
+`--run-id` must be **unique per context** (a conversation UUID plus a nonce). Two
+contexts that share a run id both believe they hold the lease, so never reuse one.
+Renew as a heartbeat well inside the TTL (e.g. every ~10 minutes): `renew`
+**refuses an expired lease**, so an overrunning run must `recover` (with an
+inspection) rather than silently extend a lease another run is entitled to take.
+The `refs/athena/` namespace is append-only and must never be deleted — epoch
+monotonicity depends on prior claim refs persisting.
+
 ## Required safeguards (all covered by `scripts/athena/tests/test_lease.py`)
 
 1. **Exclusive acquisition.** Two contenders create the same `claims/e<K>`; the
    create-only ref means exactly one wins. The loser gets `HELD_BY_OTHER`.
-2. **Renewal.** `renew` extends the expiry and records activity.
+2. **Renewal.** `renew` extends the expiry and records activity, then re-reads the
+   epoch and raises `LeaseSuperseded` if a newer epoch (or a recovery intent for
+   the next epoch) now exists — a holder superseded mid-renewal is never told it
+   still owns the lease.
 3. **Expiry.** A lease past its expiry is reported `HELD_EXPIRED`; it is **not**
-   automatically free.
+   automatically free. Expiry is sticky for the holder: `renew` refuses an
+   expired lease, so an overrunning run must `recover`.
 4. **Stale-holder fencing.** A superseded holder cannot `renew` or `release`; the
    run-id/epoch check raises `LeaseSuperseded` / `NotLeaseOwner`, so a stale
    holder can never overwrite a newer holder's state.
-5. **Release.** `release` creates one release event; it is idempotent, and the
-   next acquire takes the next epoch.
+5. **Release.** `release` creates one release event; it is idempotent for the run
+   that owns the current epoch, and the next acquire takes the next epoch. A
+   superseded holder's release raises `NotLeaseOwner` instead of silently
+   no-opping, and the CLI reports the epoch released and whether it is current.
 6. **Crash recovery.** `recover` takes over only an *expired* lease, records
    provenance (`recovered_from`, `inspection`), and is compare-and-swap: two
    contenders create the same `e<K+1>` and only one wins (`RECOVERY_LOST` for the
-   other).
+   other). An empty `inspection` is refused, and expiry is re-validated
+   immediately before the `e<K+1>` create, so a holder that renews during the
+   window is not preempted.
 7. **Cross-context contention.** The lease is shared through the repository, so
    independent agent-server contexts contend on the same refs.
 8. **Fail closed.** A missing renewal only shortens the visible expiry; it never
-   makes a held lease look free.
+   makes a held lease look free. Store read/create failures propagate as
+   `StoreError` rather than being read as "free"; `recover` confirms its create
+   by reading the new epoch back, like `acquire`.
 
 ## What is deliberately not in this change
 

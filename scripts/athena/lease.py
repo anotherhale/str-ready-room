@@ -24,13 +24,27 @@ Consequences pinned by tests:
 * Two contenders for the same ``e<K>`` name race on one create; exactly one wins.
 * The epoch is the fencing token. A superseded holder's ``renew``/``release`` is
   refused because it no longer owns the current epoch, so a stale holder can
-  never overwrite a newer holder's state.
+  never overwrite a newer holder's state. ``renew`` re-reads the epoch *after*
+  its append and raises ``LeaseSuperseded`` if a newer epoch (or a recovery
+  intent for the next epoch) now exists, so a holder superseded mid-renewal is
+  never told it still owns the lease.
+* Expiry is sticky for the holder: ``renew`` refuses an expired lease, so an
+  overrunning run must ``recover`` (with an inspection) instead of silently
+  extending a lease another run is entitled to take over.
 * An expired lease is *not* automatically free; ``acquire`` reports
   ``HELD_EXPIRED`` and recovery must be an explicit ``recover`` after inspection.
+  ``recover`` refuses an empty inspection and re-validates expiry immediately
+  before the ``e<K+1>`` create, so a holder that renews during the window is not
+  preempted.
 * Recovery is compare-and-swap: two contenders create the *same* ``e<K+1>`` and
   only one succeeds.
 * Partial failures fail closed: a missing renewal only shortens the visible
   expiry; it never makes a held lease look free.
+
+``run_id`` must be unique per context (a conversation UUID plus a nonce): two
+contexts sharing a ``run_id`` would both treat themselves as the holder. The
+``refs/athena/`` namespace is append-only and must never be deleted — epoch
+monotonicity depends on prior claim refs persisting.
 """
 
 from __future__ import annotations
@@ -290,7 +304,7 @@ class CoordinatorLease:
         now = self._clock()
         state = self._state()
         if state.holder is not None:
-            if state.holder.run_id == self.run_id:
+            if state.holder.run_id == self.run_id and not state.expired(now):
                 return LeaseResult(LeaseOutcome.ALREADY_HELD, state, "already held by this run")
             if state.expired(now):
                 return LeaseResult(
@@ -338,14 +352,48 @@ class CoordinatorLease:
             )
         return LeaseResult(LeaseOutcome.HELD_BY_OTHER, state, state.describe(now))
 
-    def _confirm(self, epoch: int) -> LeaseResult:
+    def _confirm(self, epoch: int, detail: str | None = None) -> LeaseResult:
         payload = self._store.read(f"{CLAIM_PREFIX}e{epoch}")
         held = LeaseRecord.from_payload(payload) if payload else None
         if held is None or held.run_id != self.run_id or held.epoch != epoch:
             raise StoreError(f"lease epoch {epoch} was not confirmed for {self.run_id}")
-        return LeaseResult(LeaseOutcome.ACQUIRED, self._state(), f"lease acquired and verified at epoch {epoch}")
+        return LeaseResult(
+            LeaseOutcome.ACQUIRED,
+            self._state(),
+            detail or f"lease acquired and verified at epoch {epoch}",
+        )
+
+    def _still_holder(self, state: LeaseState, epoch: int) -> bool:
+        """Whether this run still owns ``epoch`` with no recovery in progress."""
+        return (
+            state.holder is not None
+            and state.holder.run_id == self.run_id
+            and state.epoch == epoch
+            and not state.recovery_intents
+        )
+
+    @staticmethod
+    def _still_recoverable(state: LeaseState, previous: LeaseRecord, now: datetime) -> bool:
+        """Whether ``previous`` is still the sole, expired holder of the current epoch."""
+        return (
+            state.holder is not None
+            and state.holder.run_id == previous.run_id
+            and state.holder.epoch == previous.epoch
+            and state.epoch == previous.epoch
+            and state.expired(now)
+        )
 
     def renew(self, *, activity: str | None = None) -> Renewal:
+        """Append a renewal for the current epoch, then re-confirm ownership.
+
+        Fails closed: after the append the epoch is re-read, and if a newer epoch
+        now exists (this run was superseded mid-renewal) or a recovery intent
+        targets the next epoch, ``LeaseSuperseded`` is raised. A holder whose own
+        lease has already expired must ``recover`` with an inspection rather than
+        renew, so expiry is sticky and a stalled run cannot silently extend a
+        lease that another run is entitled to recover.
+        """
+        now = self._clock()
         state = self._state()
         if state.holder is None:
             raise LeaseLost("no active lease; stop modifying shared state and checkpoint")
@@ -354,7 +402,11 @@ class CoordinatorLease:
                 f"lease is held by {state.holder.run_id} at epoch {state.epoch}; this run's epoch was "
                 "superseded - stop modifying shared state"
             )
-        now = self._clock()
+        if state.expired(now):
+            raise LeaseLost(
+                f"lease epoch {state.epoch} expired at {state.expires_at}; run `recover` with an "
+                "inspection to continue - renew does not extend an expired lease"
+            )
         prefix = f"{RENEWAL_PREFIX}e{state.epoch}/"
         existing = self._store.list_names(prefix)
         for attempt in range(MAX_APPEND_ATTEMPTS):
@@ -369,9 +421,17 @@ class CoordinatorLease:
             )
             try:
                 self._store.create(f"{prefix}{self.run_id}-{seq}", candidate.to_payload())
-                return candidate
             except RefExists:
                 existing = self._store.list_names(prefix)
+                continue
+            confirmed = self._state()
+            if not self._still_holder(confirmed, state.epoch):
+                holder = confirmed.holder.run_id if confirmed.holder else "a newer epoch"
+                raise LeaseSuperseded(
+                    f"renewal at epoch {state.epoch} was superseded by {holder} at epoch "
+                    f"{confirmed.epoch}; stop modifying shared state"
+                )
+            return candidate
         raise StoreError(f"could not append a renewal at epoch {state.epoch} after {MAX_APPEND_ATTEMPTS} attempts")
 
     def release(self, *, activity: str = "") -> LeaseState:
@@ -385,7 +445,13 @@ class CoordinatorLease:
         state = self._state()
         if state.holder is None:
             if state.released_at is not None:
-                return state  # idempotent
+                last = state.last_claim
+                if last is not None and last.run_id == self.run_id:
+                    return state  # idempotent: this run already released the current epoch
+                raise NotLeaseOwner(
+                    f"epoch {state.epoch} was released by "
+                    f"{last.run_id if last else 'another run'}; {self.run_id} may not act on it"
+                )
             raise LeaseLost("no active lease; nothing to release")
         if state.holder.run_id != self.run_id:
             raise NotLeaseOwner(
@@ -410,9 +476,11 @@ class CoordinatorLease:
         """Take over an expired lease by creating the next epoch (compare-and-swap).
 
         Only an *expired* lease may be recovered, and only after the caller has
-        inspected the previous holder's branch, commits and PR (``inspect`` is
-        recorded as provenance). Two contenders create the same ``e<K+1>`` and
-        exactly one wins.
+        inspected the previous holder's conversation status, branch, commits and
+        PR (``inspect`` records that check as provenance; an empty ``inspect`` is
+        refused). Expiry is re-validated immediately before the ``e{K+1}`` create,
+        so a holder that renews during the recovery window is not preempted. Two
+        contenders create the same ``e{K+1}`` and exactly one wins.
         """
         now = self._clock()
         state = self._state()
@@ -420,15 +488,36 @@ class CoordinatorLease:
             if state.released_at is not None:
                 return self.acquire(activity=activity)
             raise LeaseLost("no active lease to recover")
-        if state.holder.run_id == self.run_id:
+        if state.holder.run_id == self.run_id and not state.expired(now):
             return LeaseResult(LeaseOutcome.ALREADY_HELD, state, "already held by this run")
         if not state.expired(now):
             return LeaseResult(
                 LeaseOutcome.NOT_EXPIRED, state, f"{state.describe(now)}; a live lease is never preempted"
             )
+        if not inspect.strip():
+            raise LeaseError(
+                "recover requires a non-empty inspection note (inspect) recording the liveness check "
+                "of the previous holder"
+            )
         previous = state.holder
         epoch = state.epoch + 1
-        self._record_recovery_intent(epoch, inspect)
+        # Re-validate expiry before claiming: the prior holder may have renewed.
+        fresh = self._state()
+        if not self._still_recoverable(fresh, previous, now):
+            return LeaseResult(
+                LeaseOutcome.NOT_EXPIRED,
+                fresh,
+                f"{fresh.describe(now)}; lease changed before recovery",
+            )
+        intent_ref = self._record_recovery_intent(epoch, inspect)
+        confirm = self._state()
+        if not self._still_recoverable(confirm, previous, now):
+            self._abandon_recovery_intent(intent_ref)
+            return LeaseResult(
+                LeaseOutcome.NOT_EXPIRED,
+                confirm,
+                f"{confirm.describe(now)}; lease changed during recovery",
+            )
         record = LeaseRecord(
             run_id=self.run_id,
             owner=self.owner,
@@ -448,16 +537,17 @@ class CoordinatorLease:
                 self._state(),
                 f"another contender recovered epoch {epoch} first",
             )
-        return LeaseResult(LeaseOutcome.ACQUIRED, self._state(), f"recovered lease at epoch {epoch}")
+        return self._confirm(epoch, f"recovered lease at epoch {epoch}")
 
-    def _record_recovery_intent(self, target_epoch: int, inspect: str) -> None:
+    def _record_recovery_intent(self, target_epoch: int, inspect: str) -> str:
         prefix = f"{RECOVERY_PREFIX}e{target_epoch}/"
         existing = self._store.list_names(prefix)
         for attempt in range(MAX_APPEND_ATTEMPTS):
             seq = len(existing) + 1 + attempt
+            ref = f"{prefix}{self.run_id}-{seq}"
             try:
                 self._store.create(
-                    f"{prefix}{self.run_id}-{seq}",
+                    ref,
                     {
                         "run_id": self.run_id,
                         "target_epoch": target_epoch,
@@ -465,10 +555,17 @@ class CoordinatorLease:
                         "inspection": inspect,
                     },
                 )
-                return
+                return ref
             except RefExists:
                 existing = self._store.list_names(prefix)
         raise StoreError(f"could not record a recovery intent for epoch {target_epoch}")
+
+    def _abandon_recovery_intent(self, ref: str) -> None:
+        """Best-effort removal of this run's own recovery intent after an aborted claim."""
+        try:
+            self._store.delete(ref)
+        except StoreError:
+            pass
 
 
 def _print(value: Any) -> None:
@@ -536,6 +633,7 @@ def main(argv: list[str] | None = None) -> int:
                     "epoch": state.epoch,
                     "released_at": state.released_at,
                     "available": state.available(),
+                    "current": state.released_at is not None,
                 }
             )
             return 0

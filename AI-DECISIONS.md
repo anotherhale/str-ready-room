@@ -785,3 +785,107 @@ appended as decisions are made. Each entry is tagged with its category:
   the new, stronger invariant (exactly the three demo messages after reset), and
   new tests cover the clear being idempotent, provider-outage-safe, and
   arrivals-then-reset returning to baseline.
+
+## D-041 — The type gate covers the test tree, so a drifted test double cannot merge (2026-11-24)
+
+- **Category:** ED
+- **Context:** D-040 added `purge()` to the `MailboxProvider` port and updated
+  the IMAP adapter, but not `tests/doubles.py::InMemoryMailboxProvider`. `main`
+  went red — 35 integration tests error at collection with
+  `TypeError: Can't instantiate abstract class ... with abstract method purge`
+  (issue #137) — while every documented gate stayed green, because the type gate
+  was `mypy app`. The drift *was* a type error; nothing was looking at it. A test
+  double is a second implementation of a port, so it carries exactly the same
+  obligation to satisfy the port, and it is invisible to a gate that only reads
+  the application package.
+- **Decision:** `[tool.mypy]` in `backend/pyproject.toml` sets
+  `files = ["app", "tests"]`. The gate that runs in CI and in every WINGMAN
+  validation step now type-checks the doubles against their ports, and the
+  documented commands (`README.md`, `BUILD_STATUS.md`, `AGENTS.md`) match it. The
+  two pre-existing `[arg-type]` errors that blocked the wider scope — the
+  `make_task`/`make_rule` factories splatting `dict[str, object]` — were fixed by
+  typing the override mapping as `dict[str, Any]`; no assertion changed.
+- **Alternatives:** (a) Leave the gate on `app` and rely on someone running the
+  suite before merge — rejected: that is the failure that produced #137, and
+  `main` has no automatic gate yet (#15 is blocked on token scope). (b) Add a
+  separate `mypy tests` invocation in a hand-written script — rejected: two
+  commands drift, and a plain `mypy` would still tell the truth only about the
+  application. (c) Suppress the factory errors with `# type: ignore` — rejected:
+  the factories are correct, their annotations were not.
+- **Consequences:** The stale-double failure mode is now caught statically and
+  before merge: on unfixed `main` the widened gate reports exactly one error,
+  `Cannot instantiate abstract class "InMemoryMailboxProvider" with abstract
+  attribute "purge"`, and zero once #137 lands. `mypy` now checks 115 source
+  files instead of 84, so test-only typing slack is gone; the suite still runs
+  220 tests and `ruff check app tests` stays clean. Test doubles remain genuine
+  second adapters and must keep up with their ports — the same rule `AGENTS.md`
+  already states for exercising adapters against real protocols.
+
+## D-042 — The quality-gate guard is structural and sweeps leaked probes (2026-12-09)
+
+- **Category:** ED
+- **Context:** The guard that protects D-041
+  (`backend/tests/architecture/test_quality_gate.py`) matched the literal workflow
+  line `- name: Run mypy` and then `stripped.startswith("run:")`. A harmless
+  workflow refactor — renaming the step, switching to `python -m mypy`, or using a
+  YAML block scalar — failed the guard even though the gate was still in force.
+  Separately, the injection probe removes its temp directory in `finally`, but a
+  SIGKILL (OOM or forced stop) bypasses that, leaving a type-erroring
+  `tests/_gate_probe_<uuid>/probe.py` that fails every later bare `mypy` until
+  deleted by hand (issue #180).
+- **Decision:** The guard parses `backend-ci.yml` with `yaml.safe_load` and asserts
+  on the resolved `run` command, tolerating `mypy`, `python -m mypy`, and block
+  scalars while still rejecting any path argument (`mypy app`). The probe test
+  sweeps stale `tests/_gate_probe_*` directories before it runs, and
+  `backend/.gitignore` ignores them. The gate itself is unchanged:
+  `[tool.mypy] files = ["app", "tests"]` and `check_untyped_defs = true` stay in
+  force, and no `type: ignore` is added.
+- **Alternatives:** (a) Keep the line-string matcher and edit the test for each
+  harmless workflow change — rejected: it fails closed on safe refactors and
+  invites someone to weaken it. (b) Add a separate CI job — rejected: more
+  surface, same guard. (c) Only `.gitignore` the probes without sweeping —
+  rejected: an ignored file still breaks bare `mypy`.
+- **Consequences:** The guard now survives step renames and equivalent invocations
+  and still fails on a path argument. A killed run no longer poisons the gate.
+  `pytest`, bare `mypy`, and `ruff check app tests` stay green.
+
+## D-043 — Single-holder duty positions are enforced in the database and at the repository (2026-12-09)
+
+- **Category:** ED
+- **Context:** `DutyPosition.assign` rejects overlapping assignments, but
+  `SqlAlchemySquadronRepository.save_assignment` was a plain `merge` + `flush`
+  and `duty_position_assignments` carried only the non-unique index
+  `ix_duty_assignment_position_start (duty_position_id, started_at)`. APOLLO
+  showed on PR #203 that two overlapping open holders persist when the
+  repository is called directly, so any path that skips the aggregate — a
+  backfill, a seed or import, or two concurrent writers — could create two open
+  holders (issue #204).
+- **Decision:** ZEUS (`ZEUS-2026-12-09-01`, within delegated authority)
+  selected enforcement at both layers. (1) A partial unique index
+  `ux_duty_assignment_open_holder` on `duty_position_assignments
+  (duty_position_id)` `WHERE ended_at IS NULL`, declared with `sqlite_where`
+  and `postgresql_where` so both supported dialects emit the same DDL, and
+  added to existing deployments by forward migration version 4. (2) A
+  repository pre-write overlap check in `save_assignment` that raises the
+  domain `ConflictError` with code `overlapping_duty_assignment` for any
+  interval overlap, matching the aggregate's half-open semantics. The index is
+  the concurrency backstop the pre-check cannot provide; the pre-check is the
+  portable, domain-shaped error the index cannot provide.
+- **Alternatives:** (a) Partial index only — rejected: it constrains only rows
+  with `ended_at IS NULL`, so a closed interval overlapping an open holder
+  would still pass, and a violation surfaces as an opaque `PersistenceError`.
+  (b) Repository check only — rejected: the check-then-flush window lets two
+  concurrent writers persist two open holders. (c) A generated
+  `open_holder_key` column with a plain unique index — rejected: a second
+  derived column to keep in sync on every write, and it still covers only open
+  rows. (d) A PostgreSQL `btree_gist` exclusion constraint — rejected: not
+  portable to SQLite, which the suite also runs.
+- **Consequences:** A direct `save_assignment` overlap now fails before the
+  write with `ConflictError`, and two open holders cannot coexist even under
+  concurrency. Ending a holder and assigning the next one still succeeds.
+  SQLite and PostgreSQL both get the partial index; on any other dialect the
+  index degrades to an unconditional unique index, which is stricter, so the
+  repository pre-check remains the portable guarantee. Migration version 4
+  fails closed with `MigrationDataConflictError` naming the offending
+  positions when existing data already violates the invariant, and never
+  rewrites a row.

@@ -7,18 +7,27 @@ errors are translated into the application-owned ``PersistenceError``.
 from __future__ import annotations
 
 from datetime import date, datetime, time
+from typing import cast
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import CursorResult, delete, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from ....application.dto.decision_audit import DecisionAuditRecord
 from ....application.ports.persistence import PersistenceError, TaskQuery
 from ....calendar.entities import CalendarEventRecord
 from ....domain.settings.entities import Category, OperatorSettings
+from ....domain.shared.errors import ConflictError
 from ....domain.squadron.entities import Membership, Squadron
 from ....domain.squadron.enums import MembershipStatus
 from ....domain.squadron.roster import RosterDutyPosition, RosterMember, RosterTeam, SquadronRoster
-from ....domain.squadron.teams import DutyPosition, DutyPositionAssignment, Team, TeamMembership
+from ....domain.squadron.teams import (
+    OVERLAPPING_ASSIGNMENT,
+    DutyPosition,
+    DutyPositionAssignment,
+    Team,
+    TeamMembership,
+)
 from ....domain.tasks.entities import RecurrenceRule, Task
 from ....domain.tasks.enums import TaskStatus
 from ....domain.tasks.value_objects import category_key
@@ -30,12 +39,14 @@ from .mappers import (
     apply_task_to_row,
     calendar_event_to_row,
     category_to_row,
+    decision_audit_to_row,
     duty_position_assignment_to_row,
     duty_position_to_row,
     email_source_to_row,
     membership_to_row,
     row_to_calendar_event,
     row_to_category,
+    row_to_decision_audit,
     row_to_email_source,
     row_to_rule,
     row_to_settings,
@@ -50,6 +61,7 @@ from .mappers import (
 from .models import (
     CalendarEventRow,
     CategoryRow,
+    DecisionAuditRow,
     DutyPositionAssignmentRow,
     DutyPositionRow,
     EmailSourceRow,
@@ -556,6 +568,24 @@ class SqlAlchemySquadronRepository:
         return position
 
     def save_assignment(self, assignment: DutyPositionAssignment, *, squadron_id: str) -> DutyPositionAssignment:
+        # Half-open overlap check across every row of the position, not only open
+        # ones, so a closed interval overlapping an open holder is still rejected.
+        overlap = select(DutyPositionAssignmentRow.id).where(
+            DutyPositionAssignmentRow.squadron_id == squadron_id,
+            DutyPositionAssignmentRow.duty_position_id == assignment.duty_position_id,
+            DutyPositionAssignmentRow.id != assignment.id,
+            or_(
+                DutyPositionAssignmentRow.ended_at.is_(None),
+                DutyPositionAssignmentRow.ended_at > assignment.started_at,
+            ),
+        )
+        if assignment.ended_at is not None:
+            overlap = overlap.where(DutyPositionAssignmentRow.started_at < assignment.ended_at)
+        if self._session.execute(overlap).first() is not None:
+            raise ConflictError(
+                "Duty position already has a holder covering this interval",
+                code=OVERLAPPING_ASSIGNMENT,
+            )
         try:
             self._session.merge(duty_position_assignment_to_row(assignment, squadron_id=squadron_id))
             self._session.flush()
@@ -585,3 +615,68 @@ class SqlAlchemySquadronRepository:
             raise PersistenceError(f"failed to clear squadron roster: {exc}") from exc
         return removed
 
+
+class SqlAlchemyDecisionAuditRepository:
+    """Append-only, tenant-scoped decision audit storage.
+
+    There is no update method.  ``append`` is idempotent on ``audit_id`` and
+    refuses to overwrite an existing record with different content.
+    ``delete_recorded_before`` is the retention control: it removes whole
+    expired rows and can never edit one.
+    """
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def append(self, record: DecisionAuditRecord) -> DecisionAuditRecord:
+        existing = self._session.get(DecisionAuditRow, record.audit_id)
+        if existing is not None:
+            stored = row_to_decision_audit(existing)
+            if stored != record:
+                raise PersistenceError(
+                    "decision audit record id already exists with different content"
+                )
+            return stored
+        try:
+            self._session.add(decision_audit_to_row(record))
+            self._session.flush()
+        except SQLAlchemyError as exc:
+            raise PersistenceError(f"failed to append decision audit record: {exc}") from exc
+        return record
+
+    def get_by_id(self, audit_id: str, squadron_id: str) -> DecisionAuditRecord | None:
+        stmt = select(DecisionAuditRow).where(
+            DecisionAuditRow.audit_id == audit_id,
+            DecisionAuditRow.squadron_id == squadron_id,
+        )
+        row = self._session.execute(stmt).scalar_one_or_none()
+        return row_to_decision_audit(row) if row is not None else None
+
+    def list_for_squadron(
+        self,
+        squadron_id: str,
+        *,
+        limit: int = 50,
+        decision_type: str | None = None,
+    ) -> list[DecisionAuditRecord]:
+        if limit < 1:
+            return []
+        stmt = select(DecisionAuditRow).where(DecisionAuditRow.squadron_id == squadron_id)
+        if decision_type is not None:
+            stmt = stmt.where(DecisionAuditRow.decision_type == decision_type)
+        stmt = stmt.order_by(
+            DecisionAuditRow.recorded_at.desc(), DecisionAuditRow.audit_id.desc()
+        ).limit(limit)
+        return [row_to_decision_audit(row) for row in self._session.execute(stmt).scalars().all()]
+
+    def delete_recorded_before(self, squadron_id: str, cutoff: datetime) -> int:
+        try:
+            result = self._session.execute(
+                delete(DecisionAuditRow).where(
+                    DecisionAuditRow.squadron_id == squadron_id,
+                    DecisionAuditRow.recorded_at < cutoff,
+                )
+            )
+        except SQLAlchemyError as exc:
+            raise PersistenceError(f"failed to apply decision audit retention: {exc}") from exc
+        return int(cast("CursorResult[tuple[()]]", result).rowcount or 0)

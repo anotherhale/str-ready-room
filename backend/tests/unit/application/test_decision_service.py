@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from app.application.dto.decisioning import DecisionPolicy
+from app.application.dto.decisioning import MAX_POLICY_VERSION_CHARS, DecisionPolicy
 from app.application.services.decision_service import DecisionService
 from app.decisioning.providers.fake import FakeDecisionProvider
 from app.domain.decisioning.context import ContextEnvelope, DataClassification
@@ -390,3 +390,10 @@ def test_status_reports_disabled_and_unconfigured_states() -> None:
 
     assert disabled.available is False and disabled.enabled is False
     assert unconfigured.available is False and unconfigured.enabled is True
+
+
+def test_policy_version_must_fit_the_audit_column() -> None:
+    DecisionPolicy(policy_version="v" * MAX_POLICY_VERSION_CHARS)
+
+    with pytest.raises(ValidationError):
+        DecisionPolicy(policy_version="v" * (MAX_POLICY_VERSION_CHARS + 1))

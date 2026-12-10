@@ -18,6 +18,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -245,6 +246,18 @@ class DutyPositionRow(Base):
     __table_args__ = (Index("ix_duty_positions_squadron_name", "squadron_id", "name", unique=True),)
 
 
+#: The database-level single-open-holder guarantee.  A partial unique index is
+#: the concurrency backstop a repository pre-check cannot provide; the pre-check
+#: covers interval overlap and dialects without partial-index support.
+DUTY_ASSIGNMENT_OPEN_HOLDER_INDEX = Index(
+    "ux_duty_assignment_open_holder",
+    "duty_position_id",
+    unique=True,
+    sqlite_where=text("ended_at IS NULL"),
+    postgresql_where=text("ended_at IS NULL"),
+)
+
+
 class DutyPositionAssignmentRow(Base):
     __tablename__ = "duty_position_assignments"
 
@@ -255,7 +268,46 @@ class DutyPositionAssignmentRow(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
-    __table_args__ = (Index("ix_duty_assignment_position_start", "duty_position_id", "started_at"),)
+    __table_args__ = (
+        Index("ix_duty_assignment_position_start", "duty_position_id", "started_at"),
+        DUTY_ASSIGNMENT_OPEN_HOLDER_INDEX,
+    )
+
+
+class DecisionAuditRow(Base):
+    """Append-only decision provenance.  No update path; the only delete is whole-record retention."""
+
+    __tablename__ = "decision_audit_records"
+
+    audit_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    #: Tenant key only. No foreign key: append-only evidence must survive a
+    #: demo reset that clears and reseeds the squadron roster.
+    squadron_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    decision_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    context_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    context_schema_version: Mapped[str] = mapped_column(String(120), nullable=False)
+    classification_ceiling: Mapped[str] = mapped_column(String(32), nullable=False)
+    provider: Mapped[str] = mapped_column(String(120), nullable=False)
+    provider_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    contract_version: Mapped[str] = mapped_column(String(120), nullable=False)
+    confidence: Mapped[float] = mapped_column(Float, nullable=False)
+    threshold: Mapped[float] = mapped_column(Float, nullable=False)
+    policy_version: Mapped[str] = mapped_column(String(120), nullable=False)
+    timeout_seconds: Mapped[float] = mapped_column(Float, nullable=False)
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False)
+    abstention_reason: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    latency_ms: Mapped[float] = mapped_column(Float, nullable=False)
+    correlation_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    excluded_fields: Mapped[str | None] = mapped_column(Text, nullable=True)
+    over_cap_fields: Mapped[str | None] = mapped_column(Text, nullable=True)
+    withheld_fields: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resource_refs: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    __table_args__ = (
+        Index("ix_decision_audit_squadron_recorded", "squadron_id", "recorded_at"),
+        Index("ix_decision_audit_squadron_type", "squadron_id", "decision_type"),
+    )
 
 
 class SchemaMigrationRow(Base):

@@ -49,7 +49,7 @@ def client(tmp_path, monkeypatch, providers):
 
     app = main_module.create_app()
     with TestClient(app) as test_client:
-        container = test_client.app.state.container
+        container = app.state.container
         # ...then swap in the in-memory providers for the test.
         container.calendar = CalendarService(
             container.database, container.authorizer, container.clock, container.ids,

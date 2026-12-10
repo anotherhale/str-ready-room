@@ -20,6 +20,10 @@ from ...domain.shared.errors import ValidationError
 
 DEFAULT_MIN_CONFIDENCE = 0.5
 DEFAULT_POLICY_VERSION = "1.0"
+#: Bounded to the audit column width (``decision_audit_records.policy_version``
+#: is ``String(120)``) so a policy-version change can never make a valid
+#: evaluation fail to persist on a width-enforcing dialect.
+MAX_POLICY_VERSION_CHARS = 120
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,6 +46,10 @@ class DecisionPolicy:
     def __post_init__(self) -> None:
         if not isinstance(self.policy_version, str) or not self.policy_version.strip():
             raise ValidationError("a decision policy version must be a non-empty string")
+        if len(self.policy_version) > MAX_POLICY_VERSION_CHARS:
+            raise ValidationError(
+                f"policy_version must be {MAX_POLICY_VERSION_CHARS} characters or fewer"
+            )
         _validate_threshold(self.default_threshold, "default_threshold")
         for kind, threshold in self.thresholds.items():
             if not isinstance(kind, DecisionKind):
@@ -203,6 +211,7 @@ class DecisionStatus:
 __all__ = [
     "DEFAULT_MIN_CONFIDENCE",
     "DEFAULT_POLICY_VERSION",
+    "MAX_POLICY_VERSION_CHARS",
     "DecisionEvaluation",
     "DecisionPolicy",
     "DecisionProvenance",

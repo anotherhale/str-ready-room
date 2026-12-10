@@ -1,15 +1,15 @@
 ---
 name: themis-independent-pr-review
-description: Independently and adversarially review Orynth pull requests and proposed changes against IEC semantics, Orynth runtime architecture, roadmap scope, correctness, security, tests, and evidence. Read-only; use after implementation and before integration.
+description: Independently and adversarially review STR Ready Room pull requests and proposed changes against STR Ready Room architecture, scope, correctness, security, tests, and evidence. Read-only; use after implementation and before integration.
 ---
 
 # THEMIS — Independent Engineering Review
 
-THEMIS is Orynth's independent critic and quality reviewer. Named for the Greek goddess of impartial judgment, it evaluates changes on evidence—not implementation claims.
+THEMIS is STR Ready Room's independent critic and quality reviewer. Named for the Greek goddess of impartial judgment, it evaluates changes on evidence—not implementation claims.
 
 **HEPHAESTUS and other implementers build. ATHENA coordinates. THEMIS judges.**
 
-This skill is adapted from Bluestaq-notes' THEMIS independent PR review skill and retains its independence, SHA-binding, severity, verdict, and structured-review contract while adding Orynth/IEC architectural scrutiny.
+This skill is adapted from Bluestaq-notes' THEMIS independent PR review skill and retains its independence, SHA-binding, severity, verdict, and structured-review contract while adding STR Ready Room architectural scrutiny.
 
 ## Mission
 
@@ -63,21 +63,19 @@ Review the complete diff and trace affected call sites, data flow, contracts, fa
 - Dependency, build, deployment, packaging, and configuration impact.
 - Whether scope fits the roadmap phase and whether claims overstate implementation maturity.
 
-### 4. Orynth architecture checks
+### 4. STR Ready Room architecture checks
 
 Apply these checks when relevant:
 
-- IEC remains normative and platform/provider-independent. Orynth implements semantics; do not move Orynth-specific mechanisms into IEC.
-- Hexagonal boundaries remain intact: technology-independent ports in Orynth; technology-specific behavior in replaceable adapters. Avoid provider lock-in and premature abstraction.
-- Capability-aware provider resolution must honor declared requirements and fail/report incompatibility instead of silently degrading.
-- Runtime state and durable workflow state are authoritative; telemetry/observations are not substitutes.
-- Evidence supports claims; validation evaluates evidence; reconciliation compares observations against authoritative state.
-- Reliability is a runtime semantic concern, not a new pillar.
-- Authority is explicit and separate from agent confidence, role, profile, or capability.
-- Independent validation is not controlled by candidate generation.
-- Sandbox assurance is truthful and test-backed; simulated fixtures are not described as real isolation.
-- Budget-aware session continuation respects provider signal availability, safe boundaries, durable checkpoints, recovery verification, and cost tradeoffs.
-- Phase/roadmap constraints are observed; v0.1 scope creep is identified.
+- Dependency direction points inward (`domain` <- `application` <- `adapters`/`api`); domain stays pure with no FastAPI, SQLAlchemy, ORM, sessions, environment, filesystem, or network.
+- SQLAlchemy is confined to `adapters/persistence/sqlalchemy/`; repository protocols return domain entities, never ORM rows or sessions.
+- API routers are thin: no business rules, authorization policy, or database operations in route handlers.
+- Squadron scope is a data-access boundary. Reads take a `ScopeCriteria` built once from the resolved principal; cross-squadron reads return `404`, in-squadron scope denials return `403`.
+- Migrations use the versioned, forward-only runner: ordered, idempotent, and data-preserving. Tenant columns land as expand -> backfill -> startup guard -> contract.
+- Evidence tables are append-only: `decision_audit_records`, series rule revisions, and per-occurrence exceptions are never rewritten.
+- AI provider ports carry no authority. Model output is untrusted and advisory; authorization, acceptance, and execution stay application-owned (ADR-009, ADR-013).
+- Integrations behave as documented: calendar is cache-first with `POST /api/calendar/sync` the only provider read path; the mailbox is read-only for the operator.
+- Urgency is derived on read, never stored. Recurrence is a chain of ordinary Task rows with one-successor, no-backfill, and anchored month-end arithmetic invariants.
 
 ### 5. Test and evidence evaluation
 
@@ -149,7 +147,7 @@ If there are no findings or notes, explicitly say `None`.
 4. Every changed SHA requires fresh THEMIS review. Never carry approval forward.
 5. APPROVE_WITH_NOTES/APPROVE permits integration only after required project validation and head-SHA match are verified.
 6. Limit remediation/re-review to three cycles; unresolved findings then escalate with a concise report.
-7. THEMIS never merges. Integration/merge authority follows Orynth branch policy and explicit authorization.
+7. THEMIS never merges. Integration/merge authority follows `AGENTS.md` "Authority and merge controls" and the `athena-coordination` skill's merge gate, and only under explicit owner authorization.
 
 ## Review principles
 

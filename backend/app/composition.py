@@ -23,6 +23,7 @@ from .application.services.briefing_service import BriefingService
 from .application.services.calendar_service import CalendarService
 from .application.services.category_service import CategoryService
 from .application.services.dashboard_service import DashboardService
+from .application.services.decision_audit import DecisionAuditService
 from .application.services.decision_service import DecisionService
 from .application.services.demo_service import DemoService
 from .application.services.email_service import EmailService
@@ -69,6 +70,7 @@ class Container:
     jev: JevConversationService
     jev_proposals: JevProposalService
     decision: DecisionService
+    decision_audit: DecisionAuditService
     jev_decisions: JevDecisionService
     #: Optional integrations; ``None`` when disabled in configuration.
     calendar_provider: CalendarProvider | None = None
@@ -89,11 +91,13 @@ def build_container(settings: Settings | None = None) -> Container:
         enabled=settings.decision_enabled,
         policy=_build_decision_policy(settings),
     )
+    decision_audit_service = DecisionAuditService(database, authorizer, clock, ids)
     jev_decision_service = JevDecisionService(
         decision_service,
         authorizer,
         ids,
         timeout_seconds=settings.decision_timeout_seconds,
+        audit=decision_audit_service,
     )
 
     calendar_provider = build_calendar_provider(settings)
@@ -152,6 +156,7 @@ def build_container(settings: Settings | None = None) -> Container:
         ),
         jev_proposals=JevProposalService(database, authorizer, clock, ids),
         decision=decision_service,
+        decision_audit=decision_audit_service,
         jev_decisions=jev_decision_service,
         calendar_provider=calendar_provider,
         mailbox_provider=mailbox_provider,

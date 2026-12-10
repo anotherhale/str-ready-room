@@ -155,16 +155,32 @@ belongs in `app/decisioning/providers/`, must honour
 timeouts and transport errors to `PROVIDER_ERROR`, and must pass conformance and
 live tests before this ADR's Phase 4 is marked complete.
 
-### 9. Durable decision audit is a follow-up (Issue #166)
+### 9. Durable decision audit (Issue #166)
 
-Provenance is currently returned on the decision result and API response; it is
-not persisted. A durable, append-only decision audit store is deliberately
-separate work tracked in
-[Issue #166](https://github.com/anotherhale/str-ready-room/issues/166). It must
-record the same bounded provenance (never raw context, secrets, or a principal),
-survive restarts, and remain queryable without becoming an authority input.
-Until it lands, provenance is auditable per response but not retained by the
-application.
+Provenance is returned on the decision result and API response, and every
+completed provider evaluation — including abstentions and provider
+timeouts/errors — is submitted for append to a durable, squadron-scoped audit
+store; a failed append is reported as `audit.persisted = false` and is never
+claimed as durable. The one case with no audit attempt is the disabled or
+unconfigured provider (`provider_name == "none"`): no provider evaluation
+occurred, so there is nothing to record. The
+record is built from the same bounded `DecisionProvenance`, so it never contains
+raw context, secrets, prompts, or a principal identifier. Provenance remains
+evidence and never an authority input.
+
+**Audit-write failure semantics (design gate, Issue #166).** The decision and
+the audit outcome are reported separately. A failed append never changes the
+decision, never turns an abstention into a decision, and never grants
+authority. The response reports `audit.persisted` explicitly; a caller can
+never mistake an unwritten record for a durable one. Failure is logged with the
+failure code, decision type, and correlation id only — never the question,
+context values, or principal. Appends are idempotent on `audit_id`; an existing
+id with different content is a conflict, never an overwrite. Reads require
+`audit:read` and are tenant-filtered. Records are retained indefinitely by
+default; the only destructive control is an explicit, authorized
+`purge_before` (`squadron:manage`) that deletes whole expired records and never
+rewrites provenance. The full rationale is in
+[decision-intelligence/AUDIT-WRITE-FAILURE-SEMANTICS.md](../decision-intelligence/AUDIT-WRITE-FAILURE-SEMANTICS.md).
 
 ## Consequences
 

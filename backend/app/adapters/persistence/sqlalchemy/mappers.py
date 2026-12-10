@@ -7,7 +7,10 @@ from __future__ import annotations
 
 import json
 
+from ....application.dto.decision_audit import DecisionAuditRecord
+from ....application.dto.decisioning import DecisionProvenance
 from ....calendar.entities import CalendarEventRecord
+from ....domain.decisioning.context import WithheldField, WithholdingReason
 from ....domain.settings.entities import Category, OperatorSettings
 from ....domain.squadron.entities import Membership, Squadron
 from ....domain.squadron.enums import MembershipStatus, SquadronRole
@@ -24,6 +27,7 @@ from ....mailbox.entities import EmailSource
 from .models import (
     CalendarEventRow,
     CategoryRow,
+    DecisionAuditRow,
     DutyPositionAssignmentRow,
     DutyPositionRow,
     EmailSourceRow,
@@ -441,3 +445,85 @@ def apply_duty_position_assignment_to_row(
     entity: DutyPositionAssignment, row: DutyPositionAssignmentRow
 ) -> None:
     row.ended_at = entity.ended_at
+
+
+# -- Decision audit -------------------------------------------------------
+def _dump_json_list(values: tuple[str, ...]) -> str | None:
+    return json.dumps(list(values)) if values else None
+
+
+def _load_json_list(value: str | None) -> list[str]:
+    if not value:
+        return []
+    loaded = json.loads(value)
+    return [str(item) for item in loaded]
+
+
+def decision_audit_to_row(record: DecisionAuditRecord) -> DecisionAuditRow:
+    provenance = record.provenance
+    return DecisionAuditRow(
+        audit_id=record.audit_id,
+        squadron_id=record.squadron_id,
+        recorded_at=record.recorded_at,
+        decision_type=provenance.decision_type,
+        context_hash=provenance.context_hash,
+        context_schema_version=provenance.context_schema_version,
+        classification_ceiling=provenance.classification_ceiling,
+        provider=provenance.provider,
+        provider_version=provenance.provider_version,
+        contract_version=provenance.contract_version,
+        confidence=provenance.confidence,
+        threshold=provenance.threshold,
+        policy_version=provenance.policy_version,
+        timeout_seconds=provenance.timeout_seconds,
+        outcome=provenance.outcome,
+        abstention_reason=provenance.abstention_reason,
+        latency_ms=provenance.latency_ms,
+        correlation_id=provenance.correlation_id,
+        excluded_fields=_dump_json_list(provenance.excluded_fields),
+        over_cap_fields=_dump_json_list(provenance.over_cap_fields),
+        withheld_fields=(
+            json.dumps(
+                [
+                    {"name": withheld.name, "reason": withheld.reason.value}
+                    for withheld in provenance.withheld_fields
+                ]
+            )
+            if provenance.withheld_fields
+            else None
+        ),
+        resource_refs=_dump_json_list(provenance.resource_refs),
+    )
+
+
+def row_to_decision_audit(row: DecisionAuditRow) -> DecisionAuditRecord:
+    withheld = json.loads(row.withheld_fields) if row.withheld_fields else []
+    return DecisionAuditRecord(
+        audit_id=row.audit_id,
+        recorded_at=row.recorded_at,
+        squadron_id=row.squadron_id,
+        provenance=DecisionProvenance(
+            decision_type=row.decision_type,
+            context_hash=row.context_hash,
+            context_schema_version=row.context_schema_version,
+            classification_ceiling=row.classification_ceiling,
+            provider=row.provider,
+            provider_version=row.provider_version,
+            contract_version=row.contract_version,
+            confidence=row.confidence,
+            threshold=row.threshold,
+            policy_version=row.policy_version,
+            timeout_seconds=row.timeout_seconds,
+            outcome=row.outcome,
+            abstention_reason=row.abstention_reason,
+            latency_ms=row.latency_ms,
+            correlation_id=row.correlation_id,
+            excluded_fields=tuple(_load_json_list(row.excluded_fields)),
+            over_cap_fields=tuple(_load_json_list(row.over_cap_fields)),
+            withheld_fields=tuple(
+                WithheldField(name=item["name"], reason=WithholdingReason(item["reason"]))
+                for item in withheld
+            ),
+            resource_refs=tuple(_load_json_list(row.resource_refs)),
+        ),
+    )

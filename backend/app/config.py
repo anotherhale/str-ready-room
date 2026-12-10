@@ -64,7 +64,9 @@ class Settings(BaseSettings):
     # JSON object keyed by decision kind, e.g. {"intent_routing": 0.7}.
     decision_enabled: bool = False
     decision_provider: str = "fake"
-    decision_policy_version: str = "1.0"
+    #: Bounded to the audit column width (``decision_audit_records.policy_version``
+    #: is ``String(120)``) so a configured version can always be persisted.
+    decision_policy_version: str = Field(default="1.0", min_length=1, max_length=120)
     decision_min_confidence: float = 0.5
     #: Bounded to the domain contract's maximum (MAX_TIMEOUT_SECONDS); a bad
     #: value fails at startup rather than on the first question.

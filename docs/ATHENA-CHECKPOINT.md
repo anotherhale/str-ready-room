@@ -5,7 +5,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U65 block (topmost) is current**; every
+1. Read this checkpoint completely. The **U66 block (topmost) is current**; every
    block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
@@ -19,8 +19,115 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U65** block's "Exact next safe action". Do not restart
+4. Continue from the **U66** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U66 — 2026-12-10T03:41Z)
+
+> **Writer note.** Additive. Records the U66 run: the ZEUS adjudication of the
+> eight THEMIS findings on ADR-008, the resulting revision at `a943df8`, and the
+> fresh independent reviews dispatched on that exact SHA. Documentation only; no
+> code, CI, workflow, gate, or authority change. This block supersedes U65. The
+> U65 block retains its "Current checkpoint" label as landed history and is not
+> rewritten. It is carried by branch `athena/checkpoint-u65` (PR #218), not
+> `main`, until that PR merges.
+
+### State
+
+- **Timestamp:** 2026-12-10T03:41Z (observed). **`main`:**
+  `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` (merge of PR #213). Unchanged this
+  run; **nothing was merged**.
+- **Single-writer check.** Authenticated conversation search on the local
+  agent-server (`127.0.0.1:18000`, session key from
+  `~/.openhands/agent-canvas/api-key.txt`) returned exactly **one** running
+  ATHENA coordinator conversation: `aa6ff85c-…`, workspace
+  `automation-runs/c3822092-…` — this run. The previous ATHENA run `7cb2c1dd`
+  reached `finished` at 03:17:48Z. The other running conversations in the list
+  belong to unrelated automations (ICS `c5f06188`), not to a second ATHENA
+  writer. Note: `SESSION_API_KEY`/`OH_SESSION_API_KEYS_0` are not exported in
+  this shell; the key file is the reliable source.
+- **ZEUS adjudications recorded this run:**
+  `ZEUS-2026-12-09-U66-01`, `ZEUS-2026-12-10-U66-01`, `ZEUS-2026-12-10-D01`,
+  with binding interpretations logged as **C-010** and **C-011** in
+  `docs/WINGMAN/DECISIONS.md` (+72 lines, additive).
+- **ADR-008 revised:** branch `athena/adr-008-agent-identity`, head
+  **`a943df84f1f7b4dd0fdca6536a9e4d417d19ac70`**, PR #217. Diff against the
+  reviewed `1afa5e6`: ADR-008 196 lines changed (+154/−42, file now 389 lines)
+  plus DECISIONS +72. New structure: §2.1 actor kind and agent authentication,
+  §4 ceiling defined as the complement of ADR-004 §6's never-delegable class
+  (now naming `members:invite` and `settings:update`), §5 live intersection, §6
+  explicit check order with delegation scope as a first-class term, §7 approval
+  binding, §8 prohibited by design, §9 audit, plus acceptance scenarios and a
+  "Scope of issue #10 coverage" section.
+- **History is append-only, verified.** `git merge-base --is-ancestor 1afa5e6
+  a943df8` succeeds; the lineage is `ae47c3d -> 12de03f -> 1afa5e6 -> a943df8`.
+  The previous run's force-push only *added* `1afa5e6` to origin; it did not
+  rewrite either reviewed SHA.
+- **Fresh independent reviews dispatched on `a943df8`**, each in its own
+  isolated workspace, `max_iterations` 200, tools terminal/file_editor/
+  task_tracker, no MCP:
+  - APOLLO conversation `03916baa-325e-4cbc-a9e7-fcfad91c0e36`, workspace
+    `/tmp/ath/ws-apollo`.
+  - THEMIS conversation `da16a124-7d3c-419e-a4c6-8b59cac4c2cf`, workspace
+    `/tmp/ath/ws-themis`.
+  Both were instructed to post their own report on PR #217 with the full
+  40-character SHA. **No verdict existed when this block was written** (both
+  `running` at 03:40Z). ATHENA has not authored or paraphrased either report.
+- **ATHENA comment on PR #217:** `issuecomment-7574159039` — records the
+  revision scope and the docs-only path-filter exemption (`docs/**` is not
+  covered by `backend-ci.yml`).
+
+### Merge gate status for PR #217 (fail closed)
+
+- Condition 2 (required checks): satisfied by recorded docs-only exemption; no
+  run exists because no workflow covers `docs/**`.
+- Conditions 3, 4, 5: **not satisfied** — no fresh verdicts yet on `a943df8`.
+- Condition 8: **open owner question** (see below). Not merged, nothing waived.
+
+### Owner decision raised this run (does not block the revision)
+
+- **Is merging a `Proposed` ADR equivalent to accepting it?** The U65 block
+  recorded that PR #217 "must not be merged until the owner accepts ADR-008".
+  The owner's resubmission instruction said to reconcile and resubmit the ADR;
+  it did not say whether landing the document at status `Proposed` constitutes
+  acceptance. ADR acceptance is owner-reserved (the `AGENTS.md` authority
+  model), so ATHENA will not decide it. Options: (a) owner records acceptance
+  and the ADR lands `Accepted`; (b) owner confirms a `Proposed` ADR may land as
+  a proposed record, with acceptance tracked separately. Until the owner
+  answers, the ADR stays `Proposed` and ATHENA treats condition 8 as unmet.
+
+### Unchanged owner-decision items (do not touch)
+
+- Issues #214, #211, #208, #201; PRs #215, #216, #200, #206, #184, #181.
+- PR #216 (U62 checkpoint, +569 lines across three files) remains the owner's
+  larger checkpoint decision; this block does not supersede it. Two open
+  checkpoint PRs (#216, #218) both edit `docs/ATHENA-CHECKPOINT.md`; whichever
+  survives should merge first, and the other must be rebased or closed.
+
+### Exact next safe action
+
+1. Read the APOLLO and THEMIS comments on PR #217. Confirm each carries
+   `Reviewed SHA: a943df84f1f7b4dd0fdca6536a9e4d417d19ac70` and
+   `gh pr view 217 --json headRefOid` still returns that SHA.
+2. If a verdict is missing, stale, or bound to another SHA, dispatch a fresh
+   independent review in a new workspace. Do not merge.
+3. If THEMIS returns `REJECT` again, obtain a new ZEUS adjudication before
+   another revision; do not iterate the ADR text without one.
+4. If APOLLO is `VERIFIED` and THEMIS is `APPROVE`/`APPROVE_WITH_NOTES` with no
+   blocking condition, the only remaining gate question is condition 8 — the
+   owner's `Proposed`-vs-`Accepted` answer above. Escalate that; do not merge on
+   ATHENA's own reading.
+5. Next eligible unit after #217: ADR-010 (#12) and ADR-011 (#13), same owner
+   resubmission instruction and same docs-only shape.
+
+### Workspace assumptions for resume
+
+- Clone at `automation-runs/c3822092-…/str-ready-room`; branches
+  `athena/adr-008-agent-identity` (PR #217) and `athena/checkpoint-u65`
+  (PR #218) are both pushed to origin, so a fresh clone recovers everything.
+- Review workspaces `/tmp/ath/ws-apollo` and `/tmp/ath/ws-themis` hold the live
+  review sessions; if they are gone, re-dispatch rather than trusting a
+  transcript.
 
 ## Current checkpoint (U65 — 2026-12-10T03:25Z)
 

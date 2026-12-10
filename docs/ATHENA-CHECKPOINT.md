@@ -5,9 +5,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U78 block (topmost) is current**; every
-   block below it is history. The U77 block is carried in **PR #229** (open, not
-   yet reviewed). The U75 block is on `main` (PR #227 merged
+1. Read this checkpoint completely. The **U78-close block (topmost) is current**; every
+   block below it is history. The U77 and U78 blocks are on `main` (PR #229 merged
+   2026-12-10T14:17:07Z). The U75 block is on `main` (PR #227 merged
    2026-12-10T13:02:32Z). The U74 block is on `main` (PR #225 merged
    2026-12-10T11:07:49Z). The U73 block is on `main` (PR #224 merged
    2026-12-10T09:42:29Z). The U72 block is on `main` (PR #223 merged
@@ -29,7 +29,89 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 4. Continue from the **U78** block's "Exact next safe action". Do not restart
    completed work.
 
-## Current checkpoint (U78)
+## Current checkpoint (U78 close — merge of PR #229)
+
+> **Writer note.** Additive. Records the independent assurance and the merge of PR #229 (U77+U78
+> checkpoint), completed under the delegated gate. No code, schema, migration, CI, workflow, gate, or
+> authority changed. This block supersedes the U78 block below, which is now history. Content rule as
+> U76: no line counts, no freshness claims, only values that reproduce from GitHub and name SHAs.
+
+### State (GitHub-derivable, read 2026-12-10T14:17Z UTC)
+
+- **`main`:** `947cf3e19195b3ee2da8915ac7b2a00c98d62f91` — squash merge of PR #229
+  (`2026-12-10T14:17:07Z`, parent `c6da3af`).
+- **PR #229:** MERGED at head `9a3c84f6d216222b4b86d2cfd9f97547e59ca352`. Branch
+  `athena/checkpoint-u75` was auto-deleted on merge (verified `404`); no branch left on `origin`.
+- **PR #226 (ADR-010):** OPEN, not draft, `MERGEABLE`, head
+  `25c232c08d028f80494bfc15080c32f08cf884dc`. Gate still unmet.
+- **Open PRs (9 after the merge):** #226, #219, #217, #216, #215, #206, #200, #184, #181.
+- **Post-merge CI:** `check-runs` for `947cf3e` = 0. `.github/workflows/backend-ci.yml` triggers on
+  `backend/**` and itself only; the merged diff is `AI-DECISIONS.md` + `docs/**`. Recorded as a
+  path-filter exemption, not an inferred pass. No failing run exists for `947cf3e`.
+
+### Independent assurance for `9a3c84f` (both posted on PR #229, neither authored by ATHENA)
+
+- **APOLLO — `VERIFIED`**, comment `7588879965` (`2026-12-10T14:15:44Z`), bound to
+  `9a3c84f6d216222b4b86d2cfd9f97547e59ca352`. Seven acceptance criteria each mapped to executed
+  commands and results; skipped checks, environmental limits, and residual risks stated; no gap.
+  Adapter mapping: `VERIFIED` → `ACCEPT`.
+- **THEMIS — `APPROVE_WITH_NOTES`**, comment `7588830331` (`2026-12-10T14:13:59Z`), bound to the
+  same SHA. Three LOW findings, each recorded by THEMIS as not blocking the checkpoint; no CRITICAL,
+  HIGH, or MEDIUM defect; no requested change to either file in the PR.
+- Reviewer conversations (independent sessions, distinct from the implementer's): APOLLO
+  `94b8dfd0-b3ef-4146-a890-97e1109117d6`, THEMIS `e0d44d45-44c2-4232-93a0-f40fb175ed47`.
+
+### Merge gate (nine conditions, evaluated at `9a3c84f`)
+
+1. In `anotherhale/str-ready-room`, docs-only checkpoint — in scope. **Pass.**
+2. No workflow applies (path filter `backend/**`); exemption recorded in the PR description with its
+   reason. **Pass.**
+3. APOLLO `VERIFIED` for the exact head, complete evidence, no gap → `ACCEPT`. **Pass.**
+4. THEMIS `APPROVE_WITH_NOTES` for the exact head. **Pass.**
+5. Notes disposition: the three findings are documentation-coherence actions for the **ADR-010 r4**
+   revision (listed below), not changes requested to this PR; THEMIS itself recorded them as
+   non-blocking for the checkpoint. No blocking finding remained. **Pass, with the r4 actions carried
+   forward.**
+6. Acceptance criteria satisfied per APOLLO 7/7; no unresolved blocking comment or security finding.
+   **Pass.**
+7. `MERGEABLE`, `mergeStateStatus=CLEAN`, not draft, base `main`. **Pass.**
+8. No owner hold on #229. The pending owner decision (#12, ADR-010 Z-2) constrains ADR-010 work, not
+   the checkpoint merge. **Pass.**
+9. Squash merge, the repository's approved method (matches #227, #228); branch protections untouched.
+   **Pass.**
+
+Rechecked immediately before merging: head `9a3c84f`, OPEN, `MERGEABLE`, `CLEAN`, both verdicts still
+bound to `9a3c84f`. Merged with `--match-head-commit 9a3c84f…`; merge verified at `947cf3e`.
+
+### Required r4 actions from the THEMIS findings (carry into the ADR-010 r4 revision)
+
+- **[LOW] `risk` disposition vs ADR-010 §5.** D-044's `risk` definition ("never writes domain state
+  itself"; no write-capable type in the catalog) sits in tension with §5's step list, which names
+  task completion, successor creation, and capture — all of which write via use cases. Reconcile §2
+  and §5 explicitly; do not leave both sentences standing.
+- **[LOW] Z-1 presupposes the principal that Z-2 reserves.** State that Z-1's `ScopeCriteria`
+  construction is conditional on the owner's Z-2 outcome (O-1), while removing `scope` from run
+  input and using a fixed per-type constant stand under any outcome. Keep §10 and §12 blocked until
+  Z-2 resolves.
+- **[LOW] ADR-008 provenance.** ADR-008 is `Proposed` on PR #217; say so, and mark the T2
+  proposal-approval path contingent on ADR-008 acceptance, matching ADR-010 §4's contingency
+  language.
+
+### Environment observation
+
+The local clone in this run's workspace was removed by the environment at ~14:12Z, mid-run, and the
+shell session later became unresponsive and was reset. Work was recovered from `origin` (all commits
+had been pushed; APOLLO's fresh clone verified `9a3c84f` independently). A resumed run must re-clone;
+nothing local is authoritative.
+
+### Exact next safe action
+
+Revise ADR-010 to r4 on PR #226, applying the ZEUS dispositions T1/T2/T3/T6 + `risk` (D-044) **and**
+the three THEMIS findings above; keep §10/§12 blocked on Z-2 (`OWNER_DECISION_REQUIRED`, owner brief
+on #12). Then obtain fresh APOLLO and THEMIS on the new head — the `25c232c` verdicts do not carry
+over — and merge #226 only if all nine conditions pass. No owner hold blocks the r4 revision itself.
+
+## Checkpoint history (U78)
 
 > **Writer note.** Additive. Records run U78: the ZEUS adjudication of the two questions U77
 > queued (Z-1, Z-2) plus dispositions for the review findings T1, T2, T3, T6 and the `risk`

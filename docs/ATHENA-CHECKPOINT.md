@@ -37,21 +37,11 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   in this revision).
 - **Open PRs:** #222, #220 (conflicting), #219, #217, #216 (conflicting), #215,
   #206, #200 (conflicting), #184 (conflicting), #181 (conflicting).
-- **PR #222 reviews, bound to their reviewed SHA:**
-  - `f68434d`: THEMIS `REJECT` (`IC_kwDOVq7ybM8AAAABw6xamA`, 06:48:29Z);
-    APOLLO `VERIFIED_WITH_GAPS` (`IC_kwDOVq7ybM8AAAABw6sjww`, 06:44:24Z).
-  - `0c7e753`: APOLLO `VERIFIED_WITH_GAPS` (`IC_kwDOVq7ybM8AAAABw6_u1A`,
-    06:59:55Z); THEMIS `APPROVE_WITH_NOTES` (comment `7578104843`, 07:02:25Z).
-  - `b40f86c`: APOLLO `NOT_VERIFIED`, THEMIS `REJECT` (fresh reports on this
-    PR, each bound to that SHA).
-  - `98f1a8e`: APOLLO `VERIFIED_WITH_GAPS`
-    (`IC_kwDOVq7ybM8AAAABw7fKeA`, 07:24:52Z); THEMIS `APPROVE_WITH_NOTES`
-    (`IC_kwDOVq7ybM8AAAABw7fa3A`, 07:25:04Z), no blocking condition.
-  - `4028403`: THEMIS `APPROVE_WITH_NOTES` (comment `7578767758`,
-    07:33:56Z), one non-blocking follow-up; APOLLO `VERIFIED_WITH_GAPS`
-    (comment `7578830154`, 07:36:13Z).
-  - No APOLLO `VERIFIED` exists on any #222 head; merge-gate condition 3 is
-    unmet and #222 stays open.
+- **PR #222 reviews:** each revision's APOLLO and THEMIS verdicts are
+  recorded on the PR itself, bound to the reviewed SHA. The merge gate
+  requires an APOLLO `VERIFIED` and a THEMIS `APPROVE` or
+  `APPROVE_WITH_NOTES` bound to the merged head, so a checkpoint block
+  cannot carry a complete ledger of the PR it is part of.
 
 ### Changes in this revision (branch history)
 

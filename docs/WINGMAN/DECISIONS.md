@@ -161,3 +161,75 @@ requirement for `RUNS.md` needs its own ticket and its own acceptance wording.
 This decision interprets an existing criterion; it waives no check, and APOLLO
 and THEMIS still gate PR #171 on its own exact SHA.
 
+
+### C-011 — ADR-008 contract shape: scope bound, ceiling complement, actor kind, terminal revocation
+
+**Context.** PR #217 proposes ADR-008 (agent identity, delegation, approval
+binding) for issue #10. On head `1afa5e6` the independent THEMIS review returned
+`REJECT` with eight findings. Four change the shape of the proposed contract and
+need adjudication; the other four are mechanical once those are settled. The
+question is what the contract must say, not whether to accept ADR-008 (acceptance
+is the owner's decision).
+
+**Decision (ZEUS, `ZEUS-2026-12-10-U66-01`): `DECIDED`, within delegated authority.**
+The ADR is a *proposed* record. Correcting it to match accepted ADRs and to make
+its own guarantees structural is architecture adjudication inside approved
+boundaries; it changes no accepted ADR, gate, or authority.
+
+1. **Delegation scope is a first-class bound.** THEMIS finding 1 is upheld. §3
+   defines `Delegation.scope`, but §5's `effective` set intersected capabilities
+   only, and §6 step 6 read the *delegator's* scope, never the delegation's. An
+   implementer following the text would ship a scope-escalation hole. The revision
+   makes "resource inside the delegation" a term in §5 and §6 step 6: the requested
+   resource must fall inside **both** the delegator's `ActorContext` and the
+   delegation's `scope` + ids, with `resource_bounds` as further narrowing.
+   Containment is deterministic: same `ResourceScope` value and an id in the
+   delegation's id set; `personal` matches only the delegator's own resources. A
+   delegation that must span scopes is issued as one delegation per scope. This
+   follows ADR-004 §6 ("a delegation is a subset of the delegator's effective
+   permissions *and* scope") and ADR-006 §5.
+2. **The ceiling is the complement of the union of ADR-004 §6's never-delegable
+   class and `_ADMIN_ONLY`.** THEMIS finding 2 is upheld. The enumerated list
+   omitted `members:invite` and `settings:update`, both `_ADMIN_ONLY` in
+   `policies.py` and both in ADR-004 §6's never-delegable list. Replacing the
+   enumeration with a complement keeps the records from drifting. The union is
+   required, not just §6: `tasks:delete` is `_ADMIN_ONLY` but absent from ADR-004
+   §6, so "complement of §6" alone would make it delegable. That ADR-004 §6
+   omission is recorded for a separate correction; this ADR does not amend
+   ADR-004. The ADR still lists the class explicitly for readability.
+3. **An explicit actor kind replaces the "denied by construction" claim.**
+   THEMIS finding 3 is upheld. `Principal` carries no agent marker and `decide()`
+   denies a role-less principal only because `permissions_for()` returns the empty
+   set — a convention, not a structure. The contract requires
+   `Principal.actor_kind` with values `human`/`agent` (default `human` for existing
+   callers), with role resolution rejecting `agent` before permission lookup. This
+   is a backward-compatible field addition for the P5-01 implementation; it is
+   specified here, not implemented by this docs-only PR. A separate
+   `AgentPrincipal` type was rejected: it forks identity across every port for no
+   additional guarantee.
+4. **Suspension or removal revokes delegations terminally.** THEMIS finding 4 is
+   upheld. The draft invalidated delegations only *while* the delegator was
+   non-`ACTIVE`, so a delegation could revive on re-admission. The revision states
+   that suspension or removal revokes every delegation the human issued and
+   reactivation never revives one; only a new delegation does. This matches
+   `AGENTS.md` ("removal is terminal for access") and ADR-003.
+
+**Mechanical follow-ons (findings 5-8, also addressed in the revision).** A
+per-`action_type` canonical parameter schema; invalidation on an agent-version
+change and on execution by a different agent or delegation; "consequential"
+defined by ADR-004 §6's always-approval-gated class; a specified agent
+authentication mechanism with a distinct credential; explicit acceptance-scenario
+10-13 checks; and the ADR-006 `TaskAccessPolicy` dependency, replacing the claim
+that today's `_decide_scope` (whose SHARED branch admits any same-squadron actor)
+is sufficient.
+
+**Not decided here.** Acceptance of ADR-008 remains the owner's decision, and so
+does any amendment to issue #10's acceptance criterion (finding 7: P5-03 and P5-08
+are deferred to ADR-010 and the capability catalog). This record changes neither.
+It waives no check; APOLLO and THEMIS must still review the revised head SHA
+independently.
+
+**Consequence.** ATHENA applies the revision as append-only commits on
+`athena/adr-008-agent-identity` and dispatches fresh APOLLO and THEMIS reviews at
+the new SHA. PR #217 stays `Proposed` and unmerged pending owner acceptance.
+

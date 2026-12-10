@@ -5,7 +5,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U66 block (topmost) is current**; every
+1. Read this checkpoint completely. The **U67 block (topmost) is current**; every
    block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
@@ -16,11 +16,116 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    owner-escalated through **#201** (three remediation cycles used, THEMIS
    `REJECT`), and no U51-U54 block was ever committed - those runs recorded
    their state only in their automation-run context. Read #200 only as history;
-   do not modify or merge it without the #201 decision.
+   do not modify or merge it without the #201 decision. The U65 and U66 blocks
+   are carried by PR #218 (branch `athena/checkpoint-u65`); the U67 block stacks
+   on them and is not on `main` until a checkpoint PR merges.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U66** block's "Exact next safe action". Do not restart
+4. Continue from the **U67** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U67 — 2026-12-10T04:50Z)
+
+> **Writer note.** Additive. Records the U67 run: independent APOLLO and THEMIS
+> reviews of the #182 coordinator-lease PR (#219) at SHA `3e73034`, both bound to
+> that exact SHA. **The nine-condition merge gate FAILED on two independent
+> conditions; PR #219 was NOT merged.** Documentation only; no code, CI, workflow,
+> gate, or authority change. This block supersedes U66; the U66 block retains its
+> "Current checkpoint" label as landed history and is not rewritten.
+
+### State
+
+- **Timestamp:** 2026-12-10T04:50Z (observed). **`main`:**
+  `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` — unchanged this run; **nothing was
+  merged**.
+- **Open PRs:** #219 (#182 lease, IN REVIEW — gate failed, needs remediation),
+  #218 (checkpoint U65/U66; this U67 block stacks on it), #217 (ADR-008), #216
+  (checkpoint U62), #215 (#214 decision provider), #206 (#188, frozen pending
+  owner-decision #208), #200 (U50, owner-escalated through #201 — do not touch),
+  #184 (#173, owner-gated), #181 (U30, owner-escalated).
+- **Workspace note.** This run's original automation workspace
+  `.../automation-runs/8c8d1aff-.../str-ready-room` was removed mid-run by the
+  environment. No work was lost: the branch and PR live on `origin`, and both
+  reviewers operate from `/tmp`. A fresh checkout at `/tmp/athena-u67` was used
+  to write this block.
+
+### PR #219 — independent review outcome (SHA `3e73034a28796e4d7db1694842e845c5e19de412`)
+
+- **APOLLO: `VERIFIED_WITH_GAPS`** (posted on PR #219). Under the verdict adapter
+  this is **not acceptance**. Gaps: `GitHubRefStore` (the durability substrate)
+  is untested and the test docstring overstates adapter coverage; fail-closed
+  (`StoreError`) behaviour is untested; stale-holder `release()` is lenient
+  (silent no-op instead of `NotLeaseOwner`); `renew()` can resurrect an expired
+  lease for the same holder. APOLLO reproduced 58 passed / ruff clean / mypy
+  clean and confirmed 0 check-runs (the path-filter exemption is genuine and
+  recorded on the PR).
+- **THEMIS: `REJECT`** (posted on PR #219). **HIGH:** `renew()` checks ownership
+  before the append but never re-confirms after it, so a superseded (stale)
+  holder can be told it still owns the lease — the exact double-writer failure
+  #182 exists to prevent. **MEDIUMs:** `recover()` accepts an empty `inspect` and
+  never checks holder liveness; recovery does not re-validate expiry at the CAS
+  create; the acquisition CAS-loss branch, `RECOVERY_IN_PROGRESS`, and true
+  concurrency are untested; `run_id` uniqueness is unenforced and undocumented.
+  **LOWs:** `recover` lacks the read-back confirm; `scripts/athena` is a
+  namespace package; the release CLI prints `RELEASED` unconditionally; epoch
+  monotonicity depends on `refs/athena/**` never being deleted.
+- **Gate result:** condition 3 (APOLLO `VERIFIED`) **FAILED**; condition 4
+  (THEMIS `APPROVE`) **FAILED**. **Do not merge at `3e73034`.** Any new commit
+  invalidates both reviews.
+
+### Decisions
+
+- **No ZEUS adjudication required.** THEMIS's HIGH finding is an undisputed real
+  defect with an obvious fix (mirror `acquire`'s `_confirm` in `renew`, fail
+  closed; optionally refuse self-renewal of an expired lease). There is no
+  specialist conflict to resolve.
+- **Authority classification:** routine technical remediation within delegated
+  scope; no owner decision needed for these code fixes. Wiring the lease into
+  the automation prompt / `AGENTS.md` and adding CI for `scripts/**` remain
+  owner-gated (#178) and out of scope.
+
+### Validation performed
+
+- Read both independent reports; confirmed each carries the full 40-character SHA
+  `3e73034a…` and is posted as a PR comment. **Did not author, edit, or paraphrase
+  either report.**
+
+### Exact next safe action
+
+1. **Dispatch HEPHAESTUS to remediate PR #219** on branch
+   `athena/issue-182-coordinator-lease` (base `main` @ `ae47c3d`):
+   - **HIGH:** make `renew()` fail closed — after the append, re-read state and
+     raise `LeaseSuperseded` if the current epoch/owner is no longer this run
+     (mirror `acquire`'s `_confirm`). Decide and document whether an expired
+     lease may self-renew (recommend: refuse; force `recover`). Add a
+     deterministic renew-vs-recover race test.
+   - Require a non-empty `inspect` in `recover()`; re-read state immediately
+     before the `e{K+1}` create and abort if the lease is no longer
+     expired/held-by-the-same-epoch. Add a recover-vs-renew test.
+   - Add tests: fail-closed `StoreError` on read/create; the acquisition CAS-loss
+     (`_conflict`) path; `RECOVERY_IN_PROGRESS`; and a `GitHubRefStore` contract
+     test **or** correct the test docstring (remove the false coverage claim).
+   - Mirror `_confirm` in `recover`; make a superseded holder's `release()` raise
+     `NotLeaseOwner` rather than silently no-op; make the release CLI report the
+     applied epoch; add `scripts/athena/__init__.py`; document `run_id`
+     uniqueness (conversation UUID + nonce) and that `refs/athena/**` is
+     append-only and must be protected from deletion.
+   - Validate: `python -m pytest scripts/athena/tests scripts/wingman/tests -q`,
+     `ruff check scripts/athena`, `mypy`. Push the new SHA. Do **not** open a new
+     PR; do **not** merge.
+2. **Spawn fresh independent APOLLO + THEMIS** on the **new** SHA (both prior
+   verdicts are void for it). Post both on PR #219.
+3. **Merge only if all nine gate conditions hold** on the new SHA, then verify the
+   merge commit and post-merge CI, and close #182 only after that.
+
+### Blockers / risks
+
+- PR #219 is unmergeable by gate and contains a real HIGH correctness bug at
+  `3e73034`. Do not merge it as-is.
+- Multiple concurrent checkpoint PRs (#216, #218) and stale `CONFLICTING` PRs
+  (#200, #184, #181) persist — the overlap/duplication symptom #182 addresses.
+  Consolidate checkpoints when safe; never touch owner-escalated #200/#181.
+- #182 stays **OPEN** until #219 merges with post-merge verification.
 
 ## Current checkpoint (U66 — 2026-12-10T03:41Z)
 

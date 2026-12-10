@@ -5,13 +5,14 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U62 block (topmost) is current**; every
+1. Read this checkpoint completely. The **U63 block (topmost) is current**; every
    block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
    `main` (PR #210 merged 2026-12-10T01:13Z). The U60 block is on `main` (PR #212
    merged 2026-12-10T01:24Z). The U61 block is on `main` (PR #213 merged
-   2026-12-10T01:37Z). One older block exists but is
+   2026-12-10T01:37Z). The U62 and U63 blocks are carried by the open checkpoint
+   PR #216 and are not on `main` until it merges. One older block exists but is
    **not on `main`**: the U50 block lives in **PR #200**, which is
    owner-escalated through **#201** (three remediation cycles used, THEMIS
    `REJECT`), and no U51-U54 block was ever committed - those runs recorded
@@ -19,8 +20,83 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U62** block's "Exact next safe action". Do not restart
+4. Continue from the **U63** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U63 — 2026-12-10T02:05Z)
+
+> **Writer note.** Additive. Records the U63 run: independent review round 1 of PR
+> #215, which returned APOLLO `NOT_VERIFIED` and THEMIS `REJECT` on the same
+> blocking defect, the fail-closed gate outcome, ZEUS decision D-044, and the
+> remediation dispatched to HEPHAESTUS. Documentation only; no code, CI, workflow,
+> gate, or authority change. This block supersedes U62; the U62 header retains its
+> original "Current checkpoint" label as landed history and is not rewritten.
+
+### State
+
+- **Timestamp:** 2026-12-10T02:05Z (observed). **`main`:**
+  `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` (merge commit of PR #213; unchanged by
+  this run).
+- **Open PRs (live):** #215 (`athena/issue-214-systemone-decision-provider`, head
+  `985dcf5638234415ed5ddeb0b3397940f675804f`, MERGEABLE/CLEAN, not draft, **in
+  flight — this run's unit**), #216 (`athena/checkpoint-u62`, head
+  `3eb9eb07aa256c0f163593f6b27ccbbeee00aff4`, MERGEABLE/CLEAN, not draft, carries the
+  U62 **and** U63 blocks), #206 (frozen pending owner-decision issue #208), #200
+  (U50, CONFLICTING, owner-escalated through #201 — do not touch), #184 (#173,
+  owner-gated A/B/C/D), #181 (`athena/checkpoint-u30`, CONFLICTING, owner-escalated).
+- **PR #216 review status:** its only APOLLO/THEMIS reports are bound to
+  `9a899f423d4f34b50dcfb27df2778f0f05eb301f` (THEMIS `REJECT`, two blocking
+  accuracy findings; APOLLO `VERIFIED_WITH_GAPS`). Head moved to `3eb9eb0` after
+  those reports, so **no verdict is bound to the current head** and #216 must not
+  merge until fresh APOLLO + THEMIS reports exist for `3eb9eb0` or a later head.
+- **Issue #214** (ADR-013 Phase 4 live adapter) is OPEN and is PR #215's parent. Its
+  body (authored by the repository owner) explicitly authorizes the ADR-013 §8
+  amendment and the `AGENTS.md` TypeSafe-status update in scope — so PR #215's
+  `AGENTS.md` change is owner-authorized, not a ZEUS-boundary breach.
+
+### What this run did
+
+- **Reconciled live state** (`git fetch --prune`; `main` = `ae47c3d`; open PRs and
+  #215's head/CI re-read). #215's head `985dcf5` carries the required check
+  "Backend tests and quality" = SUCCESS (run `48449844331`).
+- **Collected independent review round 1 on #215 head `985dcf5`** — two separate
+  sessions, neither the implementer's:
+  - APOLLO `NOT_VERIFIED`: AC4 ("credential never appears in `repr`, an exception,
+    or a log line") fails on a reachable path.
+  - THEMIS `REJECT`: one `[BLOCKING]` finding — `_validate_decision_provider` in
+    `backend/app/config.py` raises a pydantic `ValidationError` whose message
+    carries the API key and every secret in the environment.
+- **Gate outcome: fail closed, not merged.** Both reviews name the same defect, so no
+  ZEUS adjudication of a disagreement was required. ATHENA posted the coordination
+  record on #215 (comment `7572142157`) listing the remediation scope; an earlier
+  copy of that comment was posted with corrupted text and was deleted, not edited.
+- **ZEUS decision D-044** recorded in `AI-DECISIONS.md`: the adapter must not ship an
+  invented third-party default endpoint; a live provider selection requires an
+  explicit `https` endpoint, and the bearer token must not follow redirects.
+  Classification: routine implementation decision inside delegated authority.
+- **Dispatched HEPHAESTUS** for one bounded remediation cycle on the same branch
+  (sanitized startup config-error surface + canary-leak regression tests; no invented
+  default endpoint; no redirect following; `MALFORMED_OUTPUT` mapping for decode-time
+  validation; doc corrections).
+
+### Concurrency observation (recorded, not resolved)
+
+More than one ATHENA-titled writer has been active in this window: #214/#215 were
+created by a writer that is not this run, and this run reviewed them. The
+single-writer invariant in #182 is therefore still violated in practice. This run
+made no change to #215's branch; it only added review and coordination comments and
+this checkpoint block. Resolution remains open under #182.
+
+### Exact next safe action
+
+1. Confirm HEPHAESTUS pushed a new head to #215 and that `pytest` / `ruff` / `mypy`
+   are green; read the new SHA.
+2. Dispatch **fresh, independent** APOLLO verification and THEMIS review of that exact
+   SHA. Prior verdicts are invalid for any new head.
+3. Merge #215 only if all nine gate conditions hold for the new SHA.
+4. Then obtain fresh APOLLO + THEMIS reports for #216's head (U62 + U63 blocks) and
+   merge it under the same gate.
+5. Do not touch #200, #184, #181, or #206 without their owner decisions.
 
 ## Current checkpoint (U62 — 2026-12-10T01:38Z)
 

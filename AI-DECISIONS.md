@@ -889,3 +889,33 @@ appended as decisions are made. Each entry is tagged with its category:
   fails closed with `MigrationDataConflictError` naming the offending
   positions when existing data already violates the invariant, and never
   rewrites a row.
+
+## D-044 — A live decision provider requires an explicit HTTPS endpoint and no redirect following (2026-12-10)
+
+- **Decision ID:** D-044 (`ZEUS-2026-12-10-01`, within delegated authority — a
+  routine implementation decision, not a reserved one).
+- **Context:** Issue #214 / PR #215 add an optional live TypeSafe / System One
+  decision-provider adapter. Review round 1 (APOLLO `NOT_VERIFIED`, THEMIS
+  `REJECT`) also flagged two transport choices the implementation had made
+  implicitly: the adapter shipped an invented third-party default endpoint, and it
+  followed HTTP redirects while carrying the bearer token.
+- **Decision:** (1) No default endpoint is shipped. Selecting a live provider
+  without an explicit `endpoint` is a configuration error, and a supplied endpoint
+  must be `https`. (2) The adapter does not follow redirects; a `3xx` response is a
+  provider failure that becomes an abstention with reason `PROVIDER_ERROR`, never a
+  retry against a location the remote server chose.
+- **Alternatives:** (a) Keep a vendor default URL — rejected: an unverified
+  contract must not be encoded as a shipped default, and a default invites traffic
+  to a host the operator never chose. (b) Follow redirects and re-send the bearer
+  token — rejected: it hands the credential to whatever host the response names,
+  the same class of exposure as the `ValidationError` leak that round 1 blocked on.
+  (c) Allow plain `http` for local testing — rejected: a downgrade path a
+  production misconfiguration can reach; the in-memory double already covers
+  credential-free testing.
+- **Consequences:** A deployment must configure the decision-provider endpoint
+  explicitly to enable live decisioning; a missing or non-`https` endpoint fails at
+  startup with a configuration error that names the setting and never echoes its
+  value. A redirecting endpoint degrades to abstention. This constrains the adapter
+  without asserting that the vendor contract is confirmed — `AGENTS.md` still
+  states TypeSafe JEV is blocked, not assumed.
+

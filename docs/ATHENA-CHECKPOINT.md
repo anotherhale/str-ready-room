@@ -5,8 +5,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U75 block (topmost) is current**; every
-   block below it is history. The U74 block is on `main` (PR #225 merged
+1. Read this checkpoint completely. The **U76 block (topmost) is current**; every
+   block below it is history. The U75 block is on `main` (PR #227 merged
+   2026-12-10T13:02:32Z). The U74 block is on `main` (PR #225 merged
    2026-12-10T11:07:49Z). The U73 block is on `main` (PR #224 merged
    2026-12-10T09:42:29Z). The U72 block is on `main` (PR #223 merged
    2026-12-10T08:43:58Z). PR #181 carries a longer U30 narrative and is
@@ -24,8 +25,125 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U75** block's "Exact next safe action". Do not restart
+4. Continue from the **U76** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U76)
+
+> **Writer note.** Additive. This block records run U76: closing the **PR #227** review loop and
+> merging it under the delegated gate. No code, schema, migration, CI, workflow, gate, or authority
+> changed. It supersedes U75 as the current block; U75 and every block below it is history.
+>
+> **Content rule adopted this run.** A checkpoint that describes its own review state goes stale on
+> the commit that fixes it. Do not write line counts, "as of this commit" freshness claims, or
+> "the previous revision" references; state values that reproduce from GitHub and name SHAs.
+
+### State (GitHub-derivable, read 2026-12-10T13:03Z UTC)
+
+- **`main`:** `40ef5dbfa57bbbc499f95f0f5a7675bab3a1dd09` — squash merge of **PR #227**
+  (U75 checkpoint), merged 2026-12-10T13:02:32Z at head
+  `ec7c287d3e37a1bb12adf825f3226019232c6cf5`.
+- **PR #227 is MERGED.** The U75 checkpoint block is now on `main`; the checkpoint file is
+  authoritative on `main` again, not on a PR branch.
+- **PR #226 is OPEN, `MERGEABLE`, head `31387b1acce0dc929a0d5aa477869acfa563ef0a`.** It still fails
+  the gate closed on **condition 3** (no APOLLO report exists anywhere on the PR), **condition 6**
+  (issue #12's acceptance criteria are unchecked and R-WF-02 is an unresolved caveat), and
+  **condition 8** (ADR-010 `Status: Proposed`; ADR acceptance is owner-reserved).
+- **Open PRs (9):** #226, #219, #217, #216, #215, #206, #200, #184, #181. `gh pr list` reports
+  `mergeable: UNKNOWN` for all of them in this read (GitHub computes it lazily); no merge was
+  attempted on any, so no state depends on it.
+- **Issue #12:** OPEN, labels `wingman`, `ready`, `architecture`, `P1-high`.
+- **Required checks:** none apply to a `docs/**`-only diff. `.github/workflows/backend-ci.yml`
+  triggers on `backend/**` and itself; `ec7c287` and the merge commit `40ef5db` each report
+  `check-runs: 0` and `statuses: 0`. Recorded as a path-filter exemption with its reason on
+  PR #227, never as an inferred pass. Branch protection on `main` requires no reviews and no
+  status checks (`required_pull_request_reviews: null`, `required_status_checks: null`), so
+  condition 7 had no hidden failure.
+
+### Work performed this run
+
+**Unit U76 — close the #227 review loop and merge.**
+
+The U75 checkpoint PR had reached revision 4 with APOLLO `VERIFIED_WITH_GAPS` and THEMIS
+`APPROVE_WITH_NOTES`, both on `17d1a45`. Two bounded remediation rounds closed the remaining
+accuracy findings, each verified by a fresh independent APOLLO and THEMIS run in separate clones
+and separate conversations:
+
+| Rev | SHA | Change | APOLLO | THEMIS |
+|---|---|---|---|---|
+| 5 | `c90953f` | count of unsatisfied conditions removed and replaced by named conditions 3/6/8 with evidence; condition 5 stated with its full rule; PR #225 rev 4–6 verdict table added (U74's promised handoff); "re-read immediately before" claim dropped | `VERIFIED_WITH_GAPS` `7586521702` (one LOW: stale "previous revision" clause) | `APPROVE_WITH_NOTES` `7586391464`, all four r4 findings resolved, no required change |
+| 6 | `ec7c287` | the line-count rationale clause now names rev 1 (`e13a22a`) as the revision where both reviewers found the stale size figure | `VERIFIED` `7586769994` | `APPROVE_WITH_NOTES` `7586673801`, no required change, condition 5 satisfied |
+
+Both reviewers re-derived the gate arithmetic independently and agreed the named unmet set for
+#226 is exactly {3, 6, 8} while conditions 4 and 5 are met.
+
+### Merge gate — PR #227, all nine conditions checked immediately before merge
+
+1. In `anotherhale/str-ready-room`, docs-only checkpoint, within scope. **PASS.**
+2. No required check applies; exemption with reason recorded on the PR. **PASS** (exemption, not an
+   inferred pass).
+3. APOLLO `VERIFIED` `7586769994` bound to `ec7c287d3e37a1bb12adf825f3226019232c6cf5`, full
+   40-character SHA, criterion→evidence table, no unresolved gap → adapter maps to `ACCEPT`.
+   **PASS.**
+4. THEMIS `APPROVE_WITH_NOTES` `7586673801` bound to the same SHA. **PASS.**
+5. No condition and no requested change attached; THEMIS states condition 5 reads satisfied.
+   **PASS.**
+6. Acceptance criteria satisfied; zero review threads, zero requested changes, no blocking comment.
+   **PASS.**
+7. `MERGEABLE` / `CLEAN`, not a draft, branch protection satisfied. **PASS.**
+8. No label, owner hold, or dependency restriction on the PR. **PASS.**
+9. Squash merge, the method that produced #225 and every prior checkpoint commit. **PASS.**
+
+Post-merge: `main` = `40ef5dbfa57bbbc499f95f0f5a7675bab3a1dd09`, merged 2026-12-10T13:02:32Z; the
+merge commit reports `check-runs: 0` (docs-only path filter), which is the expected result, not a
+skipped verification. The PR description was rewritten before merging to state the head under
+review, the per-revision verdict table with links, and the CI exemption reason.
+
+### Decisions
+
+- **ATHENA coordination decision, within delegated authority.** Merged PR #227 only after all nine
+  conditions were rechecked at the exact head, with fresh APOLLO and THEMIS verdicts bound to that
+  head. No verdict was reused across a head change.
+- **No ZEUS adjudication was required this run.** No architectural question, interface change, or
+  conflict between specialists arose; both reviewers converged on the same findings and the same
+  gate arithmetic.
+- **Process decision (recorded, not yet an ADR).** Checkpoint content must not describe its own
+  review state, size, or freshness. Six revisions of a docs-only PR were spent on self-referential
+  accuracy defects, every one of them a claim about the artifact rather than about the repository.
+  The content rule at the top of this block is the remedy; a future ADR may formalize it.
+
+### Blockers, risks, and owner decisions
+
+- **PR #226 (ADR-010) is blocked** on conditions 3, 6, and 8. It cannot merge without an APOLLO
+  report for `31387b1`, demonstrated acceptance-criteria satisfaction, and an owner decision
+  accepting ADR-010. THEMIS `APPROVE_WITH_NOTES` `7585420282` on `31387b1` carries three MEDIUM
+  and four LOW advisory findings, none blocking.
+- **#219** waits on the owner-authorized enforcement wiring; **#217** ADR-008 is `Proposed`;
+  **#215** is owner-blocked on credentials/endpoint; **#206** is frozen on #208 under the
+  three-cycle remediation cap; **#200** is escalated through #201; **#216/#184/#181** conflict and
+  are older checkpoint artifacts.
+- **Risk carried forward:** the #227 loop used five remediation cycles on a documentation
+  artifact. Any future checkpoint PR that repeats self-referential claims should be treated as a
+  process defect at revision 1, not iterated.
+
+### Exact next safe action
+
+1. **Escalate ADR-010 acceptance to the owner** — condition 8 for #226 cannot be satisfied by any
+   agent. Present the ADR, the THEMIS findings, and the request to move `Status: Proposed` →
+   `Accepted` (or to redirect the workflow-persistence work).
+2. In parallel and only if budget allows, obtain an **independent APOLLO run bound to
+   `31387b1acce0dc929a0d5aa477869acfa563ef0a`** for #226 so conditions 3 and 6 can be assessed
+   on their merits. Do not merge #226 before the owner decides ADR acceptance.
+3. Dispatch no other issue before #226 is resolved or redirected; it is the recorded next safe
+   action from U75 and remains the highest-priority open deliverable.
+
+### Workspace assumptions for the next run
+
+- Clone fresh; `docs/ATHENA-CHECKPOINT.md` is on `main` and this block is the newest.
+- Reviewers run as separate conversations in separate clones (`/tmp/apollo-*`, `/tmp/themis-*`)
+  and post their own PR comments; never write, edit, or paraphrase their reports.
+- `gh` is authenticated for `anotherhale/str-ready-room`; branch `athena/checkpoint-u75` was merged
+  and its head branch is deleted by `delete_branch_on_merge`.
 
 ## Current checkpoint (U75)
 

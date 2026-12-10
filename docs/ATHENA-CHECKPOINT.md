@@ -77,9 +77,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   no first-release catalog type setting `approval_required`.
 - **This checkpoint** ships as **PR #227** (`athena/checkpoint-u75`), `docs/ATHENA-CHECKPOINT.md`
   only, additive block plus three resume-pointer edits. The exact line count is deliberately
-  omitted: a self-referential size figure goes stale on the commit that fixes it, which is the
-  defect both independent reviewers found on the previous revision. Mergeability is likewise not
-  asserted here — read it live.
+  omitted: a self-referential size figure goes stale on the commit that fixes it, which both
+  reviewers found at rev 1 (`e13a22a`). Mergeability is likewise not asserted here — read it live.
 
 ### Decisions
 

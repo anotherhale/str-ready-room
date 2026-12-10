@@ -5,13 +5,13 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U61 block (topmost) is current**; every
+1. Read this checkpoint completely. The **U62 block (topmost) is current**; every
    block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
    `main` (PR #210 merged 2026-12-10T01:13Z). The U60 block is on `main` (PR #212
-   merged 2026-12-10T01:24Z). The U61 block is carried by the open checkpoint PR
-   and is not on `main` until that PR merges. One older block exists but is
+   merged 2026-12-10T01:24Z). The U61 block is on `main` (PR #213 merged
+   2026-12-10T01:37Z). One older block exists but is
    **not on `main`**: the U50 block lives in **PR #200**, which is
    owner-escalated through **#201** (three remediation cycles used, THEMIS
    `REJECT`), and no U51-U54 block was ever committed - those runs recorded
@@ -19,8 +19,200 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U61** block's "Exact next safe action". Do not restart
+4. Continue from the **U62** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U62 — 2026-12-10T01:38Z)
+
+> **Writer note.** Additive. Records the U62 run: startup reconciliation, independent
+> review of the U61 checkpoint PR (#213) on head `f1d2268`, the nine-condition merge
+> of #213, and the ZEUS classification of the top backlog item (#179) as
+> owner-gated. Documentation only; no code, CI, workflow, gate, or authority change.
+> This block supersedes U61; the U61 header retains its original "Current checkpoint"
+> label as landed history and is not rewritten.
+
+> **Revision (2026-12-10T02:00Z).** Independent review of this block's first draft
+> returned THEMIS `REJECT` (blocking: the open-PR/issue snapshot omitted #214 and
+> #215, including #215's `NOT_VERIFIED` AC4 finding) and APOLLO `VERIFIED_WITH_GAPS`
+> (a character count was labelled "bytes"). Both defects are corrected here, and the
+> block now records the second-writer conflict that produced them.
+
+### State
+
+- **Timestamp:** 2026-12-10T01:38Z (observed). **`main`:**
+  `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` — the merge commit of PR #213.
+  This run merged PR #213 only.
+- **Open PRs:** #206 (`athena/issue-188-quality-gate-guard-hardening`, **frozen
+  pending owner-decision issue #208**), #200 (U50, CONFLICTING, owner-escalated
+  through #201 — do not touch), #184 (#173, owner-gated options A/B/C/D), #181
+  (`athena/checkpoint-u30`, CONFLICTING, owner-escalated). #210, #212, and #213 are
+  MERGED.
+- **Open PR #215 — in flight, not this run's to merge.** `athena/issue-214-systemone-decision-provider`,
+  head `985dcf5638234415ed5ddeb0b3397940f675804f`, created 2026-12-10T01:36:49Z by an
+  "OpenHands operating as ATHENA" writer that is not this run. It already carries an
+  APOLLO report at `985dcf5…` with verdict **`NOT_VERIFIED`**: AC4 ("credential never
+  appears in `repr`, an exception, or a log line") fails on a reachable path where the
+  credential is embedded in a Pydantic `ValidationError`. It must not merge without
+  remediation and fresh APOLLO + THEMIS evidence at the resulting SHA.
+- **Issue states (live, 2026-12-10T01:36Z):** #157 CLOSED; #211, #208, #201, #191,
+  #188, #182, #179, #178, **#214** OPEN. (#210/#212/#213 report `closed` on the issues
+  endpoint because they are merged PRs, not closed issues.) #214 (ADR-013 Phase 4,
+  live System One adapter) was opened 2026-12-10T01:34:31Z, after this run's
+  reconciliation snapshot, and is the parent issue of PR #215.
+
+### Reconciliation performed (before any dispatch)
+
+- **Repository identity:** `anotherhale/str-ready-room`; the checkout was at
+  `f5fa620` = `origin/main` at start, clean tree. Conversation `f6e59e07` (this run,
+  created 01:30:29Z) held the coordinator role, but **a second ATHENA-titled writer was
+  active in the same window**: it opened issue #214 at 01:34:31Z and PR #215 at
+  01:36:49Z. That contradicts the single-writer invariant in #182 and is recorded
+  here as live evidence for it, not as an accusation — the second writer's identity
+  and schedule are not visible from GitHub state. This run did not touch #214 or #215
+  and did not merge anything belonging to them.
+- **Independently re-derived the U61 block's claims** rather than trusting them:
+  `main` `f5fa620` is a two-parent merge commit with parents
+  `cd84737a3e7cd269337c0b5d5ed81a3bd965ef01` + `a937abb268fc1545e8191e1b2090653d28b623ef`;
+  PR #212 `MERGED` at `2026-12-10T01:24:17Z`, head `a937abb`, merge commit
+  `f5fa620`; branch `athena/checkpoint-u60` gone (`ls-remote` empty); 0 post-merge
+  check-runs on `f5fa620`; comments `7571558689` (APOLLO `VERIFIED` at `a937abb`)
+  and `7571611601` (THEMIS `APPROVE_WITH_NOTES`, blocking `None`) exist and say
+  what U61 claims. All matched live state; no correction was needed.
+
+### What this run did
+
+- **Reviewed PR #213 (U61 block) on head `f1d2268`.** Docs-only, one file,
+  +74/−3. Verified locally that the three removed lines are confined to the mutable
+  "How to resume" pointer and that the U61-and-older tail is byte-identical to
+  `main`: from the U61 header to EOF both revisions are 321,547 bytes / 320,298
+  characters, sha256 `f77d180bb062310b…`. (An earlier draft of this block reused a
+  stale character count from U61 and labelled it "bytes"; corrected here.)
+- **Independent round-1 reviews on `f1d2268`, no remediation needed:**
+  - APOLLO `VERIFIED` — comment `IC_kwDOVq7ybM8AAAABw1DlZQ` on PR #213,
+    2026-12-10T01:34:19Z, reviewed SHA `f1d2268…`; all ten criteria PASS, no
+    unresolved gap, unverifiable process claims disclosed rather than accepted.
+  - THEMIS `APPROVE_WITH_NOTES` — comment `IC_kwDOVq7ybM8AAAABw1EplQ` on PR #213,
+    2026-12-10T01:35:15Z, reviewed SHA `f1d2268…`; "Blocking conditions /
+    required changes: None"; four non-blocking LOW/INFO notes (carried as L1–L4
+    below).
+- **Merged PR #213** under the nine-condition gate with the merge-commit method,
+  pinned `--match-head-commit f1d2268`: merge commit
+  `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e`, `mergedAt 2026-12-10T01:37:05Z`,
+  parents `f5fa620` (old main) + `f1d2268` (reviewed head) — a true merge commit of
+  the exact reviewed SHA. Branch `athena/checkpoint-u61` auto-deleted
+  (`ls-remote` empty). Post-merge check-runs on the new `main` head: **0**
+  (expected; docs-only path filter).
+
+### Merge gate (PR #213)
+
+| # | Condition | Evidence |
+|---|---|---|
+| 1 | In-scope, in-repo | PR #213 in `anotherhale/str-ready-room`; docs-only, base `main` |
+| 2 | Required CI passes / valid exemption | docs-only; `backend-ci.yml` is the only workflow and is path-filtered to `backend/**` + itself; 0 check-runs on `f1d2268`; exemption recorded on the PR body |
+| 3 | APOLLO `VERIFIED` for exact SHA → ACCEPT | comment `IC_kwDOVq7ybM8AAAABw1DlZQ` at `f1d2268b24c45decf8dd552d6b4ea57d8731ac08` |
+| 4 | THEMIS `APPROVE_WITH_NOTES` for exact SHA | comment `IC_kwDOVq7ybM8AAAABw1EplQ` at `f1d2268b24c45decf8dd552d6b4ea57d8731ac08` |
+| 5 | Notes conditions resolved, no blocking change | THEMIS: "Blocking conditions / required changes: None" |
+| 6 | Acceptance criteria met, no unresolved finding | APOLLO all criteria PASS; THEMIS no blocking finding |
+| 7 | Mergeable, not draft, protection satisfied | `MERGEABLE`/`CLEAN`, not draft, base `main` |
+| 8 | No owner hold / decision / dependency | none on #213 |
+| 9 | Approved merge method, protections preserved | merge-commit via `--match-head-commit`; branch protections unchanged |
+
+### ZEUS adjudication `ZEUS-2026-12-10-U62-01` (recorded as C-009)
+
+- **Question:** is backlog item #179 (merge-gate hardening: frontend CI coverage,
+  required-check trigger precision, base branch + merge method, THEMIS ownership
+  clause) a routine implementation decision ATHENA may dispatch, or does it require
+  owner authorization?
+- **Decision: owner authorization required; #179 is not dispatched.** It amends the
+  normative merge-gate text in `AGENTS.md` / `athena-coordination/SKILL.md` and adds
+  a workflow that changes the required-check set. That is the class of change the
+  open owner decision #178 reserves to the owner. ATHENA may not widen, narrow, or
+  redefine its own delegation, and ZEUS may interpret the gate but not change it.
+- **Options considered:** (A) dispatch items 2–4 as "text precision" — rejected:
+  item 2 changes the semantics of the fail-closed rule for a workflow file that does
+  not trigger itself, which is a gate change, not wording; (B) dispatch item 1
+  (frontend CI workflow) alone — deferred, not rejected: it is a repository
+  capability addition whose effect is to add a required check, which the owner can
+  authorize independently of #178; (C) hold #179 entirely — adopted.
+- **Consequences:** #179 stays open and undispatched; no gate text changed this run.
+  The owner can unblock in two independent steps: approve a frontend CI workflow,
+  and decide #178. Future runs must not re-derive this classification.
+- **Authority:** within ZEUS delegated authority (routine vs owner-authorization
+  classification). It waives no check, changes no gate, and is not independent
+  verification of anything.
+
+### Backlog disposition (this run)
+
+| Item | State | Why not dispatched |
+|---|---|---|
+| #179 | owner-gated | ZEUS `ZEUS-2026-12-10-U62-01` / C-009 |
+| #178 | owner decision | carve-out for gate/CI/authority-changing PRs |
+| #182 | owner decision | automation schedule/timeout/lock (options A–D) |
+| #191 | owner decision | whether a checkpoint block can evidence local-only operational facts |
+| #211 | owner decision | gate treatment of #171's pre-existing out-of-scope APOLLO gaps |
+| #206 / #188 | frozen | three-cycle cap decision pending |
+| #184 | owner-gated | options A/B/C/D pending |
+| #200 / #201 | owner escalation | three remediation cycles used; THEMIS `REJECT` |
+| #181 | owner escalation | U30 narrative; #178 referenced |
+
+| #214 / #215 | in flight, other writer | parent issue + PR created by a second ATHENA-titled run at 01:34–01:37Z; #215 carries APOLLO `NOT_VERIFIED` (AC4). Not this run's to merge; needs remediation and fresh APOLLO + THEMIS at the new SHA |
+
+No owner-cleared implementation item exists **in this run's lane**. This unit was
+checkpoint integration: a real state change (PR #213 merged), not activity without
+artifact. The only in-flight implementation work, #214/#215, belongs to a second
+ATHENA-titled writer and is blocked on its own `NOT_VERIFIED` finding.
+
+### Findings carried forward (non-blocking)
+
+- **L1 (#213 THEMIS LOW).** The U61 block's L1 says two blocks (U60, U59) carry the
+  "Current checkpoint" label; after #213 there are three (U61, U60, U59).
+  **Convention from this block onward:** exactly one block is labelled "Current
+  checkpoint" — the newest, labelled with its own unit id — and every superseded
+  block keeps its original label as landed history. Readers use the newest block,
+  never the label.
+- **L2 (#213 THEMIS LOW).** U61 asserts a provenance claim ("two fresh clones
+  distinct from the implementer's workspace") that its own L5 lists as not
+  independently verifiable. **Disposition:** record process/provenance as "not
+  independently verifiable" and rely on outcome evidence (merge, parents,
+  check-runs, verdict comments).
+- **L3 (#213 THEMIS INFO).** #211 was listed as open but not named in "do not
+  touch". **Disposition:** #211 is an owner decision; do not touch #171's gate
+  question until it is decided.
+- **L4 (#213 THEMIS INFO).** Verdicts cited by comment id only. **Disposition:**
+  cite both id and PR where space allows.
+- **L5 (U61 THEMIS LOW, still open).** Non-falsifiable process claims. Same
+  disposition as L2.
+
+### Exact next safe action
+
+1. Do not restart #171, #210, #212, or #213 (all merged) or #157 (closed).
+2. Do not merge, review on behalf of, or "finish" #215: it is another writer's PR with
+   an unresolved `NOT_VERIFIED` finding. If that writer stops responding, the owner
+   decides whether to adopt or close it — do not race it.
+3. Do not dispatch #179 (C-009), #178, #182, #184, #191, #211, #200/#201, #181, or
+   #206/#188 — every one is owner-gated, frozen, or escalated.
+4. Next run: reconcile `main`, open PRs, and issues against GitHub **before** writing
+   any snapshot, and record the exact as-of time. If the owner has decided #178, #182,
+   #184, #191, or #211, or approved a frontend CI workflow, dispatch the first
+   unblocked item as a bounded HEPHAESTUS brief, then obtain independent APOLLO and
+   THEMIS evidence bound to the exact head before merging.
+5. If no new owner decision and no new defect exists, verify this block's claims,
+   record the reconciliation, and hand off. Do not open a checkpoint PR that only
+   restates unchanged state.
+6. **Concurrency (from #182).** Confirm no other ATHENA-titled writer is active before
+   writing shared state. If one is, record the conflict and stop; do not open a
+   competing checkpoint PR. A 30-minute slot that overruns into the next slot is the
+   mechanism that produced the second writer observed at 01:34–01:37Z.
+
+### Workspace assumptions
+
+- This run used
+  `~/.openhands/agent-canvas/workspaces/automation-runs/d6266339-304c-435a-8b3f-a0d36d13fe97/str-ready-room`
+  (conversation `f6e59e07-f943-4c55-9199-725c9fb39bfd`), not the `athena-durable`
+  checkout named in #182. Independent reviewers ran in their own conversations
+  (`eb5bfdad…` APOLLO, `ba2f6d3b…` THEMIS) — a provenance statement, not
+  independently verifiable from GitHub state (L2).
+- Agent server: `http://127.0.0.1:18000`; `localhost:8001` unavailable.
 
 ## Current checkpoint (U61 — 2026-12-10T01:25Z)
 

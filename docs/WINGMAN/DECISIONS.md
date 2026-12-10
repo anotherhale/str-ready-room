@@ -161,3 +161,33 @@ requirement for `RUNS.md` needs its own ticket and its own acceptance wording.
 This decision interprets an existing criterion; it waives no check, and APOLLO
 and THEMIS still gate PR #171 on its own exact SHA.
 
+
+### C-009 — Issue #179 (merge-gate hardening) needs owner authorization, not a routine dispatch
+
+**Context.** #179 collects four residual items APOLLO and THEMIS declared
+non-blocking on PR #175: (1) no frontend CI workflow, so a frontend-only PR has an
+empty required-check set; (2) the required-check trigger text names
+`.github/workflows/**` while the real filter is `backend-ci.yml`; (3) the gate names
+no base branch and no approved merge method; (4) THEMIS's verdict vocabulary has no
+ownership clause like APOLLO's. Issue #178 asks the owner whether PRs that change
+the merge gate, agent authority, or CI require explicit owner approval, and is
+undecided.
+
+**Decision (ZEUS, `ZEUS-2026-12-10-U62-01`).** #179 changes the normative merge-gate
+text in `AGENTS.md` and the `athena-coordination` skill, and item 1 adds a workflow
+that changes the required-check set. Those are the changes #178 reserves to the
+owner, so #179 requires owner authorization and is not dispatched. ATHENA may not
+widen, narrow, or redefine its own delegation, and ZEUS may interpret the gate but
+may not amend it.
+
+**Why not dispatch the "safe" items alone.** Item 2 looks like wording, but it
+changes the fail-closed rule for a workflow file that does not trigger itself: that
+is gate semantics, not prose. Splitting items 2–4 out as "documentation" would
+amend the gate through the back door while #178 is open.
+
+**Consequence.** #179 stays open and undispatched until the owner decides #178. The
+owner can unblock in two independent steps: approve a frontend CI workflow (item 1
+is a capability addition whose only gate effect is to add a required check), and
+decide #178. This classification is recorded so later runs do not re-derive it. It
+waives no check and changes no gate.
+

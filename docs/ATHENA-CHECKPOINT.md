@@ -67,7 +67,14 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   `_ADMIN_ONLY` in `domain/authorization/policies.py`.
 - **PR #226** opened: `athena/adr-010-workflow-persistence` → `main`, head
   `31387b1acce0dc929a0d5aa477869acfa563ef0a`, commit `31387b1`, diff two files (`+409`/−1).
-  Coordination state recorded on the PR at comment `7584710897`.
+  Coordination state recorded on the PR at comment `7584710897`. Verified `MERGEABLE`/`CLEAN`,
+  not a draft.
+- **Owner decision brief posted on issue #12** at comment `7584739375`: options A (accept),
+  B (accept with named changes), C (defer), D (reject/redirect), with the two design points that
+  deserve scrutiny — persisted `waiting_approval` excluded from recovery with no wait timeout, and
+  no first-release catalog type setting `approval_required`.
+- **This checkpoint** ships as **PR #227** (`athena/checkpoint-u75`), `MERGEABLE`/`CLEAN`,
+  `docs/ATHENA-CHECKPOINT.md` only, `+97`/−3.
 
 ### Decisions
 

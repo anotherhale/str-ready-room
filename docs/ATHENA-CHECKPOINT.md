@@ -5,7 +5,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U67 block (topmost) is current**; every
+1. Read this checkpoint completely. The **U68 block (topmost) is current**; every
    block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
@@ -21,8 +21,113 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    on them and is not on `main` until a checkpoint PR merges.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U67** block's "Exact next safe action". Do not restart
+4. Continue from the **U68** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U68 — 2026-12-10T05:15Z)
+
+> **Writer note.** Additive. Records the U68 run: fresh independent APOLLO and
+> THEMIS reviews of PR #219 at the remediated SHA `b868252`, and the second
+> nine-condition gate evaluation. **The gate FAILED on condition 3 (APOLLO
+> `VERIFIED_WITH_GAPS`, not acceptance); PR #219 was NOT merged.** The remaining
+> blocker is the owner-gated #178 enforcement wiring, so ATHENA escalated a scope
+> decision to the owner. Documentation only; no code, CI, workflow, gate, or
+> authority change. This block supersedes U67; the U67 header retains its
+> "Current checkpoint" label as landed history and is not rewritten.
+
+### State
+
+- **Timestamp:** 2026-12-10T05:15Z (observed). **`main`:**
+  `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` — unchanged; **nothing was merged**
+  this run.
+- **Single-writer check.** The local agent-server (`127.0.0.1:18000`) showed this
+  run as the only ATHENA Wingman coordinator conversation (working_dir
+  `automation-runs/4f359ff3-…`); the concurrent `🧬Orynth` and `📝ICS`
+  conversations target other workspaces and other repos. No competing
+  `str-ready-room` writer.
+- **Workspace note.** As in U67, this run's automation workspace
+  `…/automation-runs/4f359ff3-…/str-ready-room` was removed from disk mid-run by
+  the environment. No work was lost: all state lives on `origin` and in
+  `/tmp/athena-coord` (a fresh clone used to write this block). This recurrence
+  is consistent with the #182 overrun/overlap symptom and is evidence only.
+- **Open PRs (unchanged focus):** #219 (#182 lease, IN REVIEW — gate failed on
+  condition 3, remediation + owner decision pending), #220 (this checkpoint
+  chain, U65–U68), #218 (checkpoint U65/U66), #217 (ADR-008), #216 (checkpoint
+  U62), #215 (#214 decision provider), #206 (#188, frozen pending #208), #200
+  (U50, owner-escalated via #201 — do not touch), #184 (#173, owner-gated), #181
+  (U30, owner-escalated).
+
+### PR #219 — independent review outcome (SHA `b8682529b1581ec2ecf56f6445e6de267774472c`)
+
+- **APOLLO: `VERIFIED_WITH_GAPS`** (comment `7575881093`) → under the verdict
+  adapter this is **not acceptance**. Reproduced 71 passed / ruff clean / mypy
+  clean and confirmed the prior THEMIS HIGH is fixed. Gaps: (1) enforcement
+  (owner req 2/4) not wired — **owner-gated #178**; (2) `GitHubRefStore` not
+  executed by any test (disclosed, not claimed covered); (3) `run_id` uniqueness
+  documented but unenforced; (4) recovery "liveness check" is a recorded note,
+  not a structural check.
+- **THEMIS: `APPROVE_WITH_NOTES`** (comment `7575883214`) → condition 4 passes;
+  no blocking conditions. Four LOW notes only (append-only wording vs.
+  `_abandon_recovery_intent`; stale recovery intent wedges `renew` until expiry;
+  `NOT_EXPIRED` label on a lost CAS; stale PR validation numbers). All prior
+  `3e73034` findings confirmed fixed and independently re-verified.
+- **Gate result:** condition 3 **FAILED** (APOLLO not `VERIFIED`); conditions 1,
+  2 (path-filter exemption, 0 check-runs), 4 pass; 5–9 not reached. **Not
+  merged.** ATHENA's own inspection confirmed the remediation code (renew
+  post-append fencing, expired-refusal, release `NotLeaseOwner`, recover
+  non-empty `inspect` + double expiry re-validation + `_confirm`).
+
+### Decisions
+
+- **Owner decision required (escalated on PR #219, comment `7575962397`).** The
+  only blocking gap is the #178-gated enforcement wiring. Whether to merge the
+  lease *mechanism* now with enforcement deferred, or hold #219 until #178 is
+  authorized, is a scope decision on an owner-gated boundary — **not** a routine
+  technical question ZEUS can decide without relaxing an owner gate. Options
+  presented: A authorize #178 wiring now (→ fresh APOLLO can reach `VERIFIED`);
+  B merge the foundation as-is; C hold. ATHENA recommends A (or B if #178 is
+  delayed).
+- **Authority classification:** owner-reserved scope decision (#178). No ZEUS
+  adjudication requested — no specialist conflict, and the blocking condition is
+  an owner gate, not a technical dispute.
+- **No merge** was performed; #182 stays **OPEN**.
+
+### Validation performed
+
+- Read both independent reports; confirmed each carries the full 40-character SHA
+  `b8682529…` equal to the PR head and is posted as a PR comment. **Did not
+  author, edit, or paraphrase either report.**
+- Independently re-derived the gate: head `b868252`, base `ae47c3d`, 0 check-runs
+  (path-filter exemption, `backend-ci.yml` scoped to `backend/**`), 5 files
+  additive (`scripts/**` + `docs/**`), PR `MERGEABLE`, not draft.
+- ATHENA-side diff inspection of `scripts/athena/lease.py` renew/release/recover.
+
+### Exact next safe action
+
+1. **Owner ruling on #178 scope** (Option A/B/C on PR #219). Until then, do not
+   merge #219 and do not re-run APOLLO — any change voids the current verdicts.
+2. If the owner authorizes work without #178: dispatch HEPHAESTUS to close the
+   *addressable* gaps on `athena/issue-182-coordinator-lease` — a `GitHubRefStore`
+   fake-HTTP contract test (create/409-422/read-back) and duplicate-`run_id`
+   rejection — then spawn fresh independent APOLLO + THEMIS on the new SHA. This
+   shrinks the gap list but **cannot** reach `VERIFIED` while the #178 enforcement
+   gap remains.
+3. Merge #219 only when all nine conditions hold on the current head, then verify
+   the merge commit + post-merge CI and close #182 only after that.
+4. Independently review and merge this checkpoint PR (#220) under the nine-
+   condition gate when a slot is free (docs-only path-filter exemption). Do not
+   touch owner-escalated #200, #184, #181, #206 without their owner decisions.
+
+### Blockers / risks
+
+- #219 cannot reach `VERIFIED` while enforcement is #178-gated → the gate is
+  blocked on an owner scope decision, not on further code.
+- Multiple concurrent checkpoint PRs (#216, #218, #220) and stale `CONFLICTING`
+  PRs (#200, #184, #181) persist — the overlap/duplication symptom #182 tracks.
+  Consolidate checkpoints when safe; never touch owner-escalated PRs.
+- The recurring mid-run workspace deletion (U67, U68) is a live environment
+  symptom; `/tmp` clones keep recovery viable but this is worth owner awareness.
+
 
 ## Current checkpoint (U67 — 2026-12-10T04:50Z)
 

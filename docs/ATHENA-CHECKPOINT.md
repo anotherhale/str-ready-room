@@ -37,7 +37,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > code, CI, workflow, ADR, gate, or authority change. This block supersedes U73;
 > every block below is history.
 
-### State (GitHub-derivable values, read 2026-12-10T09:45Z; PR #225 review state read through 10:45Z)
+### State (GitHub-derivable values, read 2026-12-10T09:45Z; PR #225 review state read through 10:43Z)
 
 - **`main`:** `de0ee4aed7f8b21a01800df31b04557917c86025` — squash merge of PR #224
   (U73 checkpoint), merged 2026-12-10T09:42:29Z.
@@ -141,7 +141,7 @@ owner-directed issues were missing from the backlog list. Revision 4 then overst
    reconciliation: reconcile the ADR and its invariants against current `main` and
    open a fresh PR per the owner directive `7540067002`; then #13 (ADR-011) per
    `7540068283`. Verify the directive and the issue's live state before dispatch, and
-   do not restart the closed drafts #147/#150.
+   do not restart the closed PRs #147/#150.
 2. Do not dispatch #215 work. Await the owner's answer to `7574646572` (register a
    credential and re-authorize Option B, direct another option, or defer); fresh
    APOLLO and THEMIS reviews cannot clear the gate while the vendor-contract gap
@@ -165,7 +165,7 @@ checkpoint and its review cycle. In priority order:
 
 - **#12** (ADR-010: workflow persistence, retries, cancellation, idempotency) is the
   next eligible unit. It is open, labelled `ready`, carries no `blocked` label, and
-  has no open PR. The owner closed the stale draft PR #147 and directed a fresh
+  has no open PR. The owner closed the stale PR #147 and directed a fresh
   submission: "Issue #12 remains open. Recreate only the still-valid
   ADR/invariant changes against current main and validate them in a fresh PR"
   (`7540067002`, 2026-12-09T04:12:25Z). Earlier blocks already named it as the next

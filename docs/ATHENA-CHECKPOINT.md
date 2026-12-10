@@ -34,7 +34,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > workflow, gate, or authority changed. It supersedes U74 as the current block; U74 and every block
 > below it is history.
 
-### State (GitHub-derivable, read 2026-12-10T04:35Z)
+### State (GitHub-derivable, read 2026-12-10T11:38Z UTC)
 
 - **`main`:** `9557cd195d5cc0136ce4adae36e7c1691ec1bb2c` — squash merge of **PR #225**
   (U74 checkpoint), merged 2026-12-10T11:07:49Z at head `435765acde7160eef96053946a9fa2379dc109de`.
@@ -66,7 +66,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   `approvals:decide` exist in `domain/authorization/permissions.py`; `WORKFLOWS_MANAGE` is in
   `_ADMIN_ONLY` in `domain/authorization/policies.py`.
 - **PR #226** opened: `athena/adr-010-workflow-persistence` → `main`, head
-  `31387b1acce0dc929a0d5aa477869acfa563ef0a`, commit `31387b1`, diff two files (`+409`/−1).
+  `31387b1acce0dc929a0d5aa477869acfa563ef0a`, commit `31387b1`, diff two files (`+410`/−1).
   Coordination state recorded on the PR at comment `7584710897`. Verified `MERGEABLE`/`CLEAN`,
   not a draft.
 - **Owner decision brief posted on issue #12** at comment `7584739375`: options A (accept),
@@ -74,7 +74,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   deserve scrutiny — persisted `waiting_approval` excluded from recovery with no wait timeout, and
   no first-release catalog type setting `approval_required`.
 - **This checkpoint** ships as **PR #227** (`athena/checkpoint-u75`), `MERGEABLE`/`CLEAN`,
-  `docs/ATHENA-CHECKPOINT.md` only, `+97`/−3.
+  `docs/ATHENA-CHECKPOINT.md` only, additive block plus three resume-pointer edits. The exact line
+  count is deliberately omitted: a self-referential size figure goes stale on the commit that fixes
+  it, which is the defect both independent reviewers found on the previous revision.
 
 ### Decisions
 

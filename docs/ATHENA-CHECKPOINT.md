@@ -41,12 +41,11 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **Single writer — not satisfied; recorded honestly.** A competing ATHENA-disclosed
   writer was still live when this run started. It committed `9a361a0` at 02:25:35Z and
   posted handover comment `7573001684` at 02:36:57Z, conceding ownership of
-  `athena/checkpoint-u62` to this run. This run is the only writer that pushed to the
-  branch after that handover. The single-writer invariant is therefore violated in
-  practice for this window; serializing overlapping runs is the owner's open decision
-  under issue #182, and this run does not claim it. No agent-conversation id is recorded
-  here: those ids are not resolvable from GitHub, so the record cites only the commit and
-  the comment a reviewer can read.
+  `athena/checkpoint-u62` to this run. The single-writer invariant is therefore violated
+  in practice for this window; serializing overlapping runs is the owner's open decision
+  under issue #182, and this run does not claim it. The record cites only the commit and
+  the comment a reviewer can read; no agent-conversation id is recorded, because those
+  ids are not resolvable from GitHub.
 - **No live head or live status is recorded in this block, by design** — see the
   rule below.
 
@@ -77,8 +76,16 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **Corrected this block after a competing writer surfaced.** The single-writer bullet
   as first drafted claimed no competing ATHENA writer was live; live state contradicted
   it, so the bullet now records the violation instead of claiming exclusivity.
-- **Dispatched fresh independent APOLLO and THEMIS reviews** of the head that
-  carries this block, in two separate conversations that are not the implementer's.
+- **Broke freeze rule 3 once, deliberately, and records it.** A correction commit landed
+  while the first cycle-6 reviews were running, because the drafted claim was false.
+  APOLLO's report on that superseded head is `VERIFIED_WITH_GAPS` (comment `7573053520`,
+  reviewed SHA `cca70240b6feda87127ae59c2bb65b6711673d83`), so it is not evidence for
+  this head; fresh reports are required for the head that carries this block.
+- **No verdict is recorded for the head that carries this block, by rule.** A review
+  verdict can only be bound to a SHA that already exists, so recording one here would
+  move the head and void it. Independent APOLLO and THEMIS reports are posted on PR #216
+  as their own comments and are cited by comment id in the next checkpoint unit. A merge
+  is authorized only by the nine-condition gate applied to the live head.
 
 ### Rule adopted to end the recurring defect class
 

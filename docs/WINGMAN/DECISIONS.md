@@ -133,3 +133,31 @@ yet" is truthful; a green test built on a borrowed grant is not.
 inherit it with no change. `test_team_lead_has_no_demo_grant_until_adr_004_lands`
 pins this and must be deleted by #18.
 
+
+### C-008 — "Regenerating the index twice produces no diff" scopes to `EXECUTION_LOG.md`
+
+**Context.** APOLLO's verification of PR #171 (#157) returned `VERIFIED_WITH_GAPS`
+because a second `coordination.py index` run still changes `RUNS.md`: its header
+carries the wall-clock render time and its rows carry `{age}m ago`, so the
+generated registry snapshot moves on every run. #157's acceptance criterion reads
+"Regenerating the index twice produces no diff."
+
+**Decision (ZEUS, `ZEUS-2026-12-10-D01`).** In #157 "the index" is
+`EXECUTION_LOG.md`, exactly as the issue's own scope text defines it —
+"`coordination.py index` regenerates `EXECUTION_LOG.md` as an index of the
+per-run log files". Idempotency is required of `EXECUTION_LOG.md`, and it holds
+byte-for-byte. `RUNS.md` is the generated snapshot of the live registry, not the
+index; its wall-clock content is intentional and pre-existing, and #157 lists
+log-schema and historical-rewrite changes as out of scope, so changing its
+rendering is a separate ticket rather than a defect in this one.
+
+**Why not the other way.** Freezing `RUNS.md` would delete the relative-age
+signal that makes the registry snapshot useful, and would change pre-existing
+behaviour under a ticket that excludes it — a scope expansion disguised as
+making a criterion pass.
+
+**Consequence.** G1 is not an unmet acceptance criterion for #157. A determinism
+requirement for `RUNS.md` needs its own ticket and its own acceptance wording.
+This decision interprets an existing criterion; it waives no check, and APOLLO
+and THEMIS still gate PR #171 on its own exact SHA.
+

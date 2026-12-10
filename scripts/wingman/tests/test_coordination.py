@@ -38,6 +38,7 @@ from wingman.coordination import (
     StoreError,
     _iso,
     render_execution_log_index,
+    write_run_log,
 )
 
 START = datetime(2026, 11, 24, 19, 0, tzinfo=UTC)
@@ -602,6 +603,65 @@ def test_execution_log_index_handles_missing_logs_dir(tmp_path) -> None:
     rendered = render_execution_log_index(tmp_path / "missing", "# Original\n")
     assert "no per-run logs yet" in rendered
     assert "# Original" in rendered
+
+
+def test_archive_marker_mentioned_inline_never_truncates_history(tmp_path) -> None:
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    history = (
+        "# WINGMAN Execution Log\n"
+        "\n"
+        "## Session 1\n"
+        "\n"
+        f"The index keeps history below `{EXECUTION_LOG_ARCHIVE_MARKER}`.\n"
+        "\n"
+        "## Session 2\n"
+        "\n"
+        "later entry\n"
+    )
+
+    rendered = render_execution_log_index(logs, history)
+
+    assert "## Session 1" in rendered
+    assert "later entry" in rendered
+    assert rendered.count(EXECUTION_LOG_ARCHIVE_MARKER) == 2  # real marker + inline mention
+    assert render_execution_log_index(logs, rendered) == rendered
+
+
+def test_write_run_log_is_create_only(tmp_path) -> None:
+    logs = tmp_path / "logs"
+
+    path = write_run_log(logs, "20261210T0000Z-aaaa", "# Run A\n\nalpha\n")
+
+    assert path == logs / "20261210T0000Z-aaaa.md"
+    assert path.read_text(encoding="utf-8") == "# Run A\n\nalpha\n"
+    with pytest.raises(FileExistsError):
+        write_run_log(logs, "20261210T0000Z-aaaa", "# Run A\n\nclobber\n")
+    assert path.read_text(encoding="utf-8") == "# Run A\n\nalpha\n"
+
+
+def test_write_run_log_rejects_path_traversal(tmp_path) -> None:
+    for bad in ("", "..", "../escape", "a/b", "a\\b"):
+        with pytest.raises(ValueError):
+            write_run_log(tmp_path / "logs", bad, "# Run\n")
+    assert not (tmp_path / "escape.md").exists()
+
+
+def test_two_runs_write_independent_logs_through_the_writer(tmp_path) -> None:
+    logs = tmp_path / "logs"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(
+            pool.map(
+                lambda pair: write_run_log(logs, *pair),
+                [("run-a", "# A\n\nalpha\n"), ("run-b", "# B\n\nbravo\n")],
+            )
+        )
+
+    assert (logs / "run-a.md").read_text(encoding="utf-8") == "# A\n\nalpha\n"
+    assert (logs / "run-b.md").read_text(encoding="utf-8") == "# B\n\nbravo\n"
+    rendered = render_execution_log_index(logs, "")
+    assert "run-a" in rendered and "run-b" in rendered
 
 
 # ------------------------------------------------------------- legacy transition

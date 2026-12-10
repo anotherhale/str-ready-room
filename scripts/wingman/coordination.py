@@ -1337,10 +1337,30 @@ def render_execution_log_index(logs_dir: str | Path, existing: str) -> str:
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
+def write_run_log(logs_dir: str | Path, run_id: str, body: str) -> Path:
+    """Write this run's own ``logs/<RUN_ID>.md`` and return its path.
+
+    The write is create-only (``O_EXCL``), so a run can never append to or
+    overwrite another run's log: a duplicate id raises ``FileExistsError``
+    instead of silently interleaving two sessions in one file.
+    """
+    if not run_id or "/" in run_id or "\\" in run_id or run_id in {".", ".."}:
+        raise ValueError(f"invalid run id: {run_id!r}")
+    logs_path = Path(logs_dir)
+    logs_path.mkdir(parents=True, exist_ok=True)
+    path = logs_path / f"{run_id}.md"
+    with open(path, "x", encoding="utf-8") as handle:
+        handle.write(body)
+    return path
+
+
 def _archive_portion(existing: str) -> str:
-    marker_at = existing.find(EXECUTION_LOG_ARCHIVE_MARKER)
-    if marker_at != -1:
-        return existing[marker_at + len(EXECUTION_LOG_ARCHIVE_MARKER) :].lstrip("\n")
+    # Anchor on a whole marker line. Historical entries legitimately mention the
+    # marker text inline, and a substring match would silently drop them.
+    lines = existing.split("\n")
+    for index, line in enumerate(lines):
+        if line.strip() == EXECUTION_LOG_ARCHIVE_MARKER:
+            return "\n".join(lines[index + 1 :]).lstrip("\n")
     return existing.lstrip("\n")
 
 

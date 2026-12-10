@@ -225,7 +225,9 @@ STATE.md / CHECKPOINT.json     derived summary, reconciled, never authoritative 
 ```
 
 A run writes only its own `logs/<RUN_ID>.md`; concurrent runs therefore never race a
-shared tail. `EXECUTION_LOG.md` is regenerated from those files by
+shared tail. Use `wingman.coordination.write_run_log`, which creates the file
+exclusively and raises `FileExistsError` rather than overwriting another run's log.
+`EXECUTION_LOG.md` is regenerated from those files by
 `python3 -m wingman.coordination index` and keeps the pre-index history verbatim below
 its archive marker. Regenerating it is idempotent; do not hand-edit it.
 

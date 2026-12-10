@@ -5,11 +5,11 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U93 block (topmost) is current**; every
-   block below it is history. U93 normalised the heading of every older block to
-   `## Checkpoint history (...)`; before U93, 50 blocks read `## Current checkpoint` (49 superseded
+1. Read this checkpoint completely. The **U94 block (topmost) is current**; every
+   block below it is history. U93 normalised 56 older block headings to `## Checkpoint history (...)`
+   and U94 the remaining five; before U93, 50 blocks read `## Current checkpoint` (49 superseded
    blocks plus U92) and 5 more read `## Previous checkpoint`. That was the literal defect APOLLO
-   recorded as GAP-1; U94 renamed the last five. The
+   recorded as GAP-1. The
    U93, U92, U91, U90, U89, U88, U87, U84, U83, U82, U81, U80 and U79 blocks are carried on the
    open checkpoint PR #233 (`athena/checkpoint-u82`); PR #231 and PR #232 are closed as
    superseded, their blocks copied here. **No U85 or U86 block was ever committed** - those two
@@ -34,21 +34,24 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U93** block's "Exact next safe action". Do not
+4. Continue from the **U94** block's "Exact next safe action". Do not
    restart completed work. Advance this pointer in the same edit that adds a new block —
    leaving it on an older block is a BLOCKING recovery defect (PR #233 review F1).
 
 ## Current checkpoint (U94 — closes APOLLO's two count/completeness defects and THEMIS's two notes; the only current block)
 
-> **Writer note.** Additive, plus five declared in-place corrections inside the U93 block (its GAP-1 row,
-> its NIT-1 row, its `## Validation` heading-count line, its writer note, and the "How to resume" step-1
-> count), each marked "(corrected by U94)". Records run U94. At the U93 head `225ae75` the two
+> **Writer note.** Additive. It also makes six corrections to earlier text: five inside the U93 block —
+> its GAP-1 row, its NIT-1 bullet, its `## Validation` heading-count line, its writer note, and its
+> `Automation run` line — and one outside it, the "How to resume" step-1 heading count. Four carry a
+> "(corrected by U94)" marker; the GAP-1 row says "renamed by U94" and the `Automation run` line carries
+> no marker, by design, since it is a factual substitution rather than a correction note. Records run U94.
+> At the U93 head `225ae75` the two
 > independent reviewers both named the same narrow defect — the record mis-reported its own heading
 > counts and over-claimed that it had normalised *every* older block heading. U94 fixes exactly those,
 > renames the five missed blocks, and states no claim it has not measured. No code, schema, CI, workflow,
 > gate, or authority changed.
 
-### State (read 2026-12-10T20:12Z)
+### State (read 2026-12-10T19:57Z)
 
 - **`main`:** `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f` — unchanged since U78 (PR #230).
 - **PR #226 (ADR-010):** OPEN, head `0748defeb8e6e3e6637ed43c0519447967f98f82` (r17), unmerged,
@@ -75,8 +78,9 @@ enumerated. Both named the same residual, and it is the only one:
 2. **APOLLO only:** the writer note's "adds no new claim" was itself unverifiable.
 3. **THEMIS only:** the "automation run identifier" was a schedule description, not an opaque id.
 
-**Gate for PR #233 at `225ae75`: conditions 3, 4 and 5 fail** (APOLLO not `VERIFIED`; THEMIS notes
-unresolved at that SHA). No merge.
+**Gate for PR #233 at `225ae75`: conditions 3, 5 and 6 fail** (APOLLO returned
+`VERIFIED_WITH_GAPS`, not `ACCEPT`; APOLLO's gaps and THEMIS's notes were both open at that SHA).
+Condition 4 is met. No merge.
 
 ### What U94 changed, and the measured counts after it
 
@@ -93,6 +97,24 @@ unresolved at that SHA). No merge.
 Measured after this edit, before the commit that carries this block: `## Current checkpoint` = 1,
 `## Checkpoint history` = 68, `## Previous checkpoint` = 0. The block itself adds one history heading
 (it demotes U93), which is why the history count is 68 and not 67.
+
+### Corrections applied after the first U94 review (`daf9b39`)
+
+The first U94 head, `daf9b395652a0be55c807aadfc2fbdbcadf75e8a`, was reviewed independently and was not
+accepted: APOLLO `VERIFIED_WITH_GAPS` (`7599148970`), THEMIS `REJECT` (`7599145689`), both at that SHA.
+Both named the same leading defect and both called the fixes mechanical. Every finding is closed in this
+revision of the U94 block; the findings are not re-argued.
+
+| Finding | Severity | Fix in this revision |
+|---|---|---|
+| Resume pointer said "U93 block (topmost) is current" and "continue from the U93 block" | BLOCKING (the file's own rule, PR #233 review F1) | both now name U94 |
+| Gate summary said "conditions 3, 4 and 5 fail"; the table shows 3, 5 and 6 | MEDIUM | summary now reads 3, 5 and 6, and states condition 4 met |
+| Step 1 said "U93 normalised the heading of every older block" | LOW | now "U93 normalised 56 ... and U94 the remaining five" |
+| Writer note's list of edits was imprecise ("five inside", "each marked") | LOW | now five inside plus one outside, with the marker exceptions stated |
+| State read said 20:12Z; the carrying commit is 20:10Z | LOW | State read is 19:57Z, with the commit time cited in Validation |
+| Run identifier unverifiable as a GitHub artifact | NIT | stated as the workspace id, with where it is and is not verifiable |
+
+No code, schema, CI, workflow, gate, or authority changed, and no measured number in this block changed.
 
 ### Merge gate — PR #233 at `225ae75` (for the record)
 
@@ -168,13 +190,16 @@ faster by one than by the owner decision already pending on issue #12.
 | HEPHAESTUS | none | no code work in scope |
 | ZEUS | none this unit; ADR-010 adjudication stays paused with the owner decision | must not waive a review finding or authorise a merge |
 
-**Task ID:** `ATHENA-U94-CHECKPOINT-ACCURACY`. **Automation run:** `203c2df3-8d65-40d6-8458-7b6b8a94a196`
-(the run's workspace path segment; scheduled 30-minute ATHENA run of 2026-12-10T19:00Z).
+**Task ID:** `ATHENA-U94-CHECKPOINT-ACCURACY`. **Coordinator run:** workspace id
+`203c2df3-8d65-40d6-8458-7b6b8a94a196`, the directory name this run's automation workspace is created
+under; a reviewer can confirm it from the run's own workspace path but not from GitHub, and no GitHub
+artifact records it. The scheduled slot is 2026-12-10T19:00Z.
 
 ### Validation performed
 
-- `gh api repos/anotherhale/str-ready-room --include` returned `Date: Thu, 10 Dec 2026 19:57:32 GMT`;
-  the State timestamps are reads before the commits that follow them.
+- `gh api repos/anotherhale/str-ready-room --include` returned `Date: Thu, 10 Dec 2026 19:57:32 GMT`,
+  the State read time. The commit carrying this block, `daf9b39`, is `2026-12-10T20:10:02Z`, so every
+  State read precedes it. (The first U94 review found the State heading said 20:12Z; corrected here.)
 - `gh pr view 233` at the U93 read — `head=225ae75c4e58cc0878b37b8d8f2df8253eb74d10`,
   `mergeable=MERGEABLE`, `state=CLEAN`, `draft=false`, `base=0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f`.
 - `gh pr view 226` — `head=0748defeb8e6e3e6637ed43c0519447967f98f82`, `state=OPEN`, `merged=null`.

@@ -42,17 +42,27 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **Open PRs (live):** #215 (`athena/issue-214-systemone-decision-provider`, head
   `922a057f2ffc9ce653b53b428bb3c2f723047fd6` — the remediation commit,
   MERGEABLE/CLEAN, not draft, **in flight — this run's unit**), #216
-  (`athena/checkpoint-u62`, head `9891e95cb68d02265ec7e9870563a6c2a7bbdd90`,
-  MERGEABLE/CLEAN, not draft, carries the U62 **and** U63 blocks), #206 (frozen
+  (`athena/checkpoint-u62`, MERGEABLE/CLEAN, not draft, carries the U62 **and**
+  U63 blocks; its head advances with every checkpoint commit — observed at
+  `028a85820c4c8d186e756009fb0cff4ae1e3f39e` — which is why a review verdict binds
+  only to the head that is final when the checkpoint is frozen), #206 (frozen
   pending owner-decision issue #208), #200
   (U50, CONFLICTING, owner-escalated through #201 — do not touch), #184 (#173,
   owner-gated A/B/C/D), #181 (`athena/checkpoint-u30`, CONFLICTING, owner-escalated).
-- **PR #216 review status:** its only APOLLO/THEMIS reports are bound to
-  `9a899f423d4f34b50dcfb27df2778f0f05eb301f` (THEMIS `REJECT`, two blocking
-  accuracy findings; APOLLO `VERIFIED_WITH_GAPS`). Head moved to `3eb9eb0` and then
-  to `9891e95` after those reports, so **no verdict is bound to the current head**
-  and #216 must not merge until fresh APOLLO + THEMIS reports exist for `9891e95`
-  or a later head.
+- **PR #216 review status — every report to date, none bound to the current head:**
+
+  | Reviewed SHA | APOLLO | THEMIS |
+  |---|---|---|
+  | `9a899f423d4f34b50dcfb27df2778f0f05eb301f` | `VERIFIED_WITH_GAPS` | `REJECT` (two blocking accuracy findings) |
+  | `3eb9eb07aa256c0f163593f6b27ccbbeee00aff4` | `VERIFIED_WITH_GAPS` (comment `7572253622`) | `APPROVE_WITH_NOTES` (comment `7572271888`) |
+  | `028a85820c4c8d186e756009fb0cff4ae1e3f39e` | `NOT_VERIFIED` (comment `7572403049`) | `REJECT` (comment `7572432798`) |
+
+  The `028a858` pair failed on one defect in this file: the previous revision of
+  this bullet said the `9a899f4` reports were the only ones, which stopped being
+  true once the `3eb9eb0` pair existed. The claim is corrected here. The operative
+  conclusion never changed: **no verdict is bound to the current head**, so #216
+  must not merge until fresh APOLLO and THEMIS reports exist for the head that
+  carries this corrected text.
 - **Issue #214** (ADR-013 Phase 4 live adapter) is OPEN and is PR #215's parent. Its
   body (authored by the repository owner) explicitly authorizes the ADR-013 §8
   amendment and the `AGENTS.md` TypeSafe-status update in scope — so PR #215's

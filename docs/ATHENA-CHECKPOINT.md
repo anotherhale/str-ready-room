@@ -39,8 +39,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 - **`main`:** `de0ee4aed7f8b21a01800df31b04557917c86025` — squash merge of PR #224
   (U73 checkpoint), merged 2026-12-10T09:42:29Z.
-- **Open PRs (8):** #219, #217, #216 (CONFLICTING), #215, #206, #200 (CONFLICTING),
-  #184 (CONFLICTING), #181 (CONFLICTING).
+- **Open PRs (8, excluding this PR):** #219, #217, #216 (CONFLICTING), #215, #206,
+  #200 (CONFLICTING), #184 (CONFLICTING), #181 (CONFLICTING).
 - **Check-runs on `de0ee4ae`:** `total_count: 0`, and
   `actions/runs?head_sha=de0ee4ae` → `total_count: 0`. Expected: the only workflow,
   `.github/workflows/backend-ci.yml`, is path-filtered to `backend/**` and itself,
@@ -96,21 +96,32 @@ run failed.
   needs owner authorization (brief `7575962397`).
 - **#217** (ADR-008) carries an ADR at `Status: Proposed`; acceptance is an owner
   decision.
-- **#215** has owner authorization for an Option B live-credential verification run
-  (`7574473804`), but its APOLLO and THEMIS verdicts are bound to `922a057` while
-  the head is `793f6e34`; any merge needs fresh exact-SHA evidence.
+- **#215 is owner-blocked.** The authorized Option B live-credential run was
+  attempted and reported `BLOCKED` (`7574646572`): no decision-provider credential
+  or endpoint exists in the approved store or environment, so no live call was made
+  and APOLLO's vendor wire-contract gap is unchanged. Fresh reviews alone cannot
+  clear the gate; the owner must register a credential and re-authorize, direct
+  another option, or defer. Its existing verdicts are also stale for the current
+  head `793f6e34` (both bound to `922a057`).
 - **#216, #200, #184, #181** are `CONFLICTING`; #200 is owner-escalated through
   #201 and must not be touched without that decision.
-- Four open PRs are drafts or awaiting owner input; none is blocked on ATHENA.
+- **#206 is frozen on an owner decision.** It is `MERGEABLE` at `4a9a4ada`, but the
+  three-cycle remediation cap was reached with APOLLO `VERIFIED_WITH_GAPS`, so its
+  disposition is open as #208. No open PR is a draft.
+- None of the remaining open PRs is blocked on ATHENA: each is owner-gated,
+  owner-blocked, or conflicting as recorded above.
 
 ### Exact next safe action
 
-1. Obtain fresh APOLLO and THEMIS reviews bound to the current head of **#215**
-   (`793f6e34`), since the existing verdicts are stale for that SHA, then run the
-   nine-condition gate on the result.
-2. If the owner answers the #219 enforcement question (`7575962397`), dispatch
-   HEPHAESTUS to wire `acquire()`/`renew()`/`release()` into the coordinator
-   contract, then obtain fresh APOLLO and THEMIS on the resulting SHA.
+1. Do not dispatch #215 work. Await the owner's answer to `7574646572` (register a
+   credential and re-authorize Option B, direct another option, or defer); fresh
+   APOLLO and THEMIS reviews cannot clear the gate while the vendor-contract gap
+   stands.
+2. If the owner answers the #219 enforcement question (`7575962397`), act on the
+   option chosen: **A** — dispatch HEPHAESTUS to wire `acquire()`/`renew()`/
+   `release()` into the coordinator contract, then obtain fresh APOLLO and THEMIS on
+   the resulting SHA; **B** — run the nine-condition gate on `b8682529` as it stands,
+   which still needs an accepting APOLLO verdict; **C** — hold and record the hold.
 3. If the owner answers #182 on the timeout (`7580847860`), apply the chosen
    `timeout` to the single enabled coordinator automation and record it here.
 4. Merge nothing without fresh exact-SHA APOLLO `VERIFIED` and THEMIS

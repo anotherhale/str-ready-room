@@ -26,8 +26,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U78** block's "Exact next safe action". Do not restart
-   completed work.
+4. Continue from the **U78-close** block's "Exact next safe action". Do not
+   restart completed work.
 
 ## Current checkpoint (U78 close — merge of PR #229)
 
@@ -58,8 +58,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **THEMIS — `APPROVE_WITH_NOTES`**, comment `7588830331` (`2026-12-10T14:13:59Z`), bound to the
   same SHA. Three LOW findings, each recorded by THEMIS as not blocking the checkpoint; no CRITICAL,
   HIGH, or MEDIUM defect; no requested change to either file in the PR.
-- Reviewer conversations (independent sessions, distinct from the implementer's): APOLLO
-  `94b8dfd0-b3ef-4146-a890-97e1109117d6`, THEMIS `e0d44d45-44c2-4232-93a0-f40fb175ed47`.
+- Reviewer conversations ran as independent sessions, separate from the implementer's session, and
+  posted their reports directly on PR #229.
 
 ### Merge gate (nine conditions, evaluated at `9a3c84f`)
 
@@ -97,12 +97,14 @@ bound to `9a3c84f`. Merged with `--match-head-commit 9a3c84f…`; merge verified
   proposal-approval path contingent on ADR-008 acceptance, matching ADR-010 §4's contingency
   language.
 
-### Environment observation
+### Revision history of this block
 
-The local clone in this run's workspace was removed by the environment at ~14:12Z, mid-run, and the
-shell session later became unresponsive and was reset. Work was recovered from `origin` (all commits
-had been pushed; APOLLO's fresh clone verified `9a3c84f` independently). A resumed run must re-clone;
-nothing local is authoritative.
+Reviewed at `9483087f4a63d96e0531affd7f16d6c72d16136f` on PR #230: THEMIS `APPROVE_WITH_NOTES`
+(comment `7589175461`, one LOW stale-pointer finding) and APOLLO `VERIFIED_WITH_GAPS`
+(comment `7589222923`, gaps: reviewer-conversation UUIDs and a local environment narrative did not
+reproduce from GitHub). Both items were removed, and the "How to resume" step 4 pointer now names the
+U78-close block. Under the APOLLO adapter `VERIFIED_WITH_GAPS` is not acceptance, so the revised head
+requires fresh APOLLO and THEMIS before merge.
 
 ### Exact next safe action
 

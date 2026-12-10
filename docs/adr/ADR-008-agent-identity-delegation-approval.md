@@ -1,0 +1,260 @@
+# ADR-008: Agent identity, delegation, and approval binding
+
+- **Status:** Proposed — awaiting owner acceptance ([#10](https://github.com/anotherhale/str-ready-room/issues/10))
+- **Date:** 2026-12-10
+- **Supersedes:** none
+- **Related:** ADR-004 (role and permission matrix), ADR-005 (data isolation),
+  ADR-006 (task scope and ownership), ADR-009 (Jev provider and context),
+  ADR-013 (decision intelligence)
+- **Reconciled against:** `main` at `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e`
+
+## Context
+
+Humans, agents, and delegated authority are three different things
+(`docs/SQUADRON_PLATFORM_EXPANSION.md` §10). A human principal acts with a role
+and a scope. An agent is a registered, versioned actor that holds **no** role. A
+delegation is an explicit, revocable, expiring grant that lets a named agent act
+for a named human, for a named purpose, within a bounded capability set.
+
+No agent runtime exists today. What does exist, and constrains this decision:
+
+| Existing element | Where | What it fixes |
+|---|---|---|
+| `Principal(id, display_name, timezone, roles, attributes)` | `domain/identity/principal.py` | Identity answers *who*; it carries no agent marker |
+| `AuthorizationPolicyService.decide()` | `domain/authorization/authorization_service.py` | Ordered, short-circuiting check: `ACTIVE` membership → permission → resource scope → ownership |
+| `ResourceScope` | `domain/authorization/authorization_service.py` | `personal`, `shared`, `team`, `squadron`, `duty_position` |
+| Permission catalog | `domain/authorization/permissions.py` | Already includes `agents:*`, `delegations:*`, `approvals:*`, `workflows:*` |
+| Role grants | `domain/authorization/policies.py` | `AGENTS_MANAGE` is admin-only; `AGENTS_READ`/`DELEGATIONS_*` are officer-only |
+| Denial codes | `authorization_service.py` | `forbidden`, `forbidden_membership`, `forbidden_scope`, `forbidden_ownership`, `approval_required` |
+| Advisory AI ports | ADR-009, ADR-013 | A provider receives no principal, permission, repository, or connection string |
+
+Two facts make this decision necessary rather than cosmetic. First, `decide()`
+resolves permissions from the principal's **roles**; an agent holds no roles, so
+an agent principal is denied by construction and cannot be admitted by widening a
+role. Second, `AGENTS.md` already states the outcome — "Agents hold **no**
+roles… They act only through explicit, revocable delegation and may never perform
+a human-accountability action" — but no record defines the records, the check
+order, or the approval binding that make that sentence testable.
+
+## Decision
+
+### 1. Three records, three lifetimes
+
+| Record | Lifetime | Owned by |
+|---|---|---|
+| `AgentIdentity` | Long-lived registration; versioned | A human with `agents:manage` at squadron scope |
+| `Delegation` | Short-lived; expires or is revoked | A human with `delegations:grant` at the delegation's scope |
+| `Approval` | Single-use; bound to one canonical action | A human with `approvals:decide` at the action's scope |
+
+An agent is **not** a role, a scope, a team, or a duty position. It never appears
+in `RoleGrant`, and no policy maps an agent to permissions.
+
+### 2. `AgentIdentity`
+
+| Field | Rule |
+|---|---|
+| `agent_id` | Stable, opaque, server-assigned. Never derived from a name. |
+| `name` | Human label. Not unique-keyed and never used for a decision. |
+| `version` | Monotonic integer, bumped on any capability or behaviour change. Recorded on every action so history is never reinterpreted. |
+| `declared_capabilities` | A set of `Permission` values the agent's code may request. A **declaration**, not a grant. |
+| `registrar_id` | The human principal that registered it. Accountability, not authority. |
+| `squadron_id` | Tenant key (ADR-005). An agent belongs to exactly one squadron. |
+| `enabled` | Operator switch. A disabled agent is denied before any delegation is read. |
+
+`declared_capabilities` is a ceiling on what any delegation to that agent may
+contain. It never grants anything on its own.
+
+### 3. `Delegation`
+
+| Field | Rule |
+|---|---|
+| `delegation_id` | Stable, server-assigned. |
+| `agent_id` | The delegate. Must be registered, enabled, same squadron. |
+| `issued_by` | A human principal holding `delegations:grant` at the delegation's scope. Never an agent. |
+| `purpose` | A short enumerated purpose code, not free text. The action class must match it. |
+| `capabilities` | A set of `Permission` values. Must be a subset of the agent's `declared_capabilities` **and** of a fixed delegation ceiling (§4). |
+| `scope` | One `ResourceScope` plus the concrete ids it applies to (team, duty position, or squadron). |
+| `resource_bounds` | Optional narrowing: task ids, series ids, or a count cap. Empty means "any resource inside `scope`". |
+| `issued_at`, `expires_at` | `expires_at` is mandatory and bounded (default 24 h, maximum 30 days). |
+| `revoked_at`, `revoked_by` | Set by a human with `delegations:revoke`. Revocation is immediate and irreversible for that record. |
+
+A delegation is **attenuated by construction**: it can only ever narrow authority.
+
+### 4. The delegation ceiling
+
+A delegation can never confer:
+
+- `*:manage` (including `squadron:manage`, `members:manage`, `agents:manage`,
+  `workflows:manage`, `categories:manage`, `duty_positions:manage`, `teams:manage`);
+- `approvals:decide` — approval is a human-accountability action;
+- `tasks:acknowledge`, `turnover:acknowledge` — human accountability;
+- `audit:read` and `delegations:*` — authority over the authority system itself;
+- `demo:*` — demo-only verbs;
+- `tasks:delete` — destructive, and already admin-only.
+
+The ceiling is a constant in code, not configuration. Adding a permission to it
+is an amendment to this ADR.
+
+### 5. Effective authority is the intersection, evaluated live
+
+For an agent action, the effective capability set is:
+
+```
+effective = delegation.capabilities
+          ∩ agent.declared_capabilities
+          ∩ delegation_ceiling
+          ∩ delegator's permissions at decision time
+```
+
+The last term is evaluated **on every request**, not cached at grant time. If the
+delegator is suspended, removed, or loses a permission, the delegation loses it in
+the same instant. Authority never widens silently and never survives its source.
+
+### 6. Authorization check order for an agent action
+
+The order extends the existing `decide()` sequence; it does not replace it. Each
+step short-circuits and returns a typed denial.
+
+1. **Agent resolved and enabled.** Unknown, disabled, or cross-squadron agent →
+   `forbidden`.
+2. **Delegator membership `ACTIVE`.** Evaluated before any capability is read,
+   reusing the existing `forbidden_membership` code. A suspended or removed
+   delegator invalidates every delegation they issued.
+3. **Delegation live.** Not revoked, not expired, same squadron → otherwise
+   `forbidden`.
+4. **Purpose match.** The requested action class must equal the delegation's
+   purpose → otherwise `forbidden`.
+5. **Capability.** The requested `Permission` must be in `effective` (§5) →
+   otherwise `forbidden`.
+6. **Resource scope.** Decided by the existing scope logic, using the
+   **delegator's** assembled `ActorContext` (squadron, teams, duty positions). An
+   agent never holds a scope of its own, so it can never act wider than the human
+   who delegated. Denials reuse `forbidden_scope`.
+7. **Resource relationship and `resource_bounds`.** Reuses the existing
+   ownership/relationship logic, then narrows to the bound ids if present.
+8. **Approval gate.** If the action class is consequential, a matching approved
+   `Approval` must exist (§7) → otherwise `approval_required`.
+9. **Audit.** The action is recorded with initiating human, agent id and version,
+   delegation id, capability, target, and result.
+
+Steps 2-3 are the agent equivalent of the existing membership check; steps 6-7
+reuse the existing scope and ownership code unchanged. The agent path adds
+delegation resolution and the approval gate; it does not fork the policy.
+
+### 7. Approval binding
+
+An `Approval` binds one human decision to one exact action.
+
+| Field | Rule |
+|---|---|
+| `approval_id` | Stable, server-assigned. Single-use. |
+| `action_type` | Enumerated. Not free text. |
+| `parameters_hash` | SHA-256 over a canonical JSON encoding of the action's parameters (sorted keys, no insignificant whitespace, no floats). |
+| `proposed_by` | Principal that proposed it: a human, or an agent plus its `run_id`. |
+| `required_permission` | The capability the action needs, recorded for the audit. |
+| `requested_at`, `expires_at` | Approval expires; an expired approval is not usable. |
+| `decided_by`, `decided_at`, `state` | `decided_by` must be a human principal. `state ∈ {pending, approved, rejected, expired, invalidated}`. |
+
+**Invalidation.** Any of the following invalidates an approval; the action then
+requires a new one:
+
+- any change to a parameter that feeds `parameters_hash`;
+- a different target resource;
+- expiry;
+- revocation of the delegation the proposal was made under;
+- the approver losing `approvals:decide` at the action's scope.
+
+**Separation of duties.** An agent can never satisfy an approval: `decided_by`
+must be a human principal, and it must not be the agent. A human may approve a
+proposal their own delegation produced — the delegating human is the accountable
+owner — but the approval records `proposed_by` and `decided_by` separately so the
+relationship is always visible. A human may never approve an action they proposed
+themselves.
+
+### 8. Prohibited by design
+
+- Agents hold no roles and are never a `Principal.roles` entry.
+- Agents never reuse, hold, or present a human session credential, token, or cookie.
+- No agent-to-agent delegation chains. A delegation's `issued_by` is always human.
+- No self-approval, and no agent satisfying a human-approval requirement.
+- No unrestricted shell, filesystem, SQL, HTTP, or generic CRUD tool. Tools are a
+  fixed, enumerated catalog with a declared risk class.
+- A model's output never selects a tool, a query, a filter, or an identity
+  (ADR-009, ADR-013). The model proposes; the application authorizes.
+
+### 9. Audit
+
+Every agent action, every delegation grant and revocation, and every approval
+decision is recorded append-only with: initiating human (when applicable), agent
+id and version, `run_id`, delegation id, capability, target, before/after summary,
+result, and correlation id. Denials are recorded too, with their denial code. No
+secret, credential, or raw provider payload is stored.
+
+## Consequences
+
+- The permission catalog needs no new verbs; `agents:*`, `delegations:*`,
+  `approvals:*`, and `workflows:*` already exist.
+- `AuthorizationPolicyService` gains a delegation-aware entry point, or a thin
+  `AgentAuthorizationService` composes it. Either way the scope and ownership
+  logic is reused, not duplicated; the agent path must not fork the policy.
+- New tables: `agents`, `delegations`, `approvals`, all squadron-scoped with
+  `squadron_id` and `owner_id` (ADR-005). Delegations and approvals are
+  append-oriented; a revocation or decision is a new state, never a rewrite of
+  history.
+- Every agent action costs one extra read (delegation + delegator permissions)
+  and one audit write. That is the price of attenuation; it is not negotiable.
+- `AGENTS.md` gains an agent-runtime section **when this ADR is accepted**, not
+  before. Until acceptance the existing invariant ("agents hold no roles; they act
+  only through explicit, revocable delegation") stands alone.
+- The frontend gains nothing from this ADR. It may display an approval inbox, but
+  it never decides authorization.
+
+## Alternatives considered
+
+| Alternative | Rejected because |
+|---|---|
+| Give agents a synthetic role | Collapses identity and authority, and lets a role grant outlive its delegator. A role cannot attenuate or expire per action. |
+| Let the agent inherit the initiating human's session | Explicitly forbidden by §10; it makes every agent action indistinguishable from the human's own and defeats audit. |
+| Cache effective authority at delegation time | A delegation would survive the delegator's suspension or a permission change. Live intersection is stricter and simpler to reason about. |
+| Bind approvals to a free-text description | A changed parameter would not invalidate the approval. The hash binding is what makes "the human approved *this*" testable. |
+| Let an agent approve its own proposal | Removes the human accountability the whole model exists to preserve. |
+
+## Unresolved questions (confirmable defaults, non-blocking)
+
+1. **Default delegation lifetime.** Proposed: 24 h default, 30 days maximum.
+2. **Approval expiry.** Proposed: 72 h, then `expired`.
+3. **Denial audit volume.** Proposed: record all denials; revisit if volume
+   becomes a problem.
+4. **Delegation ceiling review cadence.** Proposed: reviewed whenever a permission
+   is added to `Permission`.
+
+Each has a working default and can be amended without changing the model.
+
+## Validation
+
+Documentation only; no code, schema, or migration changed. Checked against
+`main` at `ae47c3d`:
+
+- The check order in §6 extends, and does not contradict, the order implemented in
+  `domain/authorization/authorization_service.py` (`membership → permission →
+  scope → ownership`).
+- The capability sets in §3-§5 reference only existing `Permission` values in
+  `domain/authorization/permissions.py`.
+- The ceiling in §4 matches the existing role grants: `AGENTS_MANAGE` is
+  admin-only and `DELEGATIONS_*` are officer-only in `policies.py`.
+- The prohibitions in §8 match the durable invariants already stated in
+  `AGENTS.md` and ADR-009 / ADR-013.
+- Acceptance scenarios 10-13 of `docs/SQUADRON_PLATFORM_EXPANSION.md` are each
+  addressed: 10 → §1-§6, 11 → §2, §7, §9, 12 → §5-§7, 13 → §9.
+
+## References
+
+- `docs/SQUADRON_PLATFORM_EXPANSION.md` §10 (agent identity, authentication,
+  delegation), §11 (agentic workflows), §12 (authorization), §13 (audit)
+- `AGENTS.md` — identity and authorization invariants
+- `docs/adr/ADR-004-role-permission-matrix.md`
+- `docs/adr/ADR-005-data-isolation-migration.md`
+- `docs/adr/ADR-006-task-scope-sharing.md`
+- `docs/adr/ADR-009-jev-provider-context.md`
+- `docs/adr/ADR-013-decision-intelligence.md`
+- Superseded draft PRs #136 (conflicting branch, closed by the owner 2026-12-09)

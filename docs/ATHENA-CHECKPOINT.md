@@ -26,7 +26,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 ## Current checkpoint (U71)
 
 > **Writer note.** Additive. Records the reconciliation of live GitHub state and
-> the revision-4 form of PR #222, in which the block asserts only
+> the revision-5 form of PR #222, in which the block asserts only
 > GitHub-derivable facts (issue #191 option 2). Documentation only; no code, CI,
 > workflow, gate, ADR, or authority change. This block supersedes U70; every
 > block below is history.
@@ -44,10 +44,16 @@ This file is the authoritative handoff between scheduled runs. Read it first.
     06:59:55Z); THEMIS `APPROVE_WITH_NOTES` (comment `7578104843`, 07:02:25Z).
   - `b40f86c`: APOLLO `NOT_VERIFIED`, THEMIS `REJECT` (fresh reports on this
     PR, each bound to that SHA).
+  - `98f1a8e`: APOLLO `VERIFIED_WITH_GAPS`
+    (`IC_kwDOVq7ybM8AAAABw7fKeA`, 07:24:52Z); THEMIS `APPROVE_WITH_NOTES`
+    (`IC_kwDOVq7ybM8AAAABw7fa3A`, 07:25:04Z), no blocking condition.
+  - `4028403`: THEMIS `APPROVE_WITH_NOTES` (comment `7578767758`,
+    07:33:56Z), one non-blocking follow-up; APOLLO `VERIFIED_WITH_GAPS`
+    (comment `7578830154`, 07:36:13Z).
   - No APOLLO `VERIFIED` exists on any #222 head; merge-gate condition 3 is
     unmet and #222 stays open.
 
-### Changes in this revision (diff-verifiable)
+### Changes in this revision (branch history)
 
 - The U70 "Concurrency/overlap" bullet points to issue #182 comment
   `7577580398`; run identity and timings are not asserted.
@@ -199,8 +205,9 @@ Verdicts, comment ids, and reviewed SHAs are recorded here and on PR #222.
 - **APOLLO `VERIFIED_WITH_GAPS`** at
   `f68434d806597632c1b61d8f5fa9920310de8119` — comment
   `IC_kwDOVq7ybM8AAAABw6sjww`, 06:44:24Z. All six acceptance criteria PASS. The
-  single gap: the 05:31Z run's `finished` time is run-local and not verifiable
-  from GitHub. Under the adapter this is **not acceptance**.
+  single gap: a run-finish time recorded by the writer, which is not
+  verifiable from GitHub (run identity and timings: issue #182). Under the
+  adapter this is **not acceptance**.
 - **THEMIS `REJECT`** at the same SHA — comment `IC_kwDOVq7ybM8AAAABw6xamA`,
   06:48:29Z. Four blocking findings: **B1** the block ordered owner-reserved
   #216 closed and misdescribed its contents; **B2** #215 was called "Eligible"

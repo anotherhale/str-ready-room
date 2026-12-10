@@ -5,8 +5,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U90 block (topmost) is current**; every
-   block below it is history. The U90, U89, U88, U87, U84, U83, U82, U81, U80 and U79 blocks are carried on the
+1. Read this checkpoint completely. The **U91 block (topmost) is current**; every
+   block below it is history. The U91, U90, U89, U88, U87, U84, U83, U82, U81, U80 and U79 blocks are carried on the
    open checkpoint PR #233 (`athena/checkpoint-u82`); PR #231 and PR #232 are closed as
    superseded, their blocks copied here. **No U85 or U86 block was ever committed** - those two
    runs recorded their state only in their automation-run context; the U87 block carries it
@@ -30,10 +30,145 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U88** block's "Exact next safe action". Do not
-   restart completed work.
+4. Continue from the **U91** block's "Exact next safe action". Do not
+   restart completed work. Advance this pointer in the same edit that adds a new block —
+   leaving it on an older block is a BLOCKING recovery defect (PR #233 review F1).
 
-## Current checkpoint (U90 — r17 verdicts are blocking; gate closed; three-cycle escalation to the owner)
+## Current checkpoint (U91 — U90's own review corrections; PR #233 gate closed at `8f779d4`; still no merge)
+
+> **Writer note.** Additive. Records run U91. U91 pushed the U90 checkpoint, obtained independent
+> APOLLO and THEMIS review of it, and both returned non-acceptance. U91 applied every finding as a
+> record correction (this block) and re-dispatched fresh review of the corrected head. No code,
+> schema, CI, workflow, gate, or authority changed; no merge attempted. The U90 block below is history;
+> its factual account of PR #226 stands, its resume pointer and residual list were wrong and are
+> corrected here.
+
+### State (read 2026-12-10T19:35Z)
+
+- **`main`:** `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f` — unchanged since U78.
+- **PR #226 (ADR-010):** OPEN, head **`0748defeb8e6e3e6637ed43c0519447967f98f82`** (r17), **paused**
+  pending the owner's answer to the decision brief on issue #12 (comment `7597485278`). Not merged.
+- **PR #233 (this checkpoint PR):** branch `athena/checkpoint-u82`. Head `8f779d4` (U90) was reviewed
+  and rejected; U91 adds this block plus the corrections below and is the head awaiting review.
+  `8f779d4` was pushed and is the commit that carried the U90 block to the PR.
+
+### Review evidence at `8f779d4776db70ac093be6240fac7c770f21a716` (U90)
+
+| Agent | Verdict | Comment | Reviewed SHA |
+|---|---|---|---|
+| APOLLO | **`VERIFIED_WITH_GAPS`** -> not `ACCEPT` | `7597664245` | `8f779d4776db70ac093be6240fac7c770f21a716` |
+| THEMIS | **`REJECT`** -> blocks | `7597666411` | `8f779d4776db70ac093be6240fac7c770f21a716` |
+
+Both reviewers independently confirmed the U90 block's load-bearing facts: `main` is `0b0364e`; PR #226
+is OPEN/not-draft/MERGEABLE/CLEAN at `0748def` with zero check-runs under a genuine `backend/**` path
+filter; comments `7597412156` (APOLLO `VERIFIED_WITH_GAPS`) and `7597448342` (THEMIS `REJECT`) exist and
+say what U90 attributed to them; the escalation rule exists at
+`.agents/skills/athena-coordination/SKILL.md:236,282`; the issue #12 brief is a real decision brief; no
+`D-054` exists; and no merge of #226 occurred. THEMIS also confirmed pausing was the rule-correct
+action.
+
+**Gate for PR #233 at `8f779d4`: conditions 3, 4, 5 and 6 fail.** Condition 5 fails because blocking
+findings remain, not only because condition 4 failed — the earlier "n/a" was wrong. The PR is not
+merged.
+
+### Corrections applied in this block (from `7597664245` and `7597666411`)
+
+| ID | Finding | Correction |
+|---|---|---|
+| **F1 (BLOCKING)** | "How to resume" step 4 still pointed at the **U88** block's next safe action, which would have the next run push r18 or merge PR #226 — directly against U90's pause | step 4 now names this **U91** block. Root cause: the U89 and U90 edits advanced step 1 but not step 4. Every later checkpoint must advance both |
+| **F2 (MEDIUM)** | the U90 residual list and r18 plan omitted THEMIS LOW-3, LOW-4 and NIT-1..NIT-4, so a future run would leave findings unaddressed and be surprised by a fresh reviewer | the full residual set is enumerated below and the r18 plan covers it |
+| **F3 (LOW)** | "Validation performed" recorded only the `d99e11e` push, never the U90 push | recorded in the State section above |
+| **F4 (LOW)** | gate condition 5 marked "n/a" | corrected to **fails**; the gate fails on 3, 4, 5, 6 |
+| **F5 (LOW)** | no distinct "next eligible backlog item" field | named below |
+| **F6 (NIT)** | condition-8 row dropped the standing rationale | restored below |
+| **F7 / APOLLO F3 (NIT)** | the THEMIS quotation added "of the finding" | quoted exactly below |
+| **APOLLO F2** | "exactly one `## Current checkpoint` heading" is false — 50 vs 4 | not a defect: the file's documented convention keeps older landed blocks' original label and does not rewrite history. **The authoritative pointer is "How to resume" step 1, never a heading count** |
+| **APOLLO F4 (LOW)** | "the r16 report already recorded the same risk" was ambiguous | the risk was recorded in the U89 checkpoint block, not in the r16 reviewer comments |
+
+### Merge gate — PR #233 at `8f779d4` (for the record)
+
+| # | Condition | State |
+|---|---|---|
+| 1 | In scope, correct repo | met |
+| 2 | Required checks for the head SHA | met via path-filter exemption (docs-only) |
+| 3 | APOLLO `VERIFIED` -> `ACCEPT` | **FAILED** — `VERIFIED_WITH_GAPS` |
+| 4 | THEMIS `APPROVE`/`APPROVE_WITH_NOTES` | **FAILED** — `REJECT` |
+| 5 | Notes resolved, no blocking finding | **FAILED** — F1 blocking, F2 medium |
+| 6 | Acceptance criteria satisfied | **FAILED** — two criteria did not pass as written |
+| 7 | Mergeable, not draft, protections satisfied | met |
+| 8 | No owner hold | met — a `Status: Proposed` ADR being unaccepted is not a hold on a checkpoint PR, and neither review raised one |
+| 9 | Approved merge method | met |
+
+**Gate closed. No merge.** Fresh review is required for the U91 head, because any commit invalidates
+both verdicts.
+
+### ADR-010 full residual set (nothing omitted — replaces the U90 partial list)
+
+The r17 head `0748def` carries, per THEMIS `7597448342` and APOLLO `7597412156`:
+
+- **MEDIUM-1** — a task-bound run's `primary_task_id` can point at a task later narrowed to `personal`
+  under ADR-006 §5; §7's task-bound row then says `forbidden_scope` while that task's own policy yields
+  `forbidden_ownership`.
+- **MEDIUM-2** — §11's task-bound bullet still calls the SQL `EXISTS` "never post-fetch", contradicting
+  §12's "row returned, then policy -> `403`".
+- **LOW-1** — `## Validation` reads `D-045`-`D-052`; r17 applies `D-053`.
+- **LOW-2** — the PR body's r17 table uses the wrong LOW numbering and binds the gate to r16 `30cd5f1`.
+- **LOW-3** — the disposition of a task/source row deleted after a run referenced it is still unstated;
+  W10 covers only "owner no longer `ACTIVE`", a different case.
+- **LOW-4** — the PR body says the r15 SHA `d54f534` is "no longer reachable"; it is still fetchable by
+  SHA, just not an ancestor of the rewritten branch.
+- **NIT-1** — `D-052`'s correction says "the evidence line above", but the misattribution is in its
+  "Question / task" line.
+- **NIT-2** — `D-053` `13a` defers to W7 without listing W7 among the owner-reserved items.
+- **NIT-3** — the r17 header's "so §7's `403` is reachable" overstates for task-bound content.
+- **NIT-4** — §7's `squadron`-scope `403` is named but effectively unreachable for an `ACTIVE` member.
+- APOLLO **LOW-1** (post-creation task-narrowing edge), **LOW-2** (the r17 header's "every r1x finding"
+  overclaim), and its NIT wording items.
+
+THEMIS's disposition of the retained `403`, quoted exactly: "the recorded disagreement in `D-053` `13b`
+is an **acceptable disposition**, not a suppression."
+
+### r18 plan if the owner authorises one more cycle (updated to cover every residual)
+
+1. §7's task-bound denial code becomes the referenced task's **current** ADR-006 §4 code, and §11 says
+   the same (MEDIUM-1).
+2. §11's task-bound single-row path is described as "row returned, then policy", matching §12
+   (MEDIUM-2).
+3. A stated disposition for a deleted referenced task or source row (LOW-3), or an explicit deferral
+   recorded as a new open question.
+4. `## Validation` reads `D-045`-`D-053` (LOW-1); the PR body is rebound to the new head with corrected
+   numbering and the `d54f534` wording fixed (LOW-2, LOW-4).
+5. The four NITs are corrected in the same pass (they are one-line edits).
+
+### Next eligible backlog item
+
+**PR #219 (issue #182, `P1-high`) — durable single-writer coordinator lease.** It is open, unblocked by
+issue #12, and directly reduces the overlap risk that this chain keeps exercising. Reconcile its live
+state, CI, and review evidence at the next run's startup before dispatching anything; if its evidence is
+stale, re-dispatch APOLLO and THEMIS rather than merging. Candidates behind it: PR #206 (issue #188) and
+PR #184 (issue #173). Do not start any of them without a fresh startup reconciliation — live state wins
+over this list.
+
+### Exact next safe action
+
+1. Do not push ADR-010 r18 and do not merge PR #226 until the owner answers the #12 brief.
+2. Poll for fresh APOLLO and THEMIS reports on PR #233 at the U91 head; merge only if all nine
+   conditions hold for that exact SHA. If either returns a blocking finding, fix the record again —
+   checkpoint accuracy defects are always worth one more correction, and they are not ADR-010 cycles.
+3. On the owner's answer to #12, follow the r18 plan above (or record the residuals and leave ADR-010
+   `Proposed`).
+4. Then reconcile PR #219 before any dispatch.
+
+### Workspace assumptions to resume
+
+- Worktree `/tmp/ckpt-u84` — branch `athena/checkpoint-u84`, pushed to `athena/checkpoint-u82` (PR #233).
+- Worktree `/tmp/adr010-r10` — branch `athena/adr-010-workflow-persistence` at `0748defe` (paused).
+- Review workspaces `/tmp/apollo-233`, `/tmp/themis-233`, `/tmp/apollo-r17`, `/tmp/themis-r17`.
+- Local agent API `http://127.0.0.1:18000`; GitHub through `gh`.
+
+---
+
+## Checkpoint history (U90 — r17 verdicts are blocking; gate closed; three-cycle escalation to the owner)
 
 > **Writer note.** Additive. Records run U90. U90 read the r17 APOLLO and THEMIS reports, applied the
 > nine-condition merge gate, found it closed, and — because the ADR-010 review chain has now had three

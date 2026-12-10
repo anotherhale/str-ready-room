@@ -9,24 +9,20 @@
   ADR-009 (Jev provider and context), ADR-011 (notification channels and audit retention — pending),
   ADR-013 (decision intelligence)
 - **Reconciled against:** `main` at `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f`
-- **Revision:** r7 (2026-12-10 UTC) — resolves the r6 THEMIS HIGH (aggregate run content not
-  bounded), the two MEDIUMs (`scope_team_id` derivation; unrepresentable suspended `deadline_at`),
-  APOLLO's material gap G-1 (`workflow_runs.error_code`), and the LOWs, applying ZEUS adjudication
-  `D-046` (`ZEUS-2026-12-10-06`). **HIGH:** every run now carries a declared **artifact scope**; an
-  aggregate artifact is generated from *exact-scope* facts only — squadron-scope tasks for a
-  `squadron` artifact, the named team's team-scope tasks for a `team` artifact — and is read by
-  exactly the principals who can already see those facts. §11's opening rule and its per-class
-  bullets now agree. **MEDIUM:** §2.1 states per type how `scope_team_id` is resolved — the fixed
-  scope *kind* is never run input, while a `team`-scope type takes a `team_id` **resource
-  reference** whose resolved value is a validated read predicate, not an authority grant.
-  **MEDIUM:** §1 adds `waiting_since`, and §3/§6 state the suspension/resume arithmetic, so a
-  "suspended" `deadline_at` is representable. **G-1:** §1 adds `workflow_runs.error_code` with a
-  closed enum, and `last_error` is defined as its bounded human-readable message. **LOWs:** ADR-008
-  is cited as proposed in PR #217, not "merged"; `workflow_run_steps` indexes lead with
-  `squadron_id`; run creation always sets `deadline_at`; the 404-vs-403 mechanism is stated; every
-  catalog type enumerates its steps; and the Validation section names the workflow file and its
-  exact path filter. §10's execution-principal text and §12's scheduler sentence remain **blocked**
-  on the owner decision ZEUS-2026-12-10-02 (Z-2), unchanged. Prior revisions: r6 resolved the r5
+- **Revision:** r8 (2026-12-10 UTC) — resolves the r7 THEMIS HIGH (`task_capture_classification`
+  still admitted personal-scope source facts into a squadron-readable aggregate), its three
+  MEDIUMs (`scope_team_id` derivation; `cancelled` carrying no `error_code`; task-bound content
+  unbounded), its LOWs, and APOLLO's r7 gap (D-046 carried no explicit authority line), applying
+  ZEUS adjudication `D-047` (`ZEUS-2026-12-10-07`). **HIGH:** the artifact enum gains a third value,
+  `owner`-scoped, and the admission rule is applied to *every* fact a type reads, not only to
+  tasks: a mailbox or calendar source is an `owner_id`-scoped personal resource, so
+  `task_capture_classification` is now the single `owner`-scoped type (read by `owner_id`, never by
+  `squadron_id` alone) instead of a `squadron` aggregate. **MEDIUMs:** §2.1 states the team value
+  for all three `team`-scope types and removes the absolute "nothing else in `input_json`"
+  sentence; `cancelled` joins the closed `error_code` enum; §11 bounds a task-bound artifact's
+  *content*, not only its readership. **LOWs:** `budget_seconds` is a catalog field, and the parked
+  interval is clamped at zero. §10's execution-principal text and §12's scheduler sentence remain
+  **blocked** on the owner decision ZEUS-2026-12-10-02 (Z-2), unchanged. Prior revisions: r7 resolved the r6 THEMIS HIGH and MEDIUMs and APOLLO G-1 (D-046); r6 resolved the r5
   HIGH (M3) and MEDIUMs (M2, tenancy, M4) and APOLLO's notes (D-045); r5 resolved the r4 THEMIS
   M1–M5; r4 applied D-044 (`ZEUS-2026-12-10-01/02/03`) and the three THEMIS carry-forwards; r3
   closed the earlier review findings (deadline edge, aged-`queued` sweep, execution principal,
@@ -89,11 +85,11 @@ mutable head plus append-only history, so a later revision can never reinterpret
 | `input_digest` | text, not null | SHA-256 of the canonical serialized input |
 | `output_json` | text, null | the bounded, validated proposal/output the catalog declares; written once at the terminal transition; a proposal a human must review is retained in bounded, redacted form, never reduced to a digest (§9) |
 | `idempotency_key` | text, null | unique per `(squadron_id, idempotency_key)` |
-| `deadline_at` | timestamp (naive UTC), **not null** | total wall-clock budget from creation (queue wait plus execution); set at creation from the catalog's budget and never null; extended on leaving `waiting_approval` by the parked interval (§3/§6) |
+| `deadline_at` | timestamp (naive UTC), **not null** | total wall-clock budget from creation (queue wait plus execution); set at creation from the catalog's `budget_seconds` and never null; extended on leaving `waiting_approval` by the parked interval (§3/§6) |
 | `waiting_since` | timestamp (naive UTC), null | set on entering `waiting_approval`, cleared on leaving it; the parked interval is added to `deadline_at` on resume (§3) |
 | `cancel_requested_at` | timestamp (naive UTC), null | set by cancel, never cleared |
 | `started_at` / `finished_at` | timestamp (naive UTC), null | |
-| `error_code` | text, null | the terminal reason code, closed enum: `deadline_exceeded` \| `approval_expired` \| `abandoned` \| `step_failed` \| `denied`; null while non-terminal |
+| `error_code` | text, null | the terminal reason code, closed enum: `deadline_exceeded` \| `approval_expired` \| `abandoned` \| `step_failed` \| `denied` \| `cancelled`; null while non-terminal |
 | `last_error` | text, null | the bounded, redacted human-readable message that accompanies `error_code`; never a payload dump (§9) |
 | `agent_id` / `agent_version` | text, null | the executing agent when ADR-008 delegation applies |
 | `created_at` / `updated_at` | timestamp (naive UTC), not null | from the clock port |
@@ -127,7 +123,8 @@ workflow designer.
 A workflow type is a code-owned catalog entry: `key`, `version`, `steps` (ordered `step_key`s, each
 carrying its own `max_attempts`, default 3), `trigger_kinds`, `risk` (`read_only` |
 `proposes_writes`), `scope` (a fixed code-owned value, §2.1), `approval_required` (a type-level
-bool) plus `approval_step_key` naming the single step it gates, a typed input schema, and an
+bool) plus `approval_step_key` naming the single step it gates, `budget_seconds` (the total
+wall-clock budget written to `deadline_at`, §1/§6), a typed input schema, and an
 `output_schema` for the run's terminal `output_json`. `approval_required` is a property of the type,
 not of an individual step: a step is gated only because its type names it in `approval_step_key`
 (§3, §4). There is no user-defined workflow, no arbitrary step list, and no generic CRUD surface. A
@@ -152,20 +149,29 @@ through ADR-008 (§4, moment 2).
 | Type | Inputs | Outputs | Risk | Scope | Artifact | Approval |
 |---|---|---|---|---|---|---|
 | `daily_briefing_preparation` | `local_date` | briefing draft (proposal) | `proposes_writes` | `squadron` | `squadron` aggregate | no |
-| `task_capture_classification` | `source_kind` (`email`\|`calendar`), `source_id` | proposed task fields (proposal) | `proposes_writes` | `squadron` | `squadron` aggregate | no |
+| `task_capture_classification` | `source_kind` (`email`\|`calendar`), `source_id` | proposed task fields (proposal) | `proposes_writes` | `owner` | `owner`-scoped | no |
 | `recurring_responsibility_preparation` | `rule_id`, `local_date` | prepared occurrence proposal | `proposes_writes` | `team` | `team` aggregate | no |
 | `deadline_follow_up_draft` | `task_id` | draft message body (proposal, unsent) | `proposes_writes` | `squadron` | `task`-bound | no |
 | `task_owner_recommendation` | `task_id` | ranked owner candidates with reasons | `proposes_writes` | `team` | `task`-bound | no |
 | `duty_turnover_package` | `team_id`, `local_date` | turnover draft (proposal) | `proposes_writes` | `team` | `team` aggregate | no |
 | `readiness_attention_scan` | `local_date` | attention items with source facts | `read_only` | `squadron` | `squadron` aggregate | no |
 
-**`artifact` is a closed, code-owned enum with two values** (`ZEUS-2026-12-10-06`, §11):
+**`artifact` is a closed, code-owned enum with three values** (`ZEUS-2026-12-10-06`,
+`ZEUS-2026-12-10-07a`, §11):
 `task`-bound — the artifact is about exactly one task, recorded as `primary_task_id`, and is read
-under that task's own ADR-006 §8 policy; or `squadron`/`team` **aggregate** — the artifact is
-composed from facts of exactly one scope class, and is read by exactly the principals who can see
-that class. An aggregate artifact may never contain a personal- or shared-scope fact; a type that
-cannot be composed from exact-scope facts alone is not admitted. There is no third value and no
-"readable by everyone in the squadron" variant.
+under that task's own ADR-006 §8 policy; `squadron`/`team` **aggregate** — the artifact is
+composed from facts of exactly one task scope class, and is read by exactly the principals who
+can see that class; or `owner`-scoped — the artifact is composed only from the run owner's own
+`owner_id`-scoped resources and is read only by that owner. An aggregate artifact may never
+contain a personal- or shared-scope fact, and a type that cannot be composed from exact-scope
+facts alone is not admitted.
+
+**The admission rule applies to every fact a type reads, not only to tasks
+(`ZEUS-2026-12-10-07a`).** A mailbox or calendar source is an `owner_id`-scoped personal
+resource, not a task, so a type that reads one can never be an aggregate. That is why
+`task_capture_classification` is the single `owner`-scoped type (§2.1) and not a `squadron`
+aggregate: a personal source fact must not reach a squadron-readable artifact. There is no
+fourth value and no "readable by everyone in the squadron" variant.
 
 Each type's ordered steps are fixed by the catalog; every step is a read-only use case or a proposal
 build, and each carries its own `max_attempts` (default 3, §6):
@@ -186,21 +192,42 @@ Each catalog type declares a fixed, code-owned `scope`. The `scope` column above
 set; the scope **kind** is a property of the type, never of a run. **`scope` is removed from run
 input entirely** — a run cannot declare, narrow, or widen it, and `POST /api/workflows/runs` rejects
 any `scope` field. Whatever execution principal is ultimately authorized (see §10, whose principal
-class is blocked on Z-2), its read boundary is built from that constant plus the installation's
-single squadron (ADR-003) and from nothing else in the run's `input_json`.
+class is blocked on Z-2), its read boundary is built from that constant, the installation's single
+squadron (ADR-003), and — for a `team`-scope type only — the validated team *value* described
+below. No other run field can narrow or widen it, and no run field can change the scope *kind*.
 
-**How `scope_team_id` is resolved, per type (r7 MEDIUM).** The fixed scope *kind* is never derived
-from run data; the team *value* for a `team`-scope type is. A `team`-scope type takes a `team_id`
-**resource reference** in its typed input (`duty_turnover_package` takes `team_id` directly;
-`recurring_responsibility_preparation` takes `rule_id`, whose rule names the team). At creation the
-use case resolves that reference to the installation's `scope_team_id` after validating it names an
-existing team in the single squadron; the value is then a **read predicate**, never an authority
-grant. Holding `workflows:manage` is what authorizes creation; the resolved team only narrows what
-the artifact may contain and who may read it (§11). A `team_id` that does not resolve is a `422`,
-not an empty artifact. `scope_team_id` is `null` for a `squadron` artifact.
+**How `scope_team_id` is resolved, per type (r7 MEDIUM; completed in r8 by
+`ZEUS-2026-12-10-07b`).** The fixed scope *kind* is never derived from run data; the team *value*
+for a `team`-scope type is. Every `team`-scope type resolves it from a **resource reference** in
+its typed input, and the derivation is stated per type so an implementer never has to invent one:
 
-No first-release type is `personal`. A type that needs personal-scope data would require an explicit
-ADR-008 delegation, which no first-release type uses. This keeps least privilege structural: a
+| Type | Reference | Team value |
+|---|---|---|
+| `duty_turnover_package` | `team_id` input | that team, validated to exist in the single squadron |
+| `task_owner_recommendation` | `task_id` input (`primary_task_id`) | the referenced task's `team_id`; the task's `scope` must be `team` |
+| `recurring_responsibility_preparation` | `rule_id` input | the `team_id` of the series' most recent occurrence task; that occurrence's `scope` must be `team` |
+
+A recurrence rule carries no team of its own (`RecurrenceRuleRow` has no `team_id` or `scope`);
+scope lives on the occurrence `TaskRow`, which the ADR-007 snapshot fixes per occurrence. The
+series derivation therefore reads the latest occurrence, and a series whose latest occurrence is
+`personal` or `shared` is rejected rather than promoted to a team aggregate. Every reference must
+resolve inside the installation's single squadron; the resolved value is a **read predicate**,
+never an authority grant. Holding `workflows:manage` is what authorizes creation; the resolved
+team only narrows what the artifact may contain and who may read it (§11). A reference that does
+not resolve, or whose scope is not `team`, is a `422`, not an empty artifact. `scope_team_id` is
+`null` for a `squadron`- and an `owner`-scoped artifact.
+
+**The single `owner`-scoped type (`ZEUS-2026-12-10-07a`).** `task_capture_classification` reads a
+mailbox or calendar source, and `email_sources` and `calendar_events` are `owner_id`-scoped
+personal resources. Its `source_id` must therefore name a source whose `owner_id` is the run's own
+`owner_id`; a source owned by another user is a `404`, never a `403` that confirms existence. The
+run's content is readable only by that owner (§11), so no aggregate is formed and no other member
+can read the derived fields. `scope_team_id` is `null` and `primary_task_id` is `null`.
+
+No first-release type reads personal-scope *task* data, and no type declares a `personal` task
+scope. The single `owner`-scoped type reads the owner's own personal resources and never another
+user's. A type that needed personal-scope task data would require an explicit ADR-008 delegation,
+which no first-release type uses. This keeps least privilege structural: a
 read-only capability bound to its type's own fixed scope cannot be widened by any run field.
 
 **Task-centric types are capped by the referenced task's own policy.** Two catalog types take a
@@ -256,8 +283,9 @@ Rules:
   is **never** failed by `deadline_at`, which is suspended while the run waits on a human (T6).
   **Suspension is recorded, not implied (r7 MEDIUM):** entering `waiting_approval` sets
   `waiting_since` from the clock port; leaving it (approval, cancel, or expiry) adds
-  `now - waiting_since` to `deadline_at` and clears `waiting_since` in the same guarded update, so the
-  remaining budget is exactly the pre-park budget. A run whose `waiting_since` is set is never
+  `max(0, now - waiting_since)` to `deadline_at` and clears `waiting_since` in the same guarded
+  update, so the remaining budget is exactly the pre-park budget. The clamp makes a backward clock
+  step extend nothing instead of shortening the budget (`ZEUS-2026-12-10-07e`). A run whose `waiting_since` is set is never
   evaluated against `deadline_at`; the arithmetic is a pure function of three clock-port reads and is
   unit-testable without sleeping.
   Approval expiry is ADR-008's rule; ADR-010 adds no second expiry clock.
@@ -267,9 +295,10 @@ Rules:
   consequence of the closed gate, not a dead state. There is no `succeeded → running` and no
   `failed → running` transition; a retry is a new run.
 - A terminal transition always writes `error_code` for a non-success terminal state
-  (`deadline_exceeded`, `approval_expired`, `abandoned`, `step_failed`, `denied`) together with its
-  bounded `last_error` message, in the same guarded update that sets the status. `error_code` stays
-  null for `succeeded` and for a non-terminal run. The step table keeps its own
+  (`deadline_exceeded`, `approval_expired`, `abandoned`, `step_failed`, `denied`, `cancelled`)
+  together with its bounded `last_error` message, in the same guarded update that sets the status.
+  `cancelled` is a non-success terminal state and therefore carries `error_code = cancelled`
+  (`ZEUS-2026-12-10-07c`). `error_code` stays null for `succeeded` and for a non-terminal run. The step table keeps its own
   `error_code`/`error_message` for the failing attempt; the run-level `error_code` is the single
   reason the run stopped, so a reader never has to infer it from the last step.
 - A step named by its type's `approval_step_key` (the type sets `approval_required`) moves the run
@@ -510,10 +539,24 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
     task-centric type (`deadline_follow_up_draft`) therefore exposes only a draft about a task the
     principal can already see under ADR-006 §8; it cannot leak a team- or share-scoped task's draft to
     every squadron member.
+    *Content is bounded too, not only readership (`ZEUS-2026-12-10-07d`).* The r7 headline — every
+    permitted reader can already see every fact the artifact contains — applies to a task-bound
+    artifact as well. `task_owner_recommendation` therefore ranks candidates and states reasons only
+    from facts visible under the referenced task's own ADR-006 §8 policy: the task itself, and a
+    candidate's identity and duty/team position. It may not embed another user's task titles,
+    workload counts, or due dates in a ranking reason, because the reader of the referenced task may
+    not be entitled to them. A reason that cannot be sourced from that policy is omitted, not
+    paraphrased.
   - *Both columns set (`task_owner_recommendation`).* When `scope_team_id` and `primary_task_id` are
     both set, the effective predicate is their **conjunction**: `scope_team_id` narrows to the type's
     team, `primary_task_id` adds the referenced task's own policy, and the narrower (task) policy
     governs. A conflict yields the intersection, never the union.
+  - *Owner-scoped content (`task_capture_classification`, `ZEUS-2026-12-10-07a`).* An `owner`-scoped
+    run is read by exactly one principal: the run's own `owner_id`, applied as the SQL predicate
+    `owner_id = the resolved principal's user id`. `squadron_id` is still applied, so the row never
+    leaves its tenant, but it is not sufficient for a read: no squadron admin, officer, or team lead
+    gains access to another operator's capture run through a role, because a role never widens the
+    scope predicate. This is the narrowest class and exactly one type uses it.
 - Repository methods never commit. A run transition and its step row are written in one transaction
   through the existing unit of work (`DatabasePort`).
 - `save` copies every mapped column through the single mapper; no hand-written field list.
@@ -639,11 +682,14 @@ depends on wall-clock timing that a test cannot inject through the clock port.
 ## Validation
 
 This revision changes documentation only: the ADR file, one row in the ADR index, and the governing
-decision record `AI-DECISIONS.md` §D-046. It adds no code, no schema, and no route, so no runtime
-check can be exercised beyond the repository's existing suites. The r7 resolutions were checked
-mechanically where possible: every `artifact` value in §2's catalog is either `task`-bound (and then
-names `primary_task_id`) or an exact-scope aggregate (and then names the scope class used both at
-generation and in the §11 read predicate), so no type falls into the r6 "non-task content" gap; the
+decision records `AI-DECISIONS.md` §D-046 and §D-047. It adds no code, no schema, and no route, so no
+runtime check can be exercised beyond the repository's existing suites. The r7 and r8 resolutions
+were checked mechanically where possible: every `artifact` value in §2's catalog is `task`-bound
+(and then names `primary_task_id`), an exact-scope aggregate (and then names the scope class used
+both at generation and in the §11 read predicate), or `owner`-scoped (and then names no aggregate
+class and is read by `owner_id`), so no type falls into the r6 "non-task content" gap; every fact
+source a type reads — task, recurrence rule, mailbox/calendar source, or team — was checked to
+belong to the same class used at read; the
 §1 column list was checked for `deadline_at` (not null), `waiting_since`, and `error_code`; §3's
 suspension arithmetic was checked to use only clock-port reads; the §3 transition table was re-parsed
 (every non-terminal state has an exit; each of the three `waiting_approval` exits names a driver —
@@ -697,6 +743,11 @@ every relative link and `§N` cross-reference in this file resolves at this revi
   applies: the artifact-scope rule (§2, §11), the `scope_team_id` resolution rule (§2.1), the
   `waiting_since` suspension model (§1, §3), and the run-level `error_code` (§1, §3). D-046
   authorizes no merge; acceptance of ADR-010 remains an owner decision.
+- `AI-DECISIONS.md` §D-047 — ZEUS adjudication `ZEUS-2026-12-10-07`, the r8 revisions this ADR
+  applies: the `owner`-scoped artifact class (§2, §2.1, §11), the completed per-type team
+  derivation (§2.1), `cancelled` in the `error_code` enum (§1, §3), the task-bound content bound
+  (§11), and the two LOW corrections (§1, §3). D-047 authorizes no merge; acceptance of ADR-010
+  remains an owner decision.
 - `docs/SQUADRON_PLATFORM_EXPANSION.md` §10 (agent identity and delegation), §11 (agentic workflows),
   §13 (audit and activity history)
 - `AGENTS.md` — persistence, time, authorization, and seed/reset invariants

@@ -1155,6 +1155,11 @@ appended as decisions are made. Each entry is tagged with its category:
 
 - **Category:** ED (architecture adjudication)
 - **Decision ID:** `ZEUS-2026-12-10-06`
+- **Authority:** within ZEUS's delegated adjudication authority. This decision interprets and
+  applies existing accepted invariants (ADR-004, ADR-005, ADR-006 §8, ADR-007, `AGENTS.md`); it
+  changes no accepted ADR, no governance rule, and no security policy. It authorizes no merge, no
+  deployment, and no destructive action, and it does not replace APOLLO verification or THEMIS
+  review. Owner-reserved decisions (ADR-010 acceptance, Z-2, Z-3) are untouched.
 - **Context:** ADR-010 (workflow persistence) is at r6 on **PR #226**, head
   `127be92a`, `Status: Proposed`. Fresh independent review of that head returned
   THEMIS `REJECT` with one HIGH and two MEDIUMs, and APOLLO `VERIFIED_WITH_GAPS`
@@ -1273,3 +1278,103 @@ appended as decisions are made. Each entry is tagged with its category:
   ZEUS-2026-12-10-06a–d and the review LOWs, keep §10/§12 blocked on Z-2, then
   obtain fresh APOLLO and THEMIS review on the new head.
 
+## D-047 — ZEUS adjudication: owner-scoped artifact class, completed team derivation, cancelled code, and task-bound content (2026-12-10)
+
+- **Category:** ED (architecture adjudication)
+- **Decision ID:** `ZEUS-2026-12-10-07`
+- **Authority:** within ZEUS's delegated adjudication authority. It interprets and applies accepted
+  invariants (ADR-004 scope-aware authorization, ADR-005 `ScopeCriteria`/`owner_id`, ADR-006 §8,
+  ADR-007 occurrence snapshots, the `AGENTS.md` "under-discloses, never over-discloses" posture) and
+  corrects ADR-010's own draft text. It changes no accepted ADR, governance rule, or security policy,
+  and it authorizes no merge, deployment, or destructive action. It does not replace APOLLO
+  verification or THEMIS review, and it cannot alter either verdict. ADR-010 acceptance remains
+  owner-reserved on issue #12.
+- **Context:** ADR-010 (workflow persistence) is at r7 on **PR #226**, head `0578126`, `Status:
+  Proposed`. Fresh independent review of that head returned THEMIS `REJECT` (one HIGH, three MEDIUMs,
+  three LOWs) and APOLLO `VERIFIED_WITH_GAPS` (one LOW gap: D-046 carried no explicit authority
+  line). ATHENA framed the findings as bounded technical questions rather than deciding them.
+- **Governing sources examined:** `AGENTS.md` — "A task's visibility is computed once by a single
+  pure policy … List paths filter in SQL, never post-fetch"; "Every squadron-scoped table carries
+  `squadron_id` **and** keeps `owner_id`"; "ASK GOOSE task context is owner-scoped … it never
+  over-discloses". ADR-004 §6 (never-delegable list); ADR-005 §1/§2; ADR-006 §5 (mailbox/calendar
+  capture is `personal`), §8; ADR-007 (occurrences snapshot scope and owner; the rule evolves). Code
+  at `main 0b0364e` verified by THEMIS: `EmailSourceRow`/`CalendarEventRow` are `owner_id`-scoped
+  (`models.py:128-175`); `RecurrenceRuleRow` has no `team_id`/`scope` (`models.py:67-90`);
+  `TaskRow` has both (`models.py:35-57`).
+
+### ZEUS-2026-12-10-07a — the artifact class covers every fact a type reads (r7 HIGH)
+
+- **Question:** `task_capture_classification` reads an `owner_id`-scoped mailbox/calendar source yet
+  was declared a `squadron` aggregate, so a personal fact could enter a squadron-readable run. Is it
+  removed from the first catalog, bound to the source owner, or restricted to squadron-visible
+  sources?
+- **Decision:** add a third artifact value, `owner`-scoped, and apply the admission rule to every
+  fact a type reads, not only to tasks. `task_capture_classification` becomes the single
+  `owner`-scoped type: its `source_id` must name a source whose `owner_id` equals the run's
+  `owner_id` (another owner's source is a `404`, not a `403`), and the run's content is read under
+  the SQL predicate `owner_id = principal`, never `squadron_id` alone.
+- **Rationale:** the type is genuinely useful — classifying your own captured mail into a task
+  proposal is the narrow, obvious first use — and removing it would drop a spec §11 capability for a
+  drafting defect. Binding it to the owner keeps the capability while making over-disclosure
+  impossible by construction: the only reader is the person whose mailbox it is. Restricting it to
+  squadron-visible sources would exclude every mailbox and calendar row in the current schema, which
+  is effectively removal with extra words.
+- **Tradeoff:** `owner` is a run scope kind, not a fifth task visibility scope; `AGENTS.md`'s
+  four-scope rule is about tasks and is untouched. The cost is one more enum value and one more §11
+  bullet, and the type cannot serve a team-wide capture queue — which it never could safely.
+
+### ZEUS-2026-12-10-07b — the team value is stated per type, and the absolute sentence is removed (r7 MEDIUM)
+
+- **Question:** `scope_team_id` was resolvable for one of three `team`-scope types, the rule
+  reference is not representable in the current schema, and line 190 still said the read boundary
+  came from "nothing else in the run's `input_json`".
+- **Decision:** state the derivation for all three types (§2.1 table): `duty_turnover_package` from
+  its `team_id` input; `task_owner_recommendation` from the referenced task's `team_id` with
+  `scope = team`; `recurring_responsibility_preparation` from the `team_id` of the series' most
+  recent occurrence task, whose `scope` must be `team`. Reword line 190 to separate the fixed scope
+  *kind* from the validated team *value*.
+- **Rationale:** scope lives on the occurrence `TaskRow` under ADR-007's snapshot, so the occurrence
+  is the only schema-representable source of a series' team; deriving from the latest occurrence also
+  makes the "personal series promoted to team aggregate" case impossible. The reworded sentence keeps
+  the r6 invariant (no run field chooses the scope kind) without asserting something false.
+- **Tradeoff:** a series whose latest occurrence is personal or shared is rejected rather than
+  supported; that is deliberate under-disclosure.
+
+### ZEUS-2026-12-10-07c — `cancelled` is in the closed `error_code` enum (r7 MEDIUM)
+
+- **Decision:** `cancelled` joins `deadline_exceeded` | `approval_expired` | `abandoned` |
+  `step_failed` | `denied`, and §3 states that a cancelled run carries `error_code = cancelled`.
+- **Rationale:** §3 already declares `cancelled` terminal and "not success"; leaving it out of a
+  closed enum whose rule says "always writes `error_code` for a non-success terminal state" makes the
+  contract self-contradictory. Adding the value is smaller than carving out an exception, and it
+  keeps "why did this run stop?" answerable from one column.
+
+### ZEUS-2026-12-10-07d — a task-bound artifact's content is bounded, not only its readership (r7 MEDIUM)
+
+- **Decision:** extend the "every permitted reader can already see every fact it contains" rule to
+  task-bound artifacts. `task_owner_recommendation` may state ranking reasons only from facts visible
+  under the referenced task's ADR-006 §8 policy — the task itself plus a candidate's identity and
+  duty/team position — and must omit a reason it cannot source that way.
+- **Rationale:** bounding *who* may read a run does not bound *what* it says; a ranking reason drawn
+  from another user's workload would over-disclose to a reader entitled only to the referenced task.
+  Omission is the safe default the repository already prefers.
+
+### ZEUS-2026-12-10-07e — two LOW corrections
+
+- **Decision:** `budget_seconds` becomes a catalog field (it was referenced but never declared), and
+  the parked interval is `max(0, now - waiting_since)` so a backward clock step extends nothing.
+- **Rationale:** both are dangling or unguarded arithmetic in a document implementers will follow
+  literally; neither changes a design position.
+
+### Conditions, limits, and follow-up
+
+- This decision authorizes no merge. ADR-010 acceptance remains owner-reserved; r8 keeps `Status:
+  Proposed`.
+- §10's execution principal and §12's scheduler sentence remain blocked on `ZEUS-2026-12-10-02`
+  (Z-2, issue #12); this decision does not touch them.
+- **ID hygiene:** `D-047` is the next free identifier after `D-046`. Unmerged PR #216 carries a
+  branch-local `D-044`; if it merges, identifiers must be reconciled then. This record uses
+  `ZEUS-2026-12-10-07`, continuing the D-045/D-046 namespace.
+- **ATHENA next action:** revise ADR-010 to r8 on PR #226 applying ZEUS-2026-12-10-07a–e, keep
+  §10/§12 blocked on Z-2, then obtain fresh APOLLO and THEMIS review of the new head before any merge
+  decision.

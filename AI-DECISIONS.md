@@ -889,3 +889,142 @@ appended as decisions are made. Each entry is tagged with its category:
   fails closed with `MigrationDataConflictError` naming the offending
   positions when existing data already violates the invariant, and never
   rewrites a row.
+
+## D-044 — ZEUS adjudication: ADR-010 execution principal, run scope, and findings T1–T6 (2026-12-10)
+
+- **Category:** ED (architecture adjudication)
+- **Decision IDs:** `ZEUS-2026-12-10-01` (run scope), `ZEUS-2026-12-10-02`
+  (execution principal — `OWNER_DECISION_REQUIRED`), `ZEUS-2026-12-10-03`
+  (dispositions for T1, T2, T3, T6, and the risk taxonomy)
+- **Context:** ADR-010 (workflow persistence) is at r3 on **PR #226**, head
+  `25c232c08d028f80494bfc15080c32f08cf884dc`, `Status: Proposed`. The
+  independent THEMIS review `7587946261` bound to that head raised T1–T6; a
+  supplementary review raised a `risk`-taxonomy contradiction. ATHENA queued two
+  architectural questions (Z-1 from T5, Z-2 from T4) rather than deciding them.
+  **No APOLLO verdict exists for `25c232c`**: the APOLLO invocation carried the
+  THEMIS prompt, so its output was a second THEMIS-style review and is not gate
+  evidence.
+- **Governing sources examined:** `AGENTS.md` (visibility: "every repository read
+  takes a `ScopeCriteria` built in one place from the resolved principal — never
+  from a request field"; agents hold no roles); ADR-004 §4 ordered
+  deny-by-default evaluation (identity → `ACTIVE` membership → permission →
+  scope → relationship → approval) and §7 invariants; ADR-006 §8 (one pure
+  visibility policy that also emits the repository filter keys); ADR-008
+  (approval bound to the exact action and parameters; draft → human applies);
+  ADR-013 (a hash is not declassification). Code at `c6da3af`:
+  `domain/identity/principal.py` carries `roles` and no principal kind;
+  `domain/authorization/authorization_service.py` documents `ActorContext` as
+  assembled in the application layer from the resolved principal and never from a
+  request field; `WORKFLOWS_MANAGE` is in `_ADMIN_ONLY` in
+  `domain/authorization/policies.py`; `ScopeCriteria` does not yet exist under
+  `backend/` (`grep -rl ScopeCriteria backend/` → 0 files).
+
+### ZEUS-2026-12-10-01 — a run-declared `scope` may not narrow the execution principal's ceiling
+
+- **Question (Z-1, from T5):** ADR-010 §10 builds the execution principal's
+  `ScopeCriteria` from the installation's squadron plus "the run's validated
+  catalog `scope` input". May a run-declared scope narrow a fixed
+  system-principal ceiling, or must every catalog type carry an explicit fixed
+  scope?
+- **Decision:** **Every catalog type declares a fixed, code-owned scope, and the
+  principal's `ScopeCriteria` is built once from that constant plus the single
+  squadron. `scope` is removed from run input entirely.** No first-release type
+  is `personal`; a type that needs personal data requires an explicit ADR-008
+  delegation, which no first-release type uses.
+- **Rationale:** A run's `input_json` is request-provenance data. Deriving a read
+  boundary from it is the construction `AGENTS.md` forbids and would put a second
+  visibility path beside ADR-006 §8's single policy. A fixed per-type constant
+  also removes the undefined state T5 found: six of seven catalog types declare
+  no scope at all, so their criterion was undefined. Least privilege holds by
+  construction — a read-only capability bound to its type's own scope cannot be
+  widened by any run field.
+- **Alternatives rejected:** (a) run-declared scope validated as a subset of the
+  creator's scope — the criterion is still built from stored request data, and
+  the check is only as trustworthy as the creation path, which the scheduler also
+  drives; (b) a nullable scope defaulting to squadron — two code paths and an
+  implicit widening rule; (c) per-run ADR-008 delegation — no first-release type
+  needs personal data, and it adds approval surface for no capability.
+- **Authority:** within ZEUS delegated authority — interpretation of accepted
+  `AGENTS.md`/ADR-006/ADR-004 invariants plus design of a Proposed ADR.
+
+### ZEUS-2026-12-10-02 — the execution principal class requires an owner decision
+
+- **Question (Z-2, from T4):** what principal class authorizes scheduler-created
+  runs and background step execution, given ADR-004 has no system-principal class
+  and `workflows:manage` is never delegable?
+- **Decision:** **`OWNER_DECISION_REQUIRED`.** ADR-004 §4 requires a principal
+  and an `ACTIVE` membership before any permission is evaluated, and §7 forbids
+  privilege amplification. A `WorkflowSystemPrincipal` of kind `system`, with no
+  role, no membership, and a fixed capability set, therefore adds a principal
+  class and an explicit bypass of the ordered membership step to an **accepted**
+  ADR (ADR-004, accepted 2026-11-24). ZEUS may interpret ADR-004; it may not
+  create a principal class or amend accepted governance. ATHENA stops the §10
+  principal/scope text and the §12 scheduler sentence; the rest of r4 proceeds.
+- **Options for the owner:**
+  - **O-1 (recommended):** amend ADR-004 with a bounded `system` principal kind —
+    non-human, no role, no human permission, capability set fixed at composition
+    root, never constructible from a request, excluded from the membership step
+    by an explicit ordered rule, every action audited. This is what ADR-010 §10
+    already describes; it makes the execution identity explicit and fixed rather
+    than implicit.
+  - **O-2:** no system principal. Runs execute only inline in the creating
+    human's request under that human's principal; scheduled triggers stay off;
+    in-flight work is not recovered after a restart. ADR-004 is untouched and
+    ADR-010 narrows to synchronous durable runs, losing §8 recovery.
+  - **O-3:** background execution limited to catalog types needing no
+    authorization check. Smallest surface, and it makes the runner useless for
+    the seven types in §2.
+- **Why it is not ZEUS's:** the choice changes the authorization model every read
+  path depends on. That is a reserved architecture decision, not a design detail
+  inside a Proposed ADR.
+- **Authority:** exceeds delegated authority — owner-reserved.
+
+### ZEUS-2026-12-10-03 — dispositions for T1, T2, T3, T6, and the risk taxonomy
+
+- **T1 (`input_json` carries two incompatible roles):** upheld. `input_json` is
+  the immutable creation input only: digest-bound, driving idempotency and the
+  approval hash. Intermediate step outputs never enter it. §9's sentence letting
+  a later step keep an output "in the run's bounded `input_json`" is withdrawn; a
+  type whose later step needs an earlier output either re-reads its declared
+  source or is not admitted to the catalog. The final proposal stays in
+  `output_json`, written once at the terminal transition.
+- **T2 (approval bound to the pre-execution input, not the proposal):** upheld,
+  and resolved by separating two gated moments. `waiting_approval` is a
+  pre-execution state used **only** for types whose steps themselves perform a
+  consequential action. Approval of a produced proposal is ADR-008's ordinary
+  draft → human approves → human applies path over `output_json`, with no
+  `waiting_approval` state and no second approval store. R-WF-02's approvals
+  linkage is satisfied by ADR-008 approval records referencing the run id and the
+  proposal digest.
+- **T3 (run reads filter by `squadron_id` only):** upheld. Squadron filtering in
+  SQL is necessary but not sufficient: `input_json` and `output_json` describe
+  tasks, so they are returned only through the same ADR-006 §8 visibility policy
+  as every other read path. A `read_only` member must not read run content
+  describing tasks outside its visibility.
+- **T6 (`deadline_at` versus `waiting_approval`):** upheld. `deadline_at` bounds
+  execution only. A `waiting_approval` run never fails on that deadline — it is
+  waiting on a human. Approval expiry is ADR-008's rule; when the runner observes
+  an expired approval it moves the run to `failed` with `approval_expired`. §3,
+  §4, and §6 must state that consistently.
+- **`risk` taxonomy:** upheld. `risk` is a fixed enum `{read_only,
+  proposes_writes}`. `proposes_writes` means the run produces a proposal a human
+  applies and the run never writes domain state itself; it is not a marker for a
+  type that writes. A type that would write domain state is not in the catalog.
+  The contradictory second definition is deleted.
+- **Authority:** within delegated authority — design of a Proposed ADR plus
+  application of accepted ADR-006/ADR-008/ADR-013 invariants.
+
+### Conditions, limits, and follow-up
+
+- This decision authorizes no merge. ADR-010 acceptance remains owner-reserved
+  and r4 must keep `Status: Proposed`.
+- PR #226's gate stands at unmet {3, 5, 6, 8}: no APOLLO verdict exists for its
+  head, five MEDIUM findings are open, acceptance criteria are unmet, and ADR
+  acceptance is owner-reserved.
+- A fresh independent APOLLO run and a fresh independent THEMIS review are
+  required for any new head. `VERIFIED_WITH_GAPS` is never acceptance.
+- **ATHENA next action:** revise ADR-010 to r4 applying ZEUS-2026-12-10-01 and
+  ZEUS-2026-12-10-03; mark §10 and the §12 scheduler sentence as blocked on the
+  Z-2 owner decision; then obtain fresh APOLLO and THEMIS evidence on the new
+  head. Do not describe r4 as gate-ready while §10 is unresolved.
+

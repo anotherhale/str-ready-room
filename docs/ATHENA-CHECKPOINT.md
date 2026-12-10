@@ -5,8 +5,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U77 block (topmost) is current**; every
-   block below it is history. The U75 block is on `main` (PR #227 merged
+1. Read this checkpoint completely. The **U78 block (topmost) is current**; every
+   block below it is history. The U77 block is carried in **PR #229** (open, not
+   yet reviewed). The U75 block is on `main` (PR #227 merged
    2026-12-10T13:02:32Z). The U74 block is on `main` (PR #225 merged
    2026-12-10T11:07:49Z). The U73 block is on `main` (PR #224 merged
    2026-12-10T09:42:29Z). The U72 block is on `main` (PR #223 merged
@@ -25,8 +26,114 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U77** block's "Exact next safe action". Do not restart
+4. Continue from the **U78** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U78)
+
+> **Writer note.** Additive. Records run U78: the ZEUS adjudication of the two questions U77
+> queued (Z-1, Z-2) plus dispositions for the review findings T1, T2, T3, T6 and the `risk`
+> taxonomy, recorded as **D-044** in `AI-DECISIONS.md`. No code, schema, migration, CI, workflow,
+> gate, or authority changed; no merge was attempted. This block supersedes U77; U77 and every
+> block below it is history. It follows the U76 content rule: no line counts, no freshness claims,
+> only values that reproduce from GitHub and name SHAs.
+
+### State (GitHub-derivable, read 2026-12-10T14:02Z UTC)
+
+- **`main`:** `c6da3afddb9f6586d1448abf85120d22821c5e26` (squash merge of PR #228, U76
+  checkpoint). `main` was not modified this run.
+- **PR #229** (U77 checkpoint): OPEN, not draft, `MERGEABLE`, head
+  `73a50f869c597e4e8191bfec0693c23a0226779d`, branch `athena/checkpoint-u75`, zero reviews and zero
+  check-runs at this read. This run adds commits to that branch rather than opening a tenth open PR;
+  the PR title and description are updated to cover U78.
+- **PR #226** (ADR-010): OPEN, not draft, `MERGEABLE`, head
+  `25c232c08d028f80494bfc15080c32f08cf884dc`. Gate still unmet {3, 5, 6, 8}.
+- **Open PRs (10):** #229, #226, #219, #217, #216, #215, #206, #200, #184, #181. `CONFLICTING`:
+  #216, #200, #184, #181; the other six are `MERGEABLE` and not drafts. None was merged and none
+  received a review this run.
+- **Required checks:** none apply. `.github/workflows/backend-ci.yml` triggers on `backend/**` and
+  itself only; the U78 diff is `AI-DECISIONS.md` and `docs/**`. Recorded as a path-filter exemption
+  with its reason on PR #229, never treated as an inferred pass.
+- **Single-writer check:** the U77 run's last write is PR #229 at 13:46:22Z; this run started at
+  14:00Z and observed no concurrent write to the repository. No competing coordinator was detected.
+
+### Work performed this run
+
+**Unit U78 — ZEUS adjudication of Z-1 and Z-2, and dispositions for T1/T2/T3/T6/risk.**
+
+Decision record: **D-044** in `AI-DECISIONS.md`, decision IDs `ZEUS-2026-12-10-01`,
+`ZEUS-2026-12-10-02`, `ZEUS-2026-12-10-03`. Evidence was taken from `AGENTS.md`, ADR-004 §4/§7,
+ADR-006 §8, ADR-008, ADR-013, and code at `c6da3af`.
+
+| ID | Question | Outcome | Authority |
+|---|---|---|---|
+| ZEUS-2026-12-10-01 (Z-1, from T5) | may a run-declared `scope` narrow the execution principal's ceiling? | **No.** Each catalog type carries a fixed code-owned scope; `ScopeCriteria` is built once from that constant plus the single squadron; `scope` leaves run input | within delegated authority |
+| ZEUS-2026-12-10-02 (Z-2, from T4) | which principal class authorizes scheduled runs and background steps? | **`OWNER_DECISION_REQUIRED`** — a `system` principal kind amends accepted ADR-004; options O-1/O-2/O-3 with O-1 recommended | owner-reserved |
+| ZEUS-2026-12-10-03 | T1, T2, T3, T6, `risk` taxonomy | **All five upheld**, with a stated resolution for each | within delegated authority |
+
+Key code facts established for the record: `ScopeCriteria` does not exist under `backend/` yet (0
+files); `Principal` carries `roles` and no principal kind; `ActorContext` is documented as
+assembled from the resolved principal and never from a request field; `WORKFLOWS_MANAGE` is in
+`_ADMIN_ONLY`.
+
+**Consequence for #226.** Z-1 and T1/T2/T3/T6/risk are now decidable and r4 can be written. Z-2 is
+not: §10's execution-principal text and §12's scheduler sentence are blocked until the owner
+answers ZEUS-2026-12-10-02. r4 must mark them as blocked, not invent a resolution.
+
+### Merge gate — PR #229 (this checkpoint PR), not yet satisfied
+
+No merge was attempted. Conditions 3 (APOLLO `VERIFIED`) and 4 (THEMIS verdict) are unmet because
+no independent review exists for head `73a50f8` or for the head this run pushes. Conditions 1, 2
+(exemption), 7, 8, 9 pass on inspection. A checkpoint PR still requires fresh independent APOLLO
+and THEMIS evidence for its exact head before merge.
+
+### Decisions
+
+- **ZEUS adjudication (D-044).** As tabulated above. Z-1 and the review dispositions are binding
+  direction for the r4 revision; Z-2 is escalated and the affected text is stopped.
+- **ATHENA coordination decision.** Added the U78 commit to PR #229's branch instead of opening a
+  new checkpoint PR. Reason: #216, #200, #181 are already stale conflicting checkpoint artifacts,
+  and a tenth open PR would repeat that failure. No verdict existed for `73a50f8`, so nothing was
+  invalidated by the added commit.
+- **No owner decision was fabricated.** ZEUS issued `OWNER_DECISION_REQUIRED` for Z-2 rather than
+  choosing an authorization-model change; the owner brief is posted on #12.
+
+### Blockers, risks, and owner decisions
+
+- **PR #226 blocked on {3, 5, 6, 8}.** After r4: T1/T2/T3/T6/risk and Z-1 close, but §10 and the
+  §12 scheduler sentence stay blocked on Z-2, so condition 6 cannot be fully satisfied and the
+  document cannot be described as complete until the owner answers Z-2.
+- **Two owner decisions are now outstanding for ADR-010:** (i) accept ADR-010 or redirect the
+  workflow-persistence work (existing brief on #12); (ii) Z-2 — authorize a bounded `system`
+  principal kind in ADR-004, or restrict ADR-010 to request-scoped execution.
+- **PR #229 is unreviewed.** It carries U77 and U78; merging it needs fresh APOLLO and THEMIS on its
+  head.
+- Other open PRs unchanged and blocked as recorded in U77: #219 and #217 are `MERGEABLE` and still
+  await independent review; #215 and #206 are `MERGEABLE` but blocked as U77 recorded; #216, #200,
+  #184, and #181 are `CONFLICTING` and need a decision or a rebase before they can progress.
+- **Process risk carried forward:** `spawn_apollo.sh` carried the THEMIS prompt in U77. Any spawn
+  script must be checked for role name and verdict vocabulary before use.
+
+### Exact next safe action
+
+1. **Revise ADR-010 to r4** applying ZEUS-2026-12-10-01 and ZEUS-2026-12-10-03, and marking §10
+   and the §12 scheduler sentence as blocked on ZEUS-2026-12-10-02. Keep `Status: Proposed`.
+2. Push r4, then start **fresh** THEMIS and **fresh** APOLLO conversations bound to the new head,
+   verifying each prompt carries its own role name and verdict vocabulary before spawning.
+3. Obtain independent APOLLO and THEMIS evidence for **PR #229** and merge it if all nine
+   conditions pass, so the checkpoint returns to `main`.
+4. Keep the two owner escalations open. Do not dispatch another issue before #226 is resolved or
+   redirected.
+
+### Workspace assumptions for the next run
+
+- Clone fresh; `docs/ATHENA-CHECKPOINT.md` on `main` is at `c6da3af` and this block lives in PR
+  #229's branch `athena/checkpoint-u75`.
+- Reviewers run as separate conversations in separate clones and post their own PR comments; never
+  write, edit, or paraphrase their reports.
+- `gh` is authenticated for `anotherhale/str-ready-room`; `delete_branch_on_merge` removes merged
+  head branches.
+
 
 ## Current checkpoint (U77)
 

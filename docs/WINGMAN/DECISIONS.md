@@ -191,3 +191,39 @@ is a capability addition whose only gate effect is to add a required check), and
 decide #178. This classification is recorded so later runs do not re-derive it. It
 waives no check and changes no gate.
 
+### C-010 — PR #216 checkpoint: one bounded sixth review cycle, then owner escalation
+
+**Context.** PR #216 is a documentation-only checkpoint carrying the U62-U64 handoff
+blocks. Five independent review cycles (`9a899f4`, `3eb9eb0`, `028a858`, `ed3a16b`,
+`9a361a0`) all failed, each on the same class: a statement about GitHub state that
+was true when drafted and false when reviewed. Cycle 5's blocking finding, named
+identically by APOLLO (comment `7572866245`) and THEMIS (comment `7572872097`), is a
+single mislabelled verdict word: the U63 block called APOLLO's `922a057f` report
+(comment `7572548510`) `NOT_VERIFIED` when its verdict is `VERIFIED_WITH_GAPS`. U63's
+own next-action note says that if the next cycle failed on the same class, ATHENA
+should escalate instead of iterating.
+
+**Decision (ZEUS, `ZEUS-2026-12-10-U64-01`).** Correct the cited findings and run one
+further (sixth) review cycle on the same branch, then stop. The remaining defect is a
+documentation-accuracy error whose fix is a single verdict word that the reviewers
+themselves located and quoted; no architectural, interface, security, or gate
+question is open. Escalating a one-word typo in a handoff document would spend owner
+attention on a routine technical question, which the coordination contract reserves
+for decisions genuinely beyond delegated authority. The larger operational risk runs
+the other way: the durable handoff for five runs stays off `main` while the PR waits,
+so a future run recovers from a stale checkpoint.
+
+**Why not iterate indefinitely.** The authority to iterate is bounded here. If cycle 6
+returns anything short of APOLLO `VERIFIED` plus THEMIS `APPROVE` or
+`APPROVE_WITH_NOTES` with no blocking condition, PR #216 is escalated to the owner
+with a decision brief and ATHENA stops. This decision is recorded precisely so a later
+run cannot read the deviation as an open-ended licence to keep cycling.
+
+**Consequence.** No gate condition is waived: cycle 6 is reviewed on its exact head by
+independent APOLLO and THEMIS, and the nine-condition gate still governs any merge.
+The four rules now written into the U64 block (quote verdict, comment id, and SHA
+together; no live head in a block; freeze before review; reviews are PR comments)
+remove the mechanism that produced the five failures. If the fix is wrong, the gate
+fails closed and the PR escalates; nothing merges on this decision alone.
+
+

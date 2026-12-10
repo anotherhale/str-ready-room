@@ -5,23 +5,103 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U63 block (topmost) is current**; every
+1. Read this checkpoint completely. The **U64 block (topmost) is current**; every
    block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
    `main` (PR #210 merged 2026-12-10T01:13Z). The U60 block is on `main` (PR #212
    merged 2026-12-10T01:24Z). The U61 block is on `main` (PR #213 merged
-   2026-12-10T01:37Z). The U62 and U63 blocks are carried by the open checkpoint
-   PR #216 and are not on `main` until it merges. One older block exists but is
-   **not on `main`**: the U50 block lives in **PR #200**, which is
+   2026-12-10T01:37Z). The U62, U63, and U64 blocks are carried by the open
+   checkpoint PR #216 and are not on `main` until it merges. One older block exists
+   but is **not on `main`**: the U50 block lives in **PR #200**, which is
    owner-escalated through **#201** (three remediation cycles used, THEMIS
    `REJECT`), and no U51-U54 block was ever committed - those runs recorded
    their state only in their automation-run context. Read #200 only as history;
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U63** block's "Exact next safe action". Do not restart
+4. Continue from the **U64** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U64 — 2026-12-10T02:33Z)
+
+> **Writer note.** Additive. Records the U64 run: startup reconciliation, the
+> cycle-5 independent reviews of PR #216, correction of the one blocking
+> documentation defect both reviewers named, ZEUS decision C-010 (a bounded sixth
+> cycle), and dispatch of fresh independent reviews of the head that carries this
+> text. Documentation only; no code, CI, workflow, gate, or authority change. This
+> block supersedes U63; the U63 header keeps its original "Current checkpoint"
+> label as written history and is not rewritten.
+
+### State
+
+- **Timestamp:** 2026-12-10T02:33Z (observed). **`main`:**
+  `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` — the merge commit of PR #213. This
+  run changed nothing on `main` and merged no PR.
+- **Single writer (observation, local agent server).** The only ATHENA-titled
+  conversation active at reconciliation was this run (`c1a08d4d`, started
+  02:30:31Z). The 02:00Z ATHENA run (`8e5d9930`) finished at 02:16:46Z, so no
+  ATHENA writer was live when this run started. Orynth (`bc2b53fe`) and ICS
+  (`a15ea8e0`) are separate automations, not this repository's coordinator.
+- **No live head or live status is recorded in this block, by design** — see the
+  rule below.
+
+### What this run did
+
+- **Reconciled live state.** `git fetch --prune`; `main` = `ae47c3d`; PR #216 head
+  = `9a361a0ca23df0223d8ae4698c524c5df6dab578` at reconciliation, MERGEABLE/CLEAN,
+  not a draft, base `main`, three documentation files.
+- **Read the cycle-5 verdicts bound to `9a361a0`** — APOLLO `NOT_VERIFIED` (comment
+  `7572866245`, 02:29:31Z) and THEMIS `REJECT` (comment `7572872097`, 02:29:50Z).
+  Both name the same single blocking defect: the U63 block labelled APOLLO's
+  `922a057f` report (comment `7572548510`) `NOT_VERIFIED` when its verdict is
+  `VERIFIED_WITH_GAPS`. THEMIS additionally raised F2 (the round-2 verdicts bind to
+  `922a057f`, not to the later `793f6e3`) and F3 (gap A described as closed by the
+  implementer's `793f6e3` with no APOLLO re-verification), plus LOW/INFO notes.
+- **Corrected the U63 block** for every finding above and for the LOW/INFO notes:
+  the verdict word, the SHA binding of the round-2 verdicts, the gap-A label, the
+  `landed history` → `written history` wording for U62, the missing comment ids in
+  the first table row, and a fifth table row recording the cycle-5 reports.
+- **ZEUS decision C-010** (recorded in `docs/WINGMAN/DECISIONS.md`). The cycle-5
+  failure is a documentation-accuracy defect in a handoff document, not an
+  architectural one, and its fix is bounded and mechanical. A sixth review cycle is
+  authorized on this branch **only because** the remaining defect is a single
+  verdict word that the reviewers themselves located, and because leaving the
+  durable handoff off `main` is the larger operational risk. This is an explicit,
+  recorded deviation from U63's "escalate rather than iterate" note; if cycle 6
+  fails, PR #216 is owner-escalated and ATHENA stops iterating.
+- **Dispatched fresh independent APOLLO and THEMIS reviews** of the head that
+  carries this block, in two separate conversations that are not the implementer's.
+
+### Rule adopted to end the recurring defect class
+
+All five failed cycles failed the same way: this file made a claim about GitHub
+state that was true when drafted and false when reviewed. Later runs must keep
+these four rules:
+
+1. **Never restate a verdict word from memory.** Quote the verdict, the comment id,
+   and the reviewed SHA together, copied from the report itself.
+2. **No live head or live status inside a block.** A block may record a SHA that an
+   event is bound to; it never calls any SHA "current". Recovery reads
+   `gh pr view <n> --json headRefOid` instead.
+3. **Freeze before review.** Do not commit to a branch while its reviews are being
+   written; a new commit voids them and requires fresh reports.
+4. **Reviews are PR comments, not checkpoint prose.** This file quotes and links to
+   them; ATHENA never authors, edits, or paraphrases an APOLLO or THEMIS report.
+
+### Exact next safe action
+
+1. Read the APOLLO and THEMIS comments on PR #216 for the head that carries this
+   block; both must name its full 40-character SHA.
+2. If APOLLO is `VERIFIED` and THEMIS is `APPROVE` / `APPROVE_WITH_NOTES` with no
+   blocking condition, run the nine-condition gate and merge #216 by merge commit
+   pinned to that SHA, then verify the merge commit, the resulting `main` SHA, and
+   post-merge CI.
+3. If either verdict fails, **escalate #216 to the owner** with a decision brief
+   (per C-010) instead of attempting a seventh cycle.
+4. #215 remains owner-blocked on comment `7572588588` (options A/B/C). Do not merge
+   it on `VERIFIED_WITH_GAPS`, and do not run another remediation cycle for gap B.
+5. Do not touch #200, #184, #181, or #206 without their owner decisions.
 
 ## Current checkpoint (U63 — 2026-12-10T02:00Z)
 
@@ -29,11 +109,13 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > #215, which returned APOLLO `NOT_VERIFIED` and THEMIS `REJECT` on the same
 > blocking defect, the fail-closed gate outcome, ZEUS decision D-044, and the
 > remediation dispatched to HEPHAESTUS. The same run then recorded the remediation
-> commit `922a057f` (CI green), collected the round-2 verdicts on it, closed APOLLO's
-> gap A with `793f6e3`, escalated gap B to the owner, and recorded #216's path-filter
+> commit `922a057f` (CI green), collected the round-2 verdicts on it, addressed
+> APOLLO's gap A with the test-only `793f6e3` (pending APOLLO re-verification of
+> that SHA), escalated gap B to the owner, and recorded #216's path-filter
 > exemption. Documentation only; no code, CI, workflow, gate, or authority change.
 > This block supersedes U62; the U62 header retains its original "Current checkpoint"
-> label as landed history and is not rewritten.
+> label as written history and is not rewritten. (U62 is not on `main`; it is
+> carried only by PR #216.)
 
 ### State
 
@@ -42,38 +124,45 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   `793f6e3` remediation, and #216's review cycles. **`main`:**
   `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` (merge commit of PR #213; unchanged by
   this run).
-- **Open PRs (live):** #215 (`athena/issue-214-systemone-decision-provider`, head
+- **Open PRs (point-in-time snapshot at 2026-12-10T02:00Z; every SHA below is
+  SHA-bound, never a live head):** #215
+  (`athena/issue-214-systemone-decision-provider`, head
   `793f6e342d71856cd74a16263604f6bc6aecd914` — the U63-R2 test-only remediation,
   MERGEABLE/CLEAN, not draft, required check "Backend tests and quality" **pass**
-  for that SHA (run `48455337462`)). Round 2 returned APOLLO `VERIFIED_WITH_GAPS`
-  and THEMIS `APPROVE_WITH_NOTES`, so **the gate is closed**; the one remaining gap
-  is structurally unclosable in scope and is escalated to the owner (comment
-  `7572588588`). #216
-  (`athena/checkpoint-u62`, MERGEABLE/CLEAN, not draft, carries the U62 **and**
-  U63 blocks; its head advances with every checkpoint commit — observed at
-  `028a85820c4c8d186e756009fb0cff4ae1e3f39e` — which is why a review verdict binds
-  only to the head that is final when the checkpoint is frozen), #206 (frozen
-  pending owner-decision issue #208), #200
+  for that SHA (run `48455337462`)). The round-2 verdicts — APOLLO
+  `VERIFIED_WITH_GAPS` (comment `7572548510`) and THEMIS `APPROVE_WITH_NOTES`
+  (comment `7572483145`) — are bound to `922a057f2ffc9ce653b53b428bb3c2f723047fd6`,
+  **not** to the later `793f6e3`; no APOLLO or THEMIS report names `793f6e3` as a
+  reviewed SHA. The gate is closed either way (a later head has no report at all),
+  and the one remaining gap is structurally unclosable in scope and is escalated to
+  the owner (comment `7572588588`). #216 (`athena/checkpoint-u62`, MERGEABLE/CLEAN,
+  not draft, carries the U62, U63, and U64 blocks). A review verdict on #216 binds
+  only to the head that is final when the checkpoint is frozen, so re-read
+  `gh pr view 216 --json headRefOid` before treating any #216 SHA here as reviewed.
+  #206 (frozen pending owner-decision issue #208), #200
   (U50, CONFLICTING, owner-escalated through #201 — do not touch), #184 (#173,
   owner-gated A/B/C/D), #181 (`athena/checkpoint-u30`, CONFLICTING, owner-escalated).
-- **PR #216 review status — every report to date:**
+- **PR #216 review status — every report to date (each row is SHA-bound):**
 
   | Reviewed SHA | APOLLO | THEMIS |
   |---|---|---|
-  | `9a899f423d4f34b50dcfb27df2778f0f05eb301f` | `VERIFIED_WITH_GAPS` | `REJECT` (two blocking accuracy findings) |
+  | `9a899f423d4f34b50dcfb27df2778f0f05eb301f` | `VERIFIED_WITH_GAPS` (comment `7572072001`) | `REJECT` (comment `7572054618`; two blocking accuracy findings) |
   | `3eb9eb07aa256c0f163593f6b27ccbbeee00aff4` | `VERIFIED_WITH_GAPS` (comment `7572253622`) | `APPROVE_WITH_NOTES` (comment `7572271888`) |
   | `028a85820c4c8d186e756009fb0cff4ae1e3f39e` | `NOT_VERIFIED` (comment `7572403049`) | `REJECT` (comment `7572432798`) |
   | `ed3a16b045dfbe2611ce94edebb2ec6681c5f550` | `VERIFIED_WITH_GAPS` (comment `7572653983`) | `REJECT` (comment `7572696602`) |
+  | `9a361a0ca23df0223d8ae4698c524c5df6dab578` | `NOT_VERIFIED` (comment `7572866245`) | `REJECT` (comment `7572872097`) |
 
-  Each cycle failed on the same class of defect: a claim in this file that was true
-  when drafted and false when reviewed. `028a858` failed on **two** findings — F1
+  Five cycles, all failing on the same class: a statement in this file that was
+  true when drafted and false when reviewed. `028a858` failed on two findings — F1
   `[BLOCKING]`, the false "only `9a899f4`" claim, and F2 `[SHOULD-FIX]`, a stale
-  #216 head in the "Open PRs (live)" snapshot. `ed3a16b` fixed both but introduced
-  the same class once more: it still told a fresh session to *wait for* the #215
-  round-2 verdicts, which had already been posted (`7572483145` THEMIS
-  `APPROVE_WITH_NOTES`, `7572548510` APOLLO `NOT_VERIFIED`, both at `922a057f`).
-  This block therefore states outcomes as facts with comment ids and never describes
-  a review as pending.
+  #216 head in a "live" snapshot. `ed3a16b` fixed both but still told a fresh
+  session to *wait for* the #215 round-2 verdicts after they had been posted, and in
+  rewriting that sentence it wrote the wrong verdict word: `9a361a0` (cycle 5)
+  labels APOLLO's `922a057f` report (comment `7572548510`, verdict
+  `VERIFIED_WITH_GAPS`) as `NOT_VERIFIED`. Both reviewers named that single word as
+  the blocking defect; the State bullet and the round-2 record below state the
+  correct verdict. The U64 block records the correction and the rule that replaces
+  this failure mode.
 - **Issue #214** (ADR-013 Phase 4 live adapter) is OPEN and is PR #215's parent. Its
   body (authored by the repository owner) explicitly authorizes the ADR-013 §8
   amendment and the `AGENTS.md` TypeSafe-status update in scope — so PR #215's
@@ -138,7 +227,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
     gap' bar they place the result below a clean `VERIFIED`."
 - **Gate outcome for #215: closed.** `VERIFIED_WITH_GAPS` is never acceptance, so
   #215 is not merged. APOLLO's two gaps split cleanly:
-  - **Gap A (closed by `793f6e3`)** — reachable defensive branches were exercised only
+  - **Gap A (addressed by `793f6e3`; APOLLO has not re-verified that SHA)** —
+    reachable defensive branches were exercised only
     by APOLLO's ad-hoc probes. HEPHAESTUS (conversation `768f3082-3c13-4efc-a5d9-4f3f9bf26c0a`)
     pushed a test-only commit that adds committed regression tests for the non-dict
     payload, choice-answer-to-score-kind, missing/non-numeric/bool score, non-numeric

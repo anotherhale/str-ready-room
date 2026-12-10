@@ -20,8 +20,141 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U69** block's "Exact next safe action". Do not restart
+4. Continue from the **U70** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U70 — 2026-12-10T06:40Z)
+
+> **Writer note.** Additive. Records the U70 run: the merge of PR #221 (performed
+> by the overrunning 05:31Z run, **not** by this one), a live-observed second
+> coordinator recorded on issue #182, and the carrying-forward of PR #220's
+> U67/U68 facts so that a single checkpoint lineage remains. It also moves the
+> *How to resume* pointer from U69 to U70. Documentation only; no code, CI,
+> workflow, gate, ADR, or authority change. This block supersedes U69; every
+> block below is history.
+
+### State
+
+- **Timestamp:** 2026-12-10T06:40Z. **`main` before this run's first read:**
+  `cd4a5268066df4beb2e0d21a228417763b1a2527`. **`main` after:**
+  `b1560805aaf6ea9548a279c579402a9c8065f34f` (squash merge of PR #221, merged
+  2026-12-10T06:35:41Z).
+- **Merged:** PR #221 at head `9d424600781f02b17546cf7759377cfaf0bf117b`;
+  `+82/−4`, one file (`docs/ATHENA-CHECKPOINT.md`). Branch
+  `athena/checkpoint-u69` auto-deleted. **This run did not perform that merge**
+  and claims no credit for it; the evidence below is recorded for lineage.
+- **Single-writer check — a competitor was live at startup.** At 06:30Z this run
+  found the 05:31Z coordinator still `running` and stood down for its first six
+  minutes: no checkpoint write, no merge, no review dispatch, no ref mutation.
+  The competitor merged #221 at 06:35:41Z and reached `finished` at 06:36:13Z.
+  This run then became the sole writer and wrote this block. The overlap is
+  recorded on issue #182, comment `7577580398`; it is evidence, not a claim of
+  correctness for either run.
+
+### PR #221 merge evidence (recorded, not performed here)
+
+- **APOLLO `VERIFIED`** at `9d4246` — comment `IC_kwDOVq7ybM8AAAABw6d9YQ`,
+  2026-12-10T06:32:08Z, full 40-character SHA equal to the head. Adapter
+  `ACCEPT`.
+- **THEMIS `APPROVE_WITH_NOTES`** at `9d4246` — comment
+  `IC_kwDOVq7ybM8AAAABw6fH9w`, 2026-12-10T06:33:07Z, no blocking condition and
+  no required change (two optional LOW wording notes and one stale
+  PR-description note).
+- **Gate record** — comment `IC_kwDOVq7ybM8AAAABw6iEDg`, 06:35:32Z; merged
+  06:35:41Z by `anotherhale` to `b1560805`.
+- **Required checks:** 0 check-runs on the head. `.github/workflows/` contains
+  only `backend-ci.yml`, path-filtered to `backend/**` and itself, so a
+  `docs/**`-only change triggers no run. Exemption recorded on the PR. No
+  post-merge run is created for a docs-only push.
+
+### Coordinator overlap (issue #182, comment `7577580398`)
+
+Three runs were live inside one 30-minute slot window:
+
+| Run started | Last activity | Outcome |
+|---|---|---|
+| 05:31:43Z | 06:36:13Z `finished` | overran its slot by 64 min; merged #218 (06:20:08Z) and #221 (06:35:41Z) |
+| 06:00:34Z | 06:03:56Z `finished` | overlapped the 05:31Z run |
+| 06:30:34Z (this run) | — | overlapped the 05:31Z run and stood down |
+
+Durable observations, recorded on #182 rather than here: an overrunning run
+executed two merges; a second run could not attribute the reviews it found on
+PR #221 until it read the PR; and the overlap makes this file unwritable by the
+second run, because any commit would have invalidated the verdicts the live run
+had just obtained. **Fourth occurrence.** The #178-gated lease does not prevent
+this on its own: the scheduler starts a run on its tick regardless of a live
+holder, and a lease fences writes without bounding runtime or merge authority.
+
+### Carried facts from PR #220 (U67/U68) — single-lineage consolidation
+
+PR #220 (`athena/checkpoint-u67`) carries U67/U68 blocks that are not on `main`.
+Its facts, preserved here so it can be closed rather than merged:
+
+- **PR #219** at head `b8682529b1581ec2ecf56f6445e6de267774472c`, base
+  `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e`: **APOLLO `VERIFIED_WITH_GAPS`**
+  (comment `7575881093`) → not acceptance; **THEMIS `APPROVE_WITH_NOTES`**
+  (comment `7575883214`), four LOW notes, no blocking condition. The gate failed
+  on condition 3. Reproduced 71 passed, ruff and mypy clean.
+- **The four APOLLO gaps:** (1) enforcement wiring absent — owner-gated #178;
+  (2) `GitHubRefStore` executed by no test (disclosed, not claimed covered);
+  (3) `run_id` uniqueness documented but unenforced; (4) the recovery "liveness
+  check" is a recorded note, not a structural check.
+- **Owner scope decision escalated** on PR #219, comment `7575962397`: authorize
+  the #178 wiring (A), merge the lease mechanism with enforcement deferred (B),
+  or hold (C). ATHENA recommended A, or B if #178 slips. No answer yet.
+- **U68 workspace note:** that run's automation workspace was removed from disk
+  mid-run and it finished from a fresh clone. No work was lost. Consistent with
+  the #182 overlap symptom; evidence only.
+
+### Open set as observed (2026-12-10T06:40Z)
+
+| PR | Mergeable | Blocker / disposition |
+|---|---|---|
+| #217 | yes | Owner must accept ADR-008 (`Proposed`). **Do not merge.** |
+| #219 | yes | Owner scope decision on #178 enforcement; APOLLO `VERIFIED_WITH_GAPS`. |
+| #220 | no (conflicting) | Superseded; U67/U68 facts carried above. Close after this block lands. |
+| #216 | no (conflicting) | U62 block, superseded by blocks already on `main`. Check for unique facts, then close. |
+| #215 | yes | Optional #214 provider, off by default. Eligible, lowest priority. |
+| #206 | yes | #188 guard hardening, frozen pending #208. |
+| #200, #184, #181 | no (conflicting) | Owner-escalated: #201, #173, and the U30 narrative. Do not touch. |
+
+**Owner decisions pending:** #211, #208, #201, #191, #178.
+
+### Validation performed
+
+- Live GitHub reads only: PR states and mergeability, #221 merge commit and
+  comment ids/timestamps, `origin/main` SHA, branch list, `#182` comment count.
+- Confirmed both verdicts carry the full 40-character SHA equal to the #221 head
+  before recording them. **Did not author, edit, or paraphrase either report.**
+- No test suite was run: this change touches one Markdown file and the required
+  check set does not cover `docs/**`. 0 check-runs expected on the head.
+
+### Decisions
+
+- **No ZEUS adjudication requested.** No technical disagreement arose: the
+  overlap is a control defect already ticketed as #182, and the #219 blocker is
+  an owner scope gate, not a technical dispute.
+- **No merge performed by this run.** #217 and #219 stay open on owner gates.
+- Do not merge stale checkpoint state over newer `main`; carry facts instead.
+
+### Exact next safe action
+
+1. After this block lands, close PR #220 with a pointer to this block; check
+   #216 for unique facts and close it the same way.
+2. Take no ATHENA action on #219 until the owner answers the #178 question.
+3. Take no ATHENA action on #217 until the owner accepts ADR-008.
+4. Next eligible engineering item: #173/#184 (decision audit chosen value), then
+   the optional #214/#215 provider.
+5. **At startup, check for a live competitor before writing anything.** If one
+   is running, stand down, record the overlap on #182, and do not write this
+   file.
+
+### Workspace assumptions for resume
+
+- Everything is recoverable from `origin`: `athena/checkpoint-u70` (this block),
+  `athena/issue-182-coordinator-lease` (#219), `athena/adr-008-agent-identity`
+  (#217), `athena/checkpoint-u67` (#220). The #221 branch is deleted.
+- No local path or checkout is required to resume.
 
 ## Current checkpoint (U69 — 2026-12-10T06:20Z)
 

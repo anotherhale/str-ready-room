@@ -9,12 +9,15 @@
   ADR-009 (Jev provider and context), ADR-011 (notification channels and audit retention — pending),
   ADR-013 (decision intelligence)
 - **Reconciled against:** `main` at `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f`
-- **Revision:** r10 (2026-12-10 UTC) - resolves the r9 THEMIS MEDIUMs and LOWs and the r9 APOLLO
+- **Revision:** r11 (2026-12-10 UTC) - header cross-reference corrected only: the r10 text below
+  attributed the squadron-scoped source lookup to §5/§12, but the lookup itself is stated in §11
+  (§2.1 and §5 point to it). No normative text changed from r10. The r10 entry follows as written.
+- **Revision (previous):** r10 (2026-12-10 UTC) - resolves the r9 THEMIS MEDIUMs and LOWs and the r9 APOLLO
   gap, applying ZEUS adjudication `D-049` (`ZEUS-2026-12-10-09`). **MEDIUMs:** §3 gains the missing
   `running -> failed (abandoned)` recovery row and the mid-step `approval_required` refusal row;
   §11 states one owner-scoped rule used by both the source check and the run read (list paths filter
   `owner_id` in SQL, a single-row read returns `403` `forbidden_ownership`, cross-squadron stays
-  `404`), and §5/§12 record the squadron-scoped source lookup that makes it implementable; the §1
+  `404`), and §11 records the squadron-scoped source lookup that makes it implementable; the §1
   `scope_team_id` note names the per-type reference §2.1 defines; §12 records that run *execution*,
   not only scheduled creation, is blocked on Z-2; §5 binds idempotent replay to the owner and
   authorizes it like a fresh creation. **LOWs:** W6's "what changed" summary is process-level from
@@ -741,6 +744,9 @@ squadron-scoped source lookup named as the read path that makes a `403` possible
 `null`; §12 no longer claims implementability that §10 blocks, and AC5 carries the same limit; the
 idempotency key is owner-scoped and a replay is authorized like a fresh creation; and the Validation
 and References sections name the decision records this revision actually applies.
+
+The r11 check (the r9 APOLLO gap): the revision header names §11, where the squadron-scoped source
+lookup is stated, with §2.1 and §5 pointing to it; no normative text changed from r10.
 
 - **State machine reachability:** every state in §3 is reachable from `queued` **in the full state
   machine including ADR-008-gated types**; in the first release `waiting_approval` is unreachable

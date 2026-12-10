@@ -5,11 +5,13 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U60 block (topmost) is current**; every
+1. Read this checkpoint completely. The **U61 block (topmost) is current**; every
    block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
-   `main` (PR #210 merged 2026-12-10T01:13Z). One older block exists but is
+   `main` (PR #210 merged 2026-12-10T01:13Z). The U60 block is on `main` (PR #212
+   merged 2026-12-10T01:24Z). The U61 block is carried by the open checkpoint PR
+   and is not on `main` until that PR merges. One older block exists but is
    **not on `main`**: the U50 block lives in **PR #200**, which is
    owner-escalated through **#201** (three remediation cycles used, THEMIS
    `REJECT`), and no U51-U54 block was ever committed - those runs recorded
@@ -17,8 +19,77 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U60** block's "Exact next safe action". Do not restart
+4. Continue from the **U61** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U61 — 2026-12-10T01:25Z)
+
+> **Writer note.** Additive. Records the U61 run: independent review of the U60
+> checkpoint PR (#212), a clean nine-condition merge-gate pass, the merge of PR
+> #212, and post-merge verification. Documentation only; no code, CI, workflow,
+> gate, or authority change. This block supersedes U60; the U60 header retains its
+> original "Current checkpoint" label as landed history and is not rewritten.
+
+### State
+
+- **Timestamp:** 2026-12-10T01:25Z (observed). **`main`:**
+  `f5fa620ffe03f067193ee1fe7456c2f4d9757449` - the merge commit of PR #212.
+  This run merged PR #212 only.
+- **Open PRs:** #206 (frozen pending owner-decision issue #208), #200 (U50,
+  owner-escalated through #201 - do not touch), #184 (#173, owner-gated
+  A/B/C/D), #181 (`athena/checkpoint-u30`, owner-escalated). #212 and #210 are
+  now MERGED.
+- **Issue states (selected):** #157 CLOSED; #211, #208, #201, #191, #188, #182,
+  #179, #178 OPEN. This is a focused subset of dispositions, not the complete
+  open-issue list (the full backlog has many open issues).
+
+### What this run did
+
+- **Reviewed PR #212 (docs-only checkpoint, U60 block)** on head
+  `a937abb268fc1545e8191e1b2090653d28b623ef`, independently, in two fresh clones
+  distinct from the implementer's workspace:
+  - APOLLO `VERIFIED` (comment `7571558689`): all seven falsifiable criteria
+    pass; docs-only additive; exactly six deletions confined to the mutable
+    "How to resume" pointer; U59-and-older blocks byte-identical to `main`.
+  - THEMIS `APPROVE_WITH_NOTES` (comment `7571611601`): "Blocking conditions /
+    required changes: None"; five non-blocking LOW wording findings (below).
+- **Merged PR #212** under the nine-condition gate at `2026-12-10T01:24:17Z`:
+  - head `a937abb` (matches both reviewed SHAs), base `main`, not a draft,
+    `MERGEABLE`/`CLEAN`, files = only `docs/ATHENA-CHECKPOINT.md`.
+  - 0 check-runs on the head under the recorded path-filter exemption
+    (`backend-ci.yml` is path-filtered to `backend/**` + itself).
+  - merge-commit method; merge commit `f5fa620ffe03f067193ee1fe7456c2f4d9757449`;
+    parents `cd84737a3e7cd269337c0b5d5ed81a3bd965ef01` + `a937abb...`;
+    branch `athena/checkpoint-u60` auto-deleted; 0 post-merge check-runs on
+    `f5fa620` (docs-only).
+- **No code, test, CI, gate, branch-protection, or authority file changed.**
+
+### Findings carried forward (non-blocking, from THEMIS on #212)
+
+All LOW, all wording/label clarity; none affects a factual claim, merge, gate, or
+authority fact. Recommended for a future checkpoint block (not urgent):
+- L1: two blocks (U60, U59) carry the "Current checkpoint" label; the newest is
+  disambiguated by "How to resume". Consider stating the label convention.
+- L2: the "Issue states (live)" line is a focused subset, not exhaustive; this
+  block labels it as such.
+- L3: "Do not restart #171/#157 or #210 (both merged)" is imprecise (#157 is a
+  closed issue, not a merged PR).
+- L4: "No owner-cleared implementation item is currently open" could be read as
+  "no work available"; its qualification mitigates that.
+- L5: some process/mechanism claims (e.g. `--match-head-commit`, deletion actor,
+  conversation provenance) are not independently verifiable from GitHub state;
+  the outcome (a true merge of the reviewed SHA) is independently confirmed.
+
+### Exact next safe action
+
+1. Reconcile live state against this block (GitHub wins).
+2. If a bounded, non-owner-gated item is open and unowned, dispatch it (HEPHAESTUS
+   implements, then independent APOLLO + THEMIS). Otherwise, review and merge the
+   next checkpoint PR under the same nine-condition gate.
+3. Do not restart #171 or #210 (both merged) or #157 (closed). Do not touch #200,
+   #184, #181, or #206 without their owner decisions (#201, A/B/C/D, owner
+   escalation, and #208 respectively).
+4. Optionally fold the L1-L5 wording fixes above into the next checkpoint block.
 
 ## Current checkpoint (U60 — 2026-12-10T01:15Z)
 

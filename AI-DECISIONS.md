@@ -1150,3 +1150,126 @@ appended as decisions are made. Each entry is tagged with its category:
   APOLLO's three wording notes, keep §10/§12 blocked on Z-2, then obtain fresh
   APOLLO and THEMIS on the new head.
 
+
+## D-046 — ZEUS adjudication: ADR-010 artifact scope, team resolution, suspension clock, and run error code (2026-12-10)
+
+- **Category:** ED (architecture adjudication)
+- **Decision ID:** `ZEUS-2026-12-10-06`
+- **Context:** ADR-010 (workflow persistence) is at r6 on **PR #226**, head
+  `127be92a`, `Status: Proposed`. Fresh independent review of that head returned
+  THEMIS `REJECT` with one HIGH and two MEDIUMs, and APOLLO `VERIFIED_WITH_GAPS`
+  with one material gap (G-1) plus several LOWs. ATHENA framed four bounded
+  technical questions for ZEUS rather than deciding them: (a) how aggregate run
+  content is bounded when §11's opening rule requires per-item ADR-006 §8
+  visibility but no persisted aggregate can carry it; (b) how `scope_team_id` is
+  resolved for a `team`-scope type without deriving scope from run input; (c)
+  how a "suspended" `deadline_at` is represented; (d) whether a run-level
+  `error_code` is required.
+- **Governing sources examined:** `AGENTS.md` — "A task's visibility is computed
+  once by a single pure policy that also emits the repository filter keys … List
+  paths filter in SQL, never post-fetch"; "Every squadron-scoped table carries
+  `squadron_id` **and** keeps `owner_id`"; and the recorded posture that ASK
+  GOOSE task context is owner-scoped and "under-discloses … never
+  over-discloses". ADR-006 §8 (one pure policy emitting the visibility filter
+  keys); ADR-004 (scope-aware, deny-by-default authorization); ADR-005
+  (`ScopeCriteria`, squadron as a data-access boundary). Code at `0b0364e`: no
+  workflow table, runner, or route exists yet, so this is a design decision, not
+  a code change.
+
+### ZEUS-2026-12-10-06a — aggregate content is exact-scope, at generation and at read (r6 HIGH)
+
+- **Question:** r6's opening rule says "a read of run content is returned only
+  through the same ADR-006 §8 visibility policy", but its "Non-task content"
+  bullet filters a non-task run by `squadron_id` alone. A `squadron`-scope
+  briefing is composed from tasks across many visibility scopes, so it cannot be
+  *generated* from facts a single reader can see, and `output_json` is a
+  persisted artifact, not a live query. How is aggregate content bounded?
+- **Options considered:**
+  1. **Exact-scope aggregates (chosen).** A run declares a code-owned `artifact`
+     class: `task`-bound, or `squadron`/`team` aggregate. An aggregate is
+     generated only from facts of that exact scope class and read by exactly the
+     principals who can see that class. Personal/shared facts never enter a
+     persisted aggregate; a type that cannot be built from exact-scope facts is
+     not admitted.
+  2. **Per-reader projection.** Persist one artifact per reader; rejected —
+     unbounded fan-out, and the artifact would still be a stale snapshot of a
+     policy that changes.
+  3. **Per-item redaction at read.** Store per-item visibility and filter at
+     read; rejected — the SQL-expressible invariant cannot hold for a nested
+     JSON artifact, and it is post-fetch filtering by another name.
+- **Evidence and tradeoffs:** Option 1 is the only option whose read predicate
+  is the same SQL-expressible class used at generation, so "every permitted
+  reader can already see every fact" holds without a second visibility path. Its
+  cost is deliberate **under-disclosure**: a squadron briefing covers only
+  squadron-scope work, and a team turnover package only that team's team-scope
+  work. That is the same posture AGENTS.md already accepts for ASK GOOSE context
+  ("under-discloses … never over-discloses"). Options 2 and 3 reintroduce a
+  second visibility path or unbounded storage.
+- **Decision:** §2 gains a closed `artifact` enum and per-type values; §11's
+  opening rule is reconciled with a per-class bullet that states the same
+  predicate at generation and at read. No first-release type may include a
+  personal- or shared-scope fact in a persisted aggregate.
+- **Consequences:** a later per-item visibility read model may widen a type's
+  artifact class in a new revision; this ADR does not assume it.
+
+### ZEUS-2026-12-10-06b — `scope_team_id` is a resolved resource reference (r6 MEDIUM)
+
+- **Question:** §1 says `scope_team_id` is "the team the type's fixed `team`
+  scope resolved to at creation", but §2.1 says scope is never derived from run
+  data. For `duty_turnover_package` (input `team_id`) and
+  `recurring_responsibility_preparation` (input `rule_id`), how is the team
+  value obtained without making scope a run input?
+- **Decision:** the scope **kind** remains a property of the type and is never
+  run input; the team **value** comes from a validated `team_id` resource
+  reference in the typed input (directly, or via the rule the type names). At
+  creation the use case resolves it to an existing team in the single squadron
+  and stores it as `scope_team_id`. The resolved value is a **read predicate,
+  never an authority grant**: `workflows:manage` authorizes creation; the team
+  only narrows artifact content and readership. An unresolvable `team_id` is a
+  `422`.
+- **Rationale:** this keeps "a run cannot declare its scope" true (the kind is
+  fixed) while acknowledging that a team-scoped artifact must name a team. The
+  alternative — banning `team_id` inputs — would make `duty_turnover_package`
+  impossible.
+
+### ZEUS-2026-12-10-06c — suspension is recorded by `waiting_since` (r6 MEDIUM)
+
+- **Question:** §1 allows `deadline_at` to be null and §3/§4 say it is "suspended"
+  while parked, but no column records the suspension, so a resumed run's budget
+  cannot be reconstructed.
+- **Decision:** `deadline_at` is **not null** (set at creation from the catalog's
+  budget). `waiting_since` is added. Entering `waiting_approval` sets it; leaving
+  (approval, cancel, or expiry) adds `now - waiting_since` to `deadline_at` and
+  clears it in the same guarded update. A run with `waiting_since` set is never
+  evaluated against `deadline_at`.
+- **Rationale:** the arithmetic uses only clock-port reads, so it is a pure,
+  sleep-free unit test, and the suspension is a recorded fact rather than an
+  implied state.
+
+### ZEUS-2026-12-10-06d — the run carries a closed `error_code` (APOLLO G-1)
+
+- **Question:** APOLLO G-1 observed that §8 referenced `error_code` on
+  `workflow_runs` but §1 never declared the column.
+- **Decision:** §1 adds `error_code` (closed enum `deadline_exceeded` |
+  `approval_expired` | `abandoned` | `step_failed` | `denied`), written in the
+  same guarded terminal update as `last_error`, which is redefined as its
+  bounded, redacted human-readable message. Null for `succeeded` and for a
+  non-terminal run.
+- **Rationale:** a reader must not have to infer why a run stopped from the last
+  step row, and a closed enum keeps the API contract stable.
+
+### Conditions, limits, and follow-up
+
+- This decision authorizes no merge. ADR-010 acceptance remains owner-reserved;
+  r7 keeps `Status: Proposed`.
+- §10's execution principal and §12's scheduler sentence remain blocked on the
+  owner decision `ZEUS-2026-12-10-02` (Z-2, issue #12); this decision does not
+  touch them.
+- **ID hygiene:** `D-046` is the next free identifier on `main` after `D-045`.
+  Unmerged PR #216 carries its own branch-local `D-044`; if it merges, the
+  identifier must be reconciled then. This record uses decision ID
+  `ZEUS-2026-12-10-06`, continuing the D-045 namespace.
+- **ATHENA next action:** revise ADR-010 to r7 on PR #226 applying
+  ZEUS-2026-12-10-06a–d and the review LOWs, keep §10/§12 blocked on Z-2, then
+  obtain fresh APOLLO and THEMIS review on the new head.
+

@@ -132,6 +132,11 @@ posted by the reviewers themselves on PR #226 (ATHENA did not author, edit, or p
 8. Owner decisions outstanding: ADR-010 acceptance (#12) and Z-2 execution principal. **FAIL.**
 9. Merge method/protections — untouched (no merge attempted). **Pass.**
 
+**PR #231 (this checkpoint PR) must not be merged yet either.** Its new head carries no independent
+assurance: the APOLLO `VERIFIED` and THEMIS `REJECT` above are bound to PR #226's `8f81ad6`, not to this
+checkpoint head. Gate conditions 3 and 4 are unmet for it until fresh APOLLO and THEMIS reviews of the
+checkpoint head are posted on PR #231.
+
 ### Decisions
 
 - **ATHENA coordination decision.** Did not merge #226 (conditions 4, 6, 8 fail). Did not edit r5 after

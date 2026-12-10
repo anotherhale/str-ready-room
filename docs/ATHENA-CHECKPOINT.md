@@ -104,6 +104,79 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    the same owner resubmission instruction and the same docs-only shape.
 4. Do not touch PR #200, #206, #215, or #216 without an owner decision.
 
+### Review outcome (same run, updated 2026-12-10T03:20Z)
+
+- **Head moved:** `12de03f` -> **`1afa5e6000865830c29d37d46e2e1d5dcdbdb665`**.
+  The first APOLLO review (`NOT_VERIFIED`, on `12de03f`) found one false statement
+  about code: the ADR attributed the denial code `approval_required` to
+  `authorization_service.py`, which emits only `forbidden`,
+  `forbidden_membership`, `forbidden_scope`, `forbidden_ownership`. Corrected in
+  `1afa5e6` by splitting the row, plus precise role-grant wording and an explicit
+  "Scope of issue #10 coverage" note (P5-03 -> ADR-010; P5-08 budgets and
+  execution contract -> capability catalog). Both `12de03f` verdicts are
+  superseded.
+- **APOLLO on `1afa5e6`:** `VERIFIED_WITH_GAPS`, which the merge-gate adapter maps
+  to **not accepted**. Report posted on PR #217 at 03:14:29Z with the full SHA.
+- **THEMIS on `1afa5e6`:** **`REJECT`**, eight findings (2 HIGH, 6 MEDIUM), posted
+  on PR #217 at 03:14:42Z with the full SHA:
+  1. HIGH: `Delegation.scope` is defined but never enforced in the section 6
+     check order, so a `personal`-scoped delegation with empty `resource_bounds`
+     reaches anything the delegator can reach. Contradicts the ADR's own
+     attenuation claim and ADR-006 section 5; leaves scenario 10 untestable.
+  2. HIGH: the section 4 ceiling omits `members:invite` and `settings:update`,
+     which ADR-004 section 6 lists as never delegable and `policies.py` treats as
+     `_ADMIN_ONLY`.
+  3. MEDIUM: "denied by construction" is convention, not structure. `Principal`
+     carries no agent discriminator, so nothing stops an agent principal holding a
+     role, and nothing forces the delegation path to run.
+  4. MEDIUM: suspension or removal only invalidates delegations *while* the
+     delegator is non-`ACTIVE`; they revive on re-admission, contradicting
+     "removal is terminal for access".
+  5. MEDIUM: approval binding under-specified. No per-`action_type` parameter
+     schema, and invalidation omits an agent-version change and a different
+     agent or delegation executing the approved action.
+  6. MEDIUM: no agent authentication mechanism, so "credential reuse detectable"
+     is not achievable.
+  7. MEDIUM: issue #10's "P5-01..P5-04 and P5-08 implementable directly" is not
+     met (P5-03 and P5-08 deferred), and the issue's "check acceptance scenarios
+     10-13" step is not recorded.
+  8. MEDIUM: "reuse the existing scope code unchanged" is unsafe. Today's
+     `_decide_scope` SHARED branch admits any same-squadron actor (asserted by
+     `test_shared_scope_requires_squadron_membership`), which is not ADR-006's
+     shared scope. The agent path must bind to the ADR-006 policy, not this
+     placeholder.
+- **No merge.** Merge-gate conditions 3, 4, 5, and 6 fail. Nothing was merged and
+  no condition was waived.
+- **ADR status unchanged: `Proposed`.** Remediation revises a proposed contract,
+  not an accepted ADR, so it needs no owner approval to draft. Acceptance, and
+  the issue #10 acceptance-criteria amendment that finding 7 implies, remain
+  owner decisions.
+
+### Workspace teardown during this run (recovery note)
+
+The run workspace `automation-runs/8a2f02ef-...` (clone plus both review
+worktrees) was deleted at about 03:16Z, mid-run. `/tmp/rev217/{apollo,apollo2,
+themis,themis2}` still exist but their `.git` gitfiles point at the removed
+repository, so they are inert. **All work is preserved on origin**: PR #217
+(`1afa5e6`) and PR #218 (`49cc159` plus this block's commit). Recovery starts with
+a fresh clone; do not rely on the old worktrees.
+
+### Exact next safe action (supersedes item 3 of the U65 block)
+
+1. Re-clone `anotherhale/str-ready-room`, `git fetch origin --prune`, and confirm
+   `main` is still `ae47c3d`.
+2. Obtain **ZEUS adjudication** on the four contract-shape findings (THEMIS 1, 2,
+   3, 4) and record the decision ID. They change the shape of a proposed contract:
+   scope enforcement as a first-class term, ceiling defined as the complement of
+   ADR-004 section 6's never-delegable class, an explicit actor kind, and
+   revocation on suspension. Findings 5-8 are mechanical once those are decided.
+3. Apply the ADR revision as **append-only commits** on
+   `athena/adr-008-agent-identity` (never rewrite `1afa5e6`), then dispatch fresh
+   APOLLO and THEMIS reviews at the new SHA, each in its own worktree.
+4. PR #217 stays `Proposed` and unmerged. Owner acceptance is a precondition for
+   merging it, independent of the review gate.
+5. Do not touch PR #200, #206, #215, or #216 without an owner decision.
+
 
 ## Current checkpoint (U61 — 2026-12-10T01:25Z)
 

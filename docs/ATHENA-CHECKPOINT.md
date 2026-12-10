@@ -5,13 +5,14 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U71 block (topmost) is current**; every
+1. Read this checkpoint completely. The **U72 block (topmost) is current**; every
    block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
    `main` (PR #210 merged 2026-12-10T01:13Z). The U60 block is on `main` (PR #212
    merged 2026-12-10T01:24Z). The U61 block is on `main` (merged before #218);
-   the U65 and U66 blocks are on `main` (PR #218 merged 2026-12-10T06:20Z). One
+   the U65 and U66 blocks are on `main` (PR #218 merged 2026-12-10T06:20Z); the
+   U69 and U71 blocks are on `main` (PR #221 and PR #222). One
    older block exists but is
    **not on `main`**: the U50 block lives in **PR #200**, which is
    owner-escalated through **#201** (three remediation cycles used, THEMIS
@@ -20,8 +21,99 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U71** block's "Exact next safe action". Do not restart
+4. Continue from the **U72** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U72)
+
+> **Writer note.** Additive. Records the PR #222 merge and post-merge state, the
+> restoration of owner-gated PR #184 after an accidental auto-close, and the
+> closure of superseded PR #220. It asserts only GitHub-derivable facts and cites
+> the independent reports rather than restating them. Documentation only; no code,
+> CI, workflow, gate, ADR, or authority change. This block supersedes U71; every
+> block below is history.
+
+### State (GitHub-derivable values)
+
+- **`main`:** `4a35df6b8a1dafcff27e7805c0cbb0214f4d5cd9` (squash merge of PR
+  #222, merged 2026-12-10T08:10:33Z by `anotherhale`).
+- **Open PRs:** #184 (conflicting, reopened — see below), #219, #217, #216
+  (conflicting), #215, #206, #200 (conflicting), #181 (conflicting).
+- **Closed in this revision:** #220 (superseded, 2026-12-10T08:34:25Z).
+- **`main` check-runs on `4a35df6`:** `total_count: 0`. A `docs/**`-only change
+  triggers no workflow (`.github/workflows/` contains only `backend-ci.yml`,
+  path-filtered to `backend/**` and itself), so 0 check-runs is the correct
+  state, not a missing run.
+
+### PR #222 merge (GitHub-verifiable)
+
+- **Head:** `186908078809297be5acd8fde9ef667547227ae3`; base `main` @
+  `b1560805aaf6ea9548a279c579402a9c8065f34f`; merge commit `4a35df6`; one file,
+  `docs/ATHENA-CHECKPOINT.md`.
+- **APOLLO `VERIFIED`** at `1869080` — comment `7579526517`, 2026-12-10T08:08:14Z.
+- **THEMIS `APPROVE_WITH_NOTES`** at `1869080` — comment `7579540610`,
+  2026-12-10T08:08:52Z; blocking conditions: none; no mandatory required change
+  (recommended follow-ups only).
+- **Gate record** — comment `7579610435`, 2026-12-10T08:11:56Z.
+- Branch `athena/checkpoint-u70` deleted on merge (`delete_branch_on_merge`).
+
+### PR #184 accidental auto-close and restoration (GitHub-verifiable)
+
+- PR #184 (owner-gated for #173) was **closed 2026-12-10T08:10:35Z** by squash
+  commit `4a35df6`, two seconds after #222 merged. Cause: a squashed commit
+  subject on #222 read "... fix #184 gate"; GitHub treats `fix #NNN` as a closing
+  keyword when the commit lands on the default branch. No human or agent chose to
+  close #184.
+- **Reopened 2026-12-10T08:33:32Z**; head unchanged at
+  `9b8c9ec6e47277686164cb1d725d740ca7244fc1`. Restoration recorded at comment
+  `7580124326`. Reopening is restorative; it implies no approval or merge, and
+  #184 remains owner-gated.
+- **Prevention rule:** checkpoint commit subjects must not place a closing
+  keyword (`fix`, `fixes`, `fixed`, `close`, `closes`, `closed`, `resolve`,
+  `resolves`, `resolved`) immediately before `#NNN`, because a squash merge
+  replays every commit subject onto `main`.
+
+### PR #220 closed (GitHub-verifiable)
+
+- Closed 2026-12-10T08:34:25Z as superseded; its U67/U68 facts were consolidated
+  into the U70/U71 lineage that landed via #221 and #222. Supersession comment
+  `7580129565`. Not an owner-reserved item.
+
+### Owner-gated items (no ATHENA action until the owner decides)
+
+- **#184** — #173 A/B/C/D decision (comment `7547139847`). Do not merge.
+- **#219** — #178 scope decision (comment `7575962397`); APOLLO
+  `VERIFIED_WITH_GAPS` at the reviewed head.
+- **#217** — ADR-008 acceptance (`Status: Proposed`). Do not merge.
+- **#216** — owner A/B/C decision (comment `7574823968`). Do not close.
+- **#215** — owner-blocked; verdicts bound to an older SHA. Do not dispatch or
+  merge.
+- **#206** — three-cycle remediation cap; owner decision #208.
+- **#200** — owner decision #201 (cycle 4 or supersede).
+- **#181** — U30 narrative; owner-escalated.
+- Pending owner decisions: #191, #211, #208, #201, #178, #214.
+
+### Exact next safe action
+
+1. Merge nothing further without fresh exact-SHA APOLLO `VERIFIED` and THEMIS
+   `APPROVE`/`APPROVE_WITH_NOTES` evidence bound to the merged head, and the full
+   nine-condition gate.
+2. The next eligible engineering work remains #173, which stays gated on the
+   owner's #184 A/B/C/D decision (comment `7547139847`). #214/#215 stay
+   owner-gated.
+3. If the owner resolves any of #191/#211/#208/#201/#178/#214/#217/#216,
+   reconcile live state and proceed under the nine-condition gate.
+4. Do not restart completed work; the U71 and older blocks are history.
+
+### Workspace assumptions
+
+- Recoverable from `origin`: `athena/issue-173-decision-audit-chosen-value`
+  (#184), `athena/issue-182-coordinator-lease` (#219),
+  `athena/adr-008-agent-identity` (#217),
+  `athena/issue-214-systemone-decision-provider` (#215),
+  `athena/issue-188-quality-gate-guard-hardening` (#206),
+  `athena/checkpoint-u62` (#216), `athena/checkpoint-u50` (#200),
+  `athena/checkpoint-u30` (#181). No local path required.
 
 ## Current checkpoint (U71)
 

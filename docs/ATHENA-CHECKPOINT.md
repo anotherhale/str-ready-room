@@ -38,11 +38,15 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **Timestamp:** 2026-12-10T02:33Z (observed). **`main`:**
   `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` — the merge commit of PR #213. This
   run changed nothing on `main` and merged no PR.
-- **Single writer (observation, local agent server).** The only ATHENA-titled
-  conversation active at reconciliation was this run (`c1a08d4d`, started
-  02:30:31Z). The 02:00Z ATHENA run (`8e5d9930`) finished at 02:16:46Z, so no
-  ATHENA writer was live when this run started. Orynth (`bc2b53fe`) and ICS
-  (`a15ea8e0`) are separate automations, not this repository's coordinator.
+- **Single writer — not satisfied; recorded honestly.** A competing ATHENA-disclosed
+  writer was still live when this run started. It committed `9a361a0` at 02:25:35Z and
+  posted handover comment `7573001684` at 02:36:57Z, conceding ownership of
+  `athena/checkpoint-u62` to this run. This run is the only writer that pushed to the
+  branch after that handover. The single-writer invariant is therefore violated in
+  practice for this window; serializing overlapping runs is the owner's open decision
+  under issue #182, and this run does not claim it. No agent-conversation id is recorded
+  here: those ids are not resolvable from GitHub, so the record cites only the commit and
+  the comment a reviewer can read.
 - **No live head or live status is recorded in this block, by design** — see the
   rule below.
 
@@ -70,6 +74,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   durable handoff off `main` is the larger operational risk. This is an explicit,
   recorded deviation from U63's "escalate rather than iterate" note; if cycle 6
   fails, PR #216 is owner-escalated and ATHENA stops iterating.
+- **Corrected this block after a competing writer surfaced.** The single-writer bullet
+  as first drafted claimed no competing ATHENA writer was live; live state contradicted
+  it, so the bullet now records the violation instead of claiming exclusivity.
 - **Dispatched fresh independent APOLLO and THEMIS reviews** of the head that
   carries this block, in two separate conversations that are not the implementer's.
 

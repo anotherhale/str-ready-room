@@ -10,8 +10,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
    `main` (PR #210 merged 2026-12-10T01:13Z). The U60 block is on `main` (PR #212
-   merged 2026-12-10T01:24Z). The U61, U65, and U66 blocks are on `main` (PR
-   #218 merged 2026-12-10T06:20Z). One older block exists but is
+   merged 2026-12-10T01:24Z). The U61 block is on `main` (merged before #218);
+   the U65 and U66 blocks are on `main` (PR #218 merged 2026-12-10T06:20Z). One
+   older block exists but is
    **not on `main`**: the U50 block lives in **PR #200**, which is
    owner-escalated through **#201** (three remediation cycles used, THEMIS
    `REJECT`), and no U51-U54 block was ever committed - those runs recorded
@@ -74,7 +75,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **PR #220** (`athena/checkpoint-u67`, head `eb4e9a41a4b47c4db941b00f5106657f3842c113`,
   `docs/ATHENA-CHECKPOINT.md` only, no comments) is a **second checkpoint
   lineage**. It carries U67 and U68 blocks that are **not on `main`**, and its
-  branch is **behind `main`**. Do not merge it as-is: rebase it onto `cd4a526`
+  branch is **behind `main`**. Do not merge it as-is: rebase it onto current `main`
   and carry its U67/U68 facts into a new block, or close it once those facts are
   carried forward here. Never merge stale checkpoint state over newer `main`.
 

@@ -5,10 +5,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U56 block is current**; every block
+1. Read this checkpoint completely. The **U57 block is current**; every block
    below it is history. PR #181 carries a longer U30 narrative and is
-   owner-escalated; it is not required reading for recovery. The U55 block is on
-   `main` (PR #207 merged 2026-12-09T23:09Z). One later block exists but is
+   owner-escalated; it is not required reading for recovery. The U56 block is on
+   `main` (PR #209 merged 2026-12-09T23:48Z). One older block exists but is
    **not on `main`**: the U50 block lives in **PR #200**, which is
    owner-escalated through **#201** (three remediation cycles used, THEMIS
    `REJECT`), and no U51-U54 block was ever committed - those runs recorded
@@ -16,8 +16,100 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U56** block's "Exact next safe action". Do not restart
+4. Continue from the **U57** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U57 — 2026-12-10T00:50Z)
+
+> **Writer note.** Additive. Records the U57 run: the remediation of PR #171
+> (#157) against APOLLO's two code gaps, one ZEUS adjudication of the remaining
+> non-code gap, and the independent-evidence blocker that keeps #171 unmerged.
+> Documentation only - no code, CI, workflow, gate, or authority change.
+
+### State
+
+- **Timestamp:** 2026-12-10T00:50Z (observed). **`main`:**
+  `5f591d0` - the merge commit of PR #209 (U56 checkpoint). Unchanged this run:
+  no PR was merged.
+- **Open PRs:** #206 (#188 guard hardening, MERGEABLE, frozen pending #208),
+  #200 (U50 checkpoint, CONFLICTING, owner-escalated through #201 - do not
+  touch), #184 (#173 decision audit, CONFLICTING, owner-gated A/B/C/D), #181
+  (`athena/checkpoint-u30`, CONFLICTING, owner-escalated), #171 (#157,
+  MERGEABLE, **remediated but gate-blocked** - see below).
+- **No competing ATHENA writer** detected this run.
+
+### Work completed this run (PR #171 / issue #157 remediation)
+
+- **Branch `athena/issue-157-execution-log-index`.** The branch was based on
+  `dd46db9` and had to be brought current: `origin/main` was merged in
+  (`ba1aa8c`). The local clone is **shallow**; `git merge` refuses with
+  "unrelated histories" until `git fetch --unshallow origin` is run. Do that
+  first in any fresh workspace.
+- **Head `b81fc7a`** (was `e5639b8`), one commit `+114/-4` over the merge:
+  - **G3 fixed.** `_archive_portion` matched `EXECUTION_LOG_ARCHIVE_MARKER` as a
+    substring, so any historical entry that *mentioned* the marker text
+    truncated the preserved history. It now splits on a whole marker line.
+    Proven both ways: the old logic drops `## Session 1` from a fixture, the new
+    logic keeps it; the committed `docs/WINGMAN/EXECUTION_LOG.md` still
+    reproduces **byte-for-byte** and stays idempotent.
+  - **G2 fixed.** New `wingman.coordination.write_run_log()` creates
+    `logs/<RUN_ID>.md` with `O_EXCL`, raises `FileExistsError` rather than
+    overwriting or interleaving another run's log, and rejects path-like ids.
+    Documented in `docs/WINGMAN/CONCURRENCY.md`.
+  - **Tests:** 39 passed (`scripts/wingman/tests`), 35 before, +4 regression
+    tests. `ruff check scripts/wingman` clean.
+- **ZEUS adjudication `ZEUS-2026-12-10-D01`, recorded as C-008** in
+  `docs/WINGMAN/DECISIONS.md`: #157's "regenerating the index twice produces no
+  diff" binds `EXECUTION_LOG.md`, which the issue's own scope text defines as
+  the index; `RUNS.md` is the live registry snapshot whose wall-clock render
+  time and `{age}m ago` columns are intentional and pre-existing, and #157
+  excludes log-schema and historical-rewrite changes. Classified **within
+  delegated authority** (interpretation of an existing acceptance criterion; no
+  check, gate, ADR, or governance change is waived). Consequence: G1 is not an
+  unmet criterion for #157; `RUNS.md` determinism would need its own ticket.
+- **PR #171 comment posted** (issue comment `7570117038`) with the gap table,
+  the executed validation, the path-filter CI exemption and its reason, and an
+  explicit request for fresh APOLLO and THEMIS evidence on `b81fc7a`.
+
+### Blocker: PR #171 cannot pass the merge gate in this run
+
+- APOLLO's `VERIFIED_WITH_GAPS` and any THEMIS verdict apply to `e5639b8` and
+  are **stale** for `b81fc7a`. Both must be re-obtained on the new head.
+- **Independent review could not be dispatched:** the local agent-server backend
+  that hosts delegated review conversations is down (`localhost:8001`
+  unreachable; `curl` returns `000`). ATHENA must not author, paraphrase, or
+  infer APOLLO/THEMIS reports, so the gate fails closed and #171 stays open.
+- CI: the diff against `main` is `scripts/**` + `docs/**` only, so no workflow
+  is triggered. The path-filter exemption is recorded on the PR with its reason.
+- **Owner decision still outstanding:** #201 carries the #200/#198 decision; it
+  blocks #206 and #200 and is not touched here.
+
+### Exact next safe action
+
+1. If the agent-server backend is reachable, dispatch **fresh independent
+   APOLLO verification and THEMIS review of PR #171 at `b81fc7a`**, each in its
+   own context, each posting its report on the PR with the full 40-character
+   SHA. Ask APOLLO to check the G1 scoping against C-008 explicitly.
+2. If both return `VERIFIED`/`ACCEPT` and `APPROVE`, re-check the nine-condition
+   gate and merge with the repository method (squash), then verify the merge
+   commit, `main`, and post-merge state.
+3. If either returns a gap, remediate within the existing three-cycle budget
+   (this run used cycle 1) or escalate.
+4. Otherwise pick the next eligible item after the owner decision on #201; do
+   not start #206, #184, or #200 work while their decisions are open.
+
+### Workspace assumptions for recovery
+
+- Clone at `automation-runs/<id>/str-ready-room` arrives **shallow** and
+  `grafted`; run `git fetch --unshallow origin` before any merge or history
+  operation.
+- **Multi-line shell heredocs corrupt in this terminal.** Long `cat <<EOF`
+  blocks and long `-m` messages render as interleaved fragments (it happened
+  twice this run, and U56 recorded the same failure). Write commit messages and
+  PR/comment bodies to a file with the file editor and pass `-F` / `--body-file`.
+- `gh` works with the ambient token; `python3` + `PYTHONPATH=scripts` runs the
+  `wingman` tests; `ruff` is available.
+
 
 ## Current checkpoint (U56 — 2026-12-09T23:12Z)
 

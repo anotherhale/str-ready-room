@@ -5,8 +5,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U72 block (topmost) is current**; every
-   block below it is history. PR #181 carries a longer U30 narrative and is
+1. Read this checkpoint completely. The **U73 block (topmost) is current**; every
+   block below it is history. The U72 block is on `main` (PR #223 merged
+   2026-12-10T08:43:58Z). PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
    `main` (PR #210 merged 2026-12-10T01:13Z). The U60 block is on `main` (PR #212
@@ -21,8 +22,179 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U72** block's "Exact next safe action". Do not restart
+4. Continue from the **U73** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U73)
+
+> **Writer note.** Additive. Records this run: reconciliation of live GitHub
+> state, a post-merge health check of `main`, the root-cause evidence surfaced
+> for issue #182, and the unchanged gate status of PR #219. No implementation was
+> dispatched because every remaining backlog item is owner-gated; this block
+> records why, so the next run does not re-derive it. No code, CI, workflow, ADR,
+> gate, or authority change. This block supersedes U72; every block below is
+> history.
+
+### State (GitHub-derivable values, read 2026-12-10T09:0xZ)
+
+- **`main`:** `757ea2ba644fc10dbfa40facd82f706941b9c426` — squash merge of PR #223
+  (U72 checkpoint), merged 2026-12-10T08:43:58Z.
+- **Open PRs (8, excluding this one):** #219, #217, #216 (CONFLICTING), #215,
+  #206, #200 (CONFLICTING), #184 (CONFLICTING), #181 (CONFLICTING).
+- **Check-runs on `757ea2b`:** `total_count: 0`; combined status `pending`,
+  `total_count: 0`. The change is `docs/ATHENA-CHECKPOINT.md` only, and
+  `.github/workflows/backend-ci.yml` is path-filtered to `backend/**` and itself,
+  so 0 runs is the correct docs-only state, not a missing run.
+- **Branch protection on `main`:** no required status checks, no required
+  reviews, `allow_force_pushes: true`, `allow_deletions: true`,
+  `enforce_admins: false`. Gate condition 7 is therefore satisfied only because
+  nothing is required. This is the hardening list in #178 and is an owner action;
+  ATHENA must not change it.
+- **Repo merge settings:** squash, merge-commit, and rebase all allowed;
+  `delete_branch_on_merge: true`. Squash is the method used by every recent
+  checkpoint merge.
+
+### Single-writer check (this run is the sole writer)
+
+No competing ATHENA writer was found, and this run proceeded as sole writer. The
+observation set behind that determination — which agent-server runs were seen and
+what status they reported — is run-local and is recorded on issue **#182**
+(comment `7580847860`), not in this block.
+
+**Deliberately not recorded here:** agent-server conversation ids, run start
+times, run statuses, and the automation inventory are *run-local facts*. They are
+not derivable from this repository, so they cannot be independently verified by
+APOLLO or THEMIS and must not be asserted as durable record. They are recorded on
+issue **#182** instead (reconciliation comment `7580847860`, which carries the
+automation inventory and the `timeout` finding). Apart from this run's own
+decisions and actions, recorded below, this block asserts only what a reviewer
+can reproduce from GitHub.
+
+### Post-merge health of `main` (commands actually run)
+
+Run in `backend/` on `757ea2b` with the local virtualenv:
+
+- `python -m pytest` → **513 passed**.
+- `python -m ruff check app tests` → **All checks passed!**
+- `python -m mypy` → **Success: no issues found in 170 source files**.
+
+No post-merge regression on `main`.
+
+### Work performed this run
+
+1. **Issue #182** — posted a reconciliation and root-cause record (comment
+   `7580847860`). It carries the run-local material this block deliberately
+   omits: the automation inventory, the single-writer evidence, and one
+   run-control proposal for the owner. That proposal surfaces the missing
+   execution deadline on the coordinator automation as a bounded, reversible
+   mitigation (options: 1800 s, 1500 s, or leave unset), independent of the
+   adopted lease design. No automation setting was changed.
+2. **Issue #182 title** — dropped the stale "(3 occurrences)" count; at least
+   seven occurrences are recorded in the thread.
+3. **This checkpoint block.**
+4. **Review cycle for this block.** Its first revision (`6d7de84`) drew
+   APOLLO `VERIFIED_WITH_GAPS` (comment `7581032621`) and THEMIS
+   `APPROVE_WITH_NOTES` (comment `7581080405`), both bound to that SHA. Revision
+   two (`cab98cac`) answered them: it removed the attributed conversation
+   identifiers, completed the unblocked-issue enumeration (the three open ADR
+   decision issues #10/#12/#13 were missing), and stopped calling enforcement
+   wiring "the single blocking gap" on #219. It drew APOLLO `VERIFIED_WITH_GAPS`
+   (comment `7581342317`) and THEMIS `APPROVE_WITH_NOTES` (comment `7581384821`)
+   at that SHA, both finding the same defect: the single-writer paragraph still
+   stated run statuses and slot times as durable fact while the next paragraph
+   deferred exactly that class of fact to #182. Revision three removes them,
+   drops the run-local test timing, and marks the open-PR count as excluding this
+   PR. Under the verdict adapter `VERIFIED_WITH_GAPS` is not acceptance, so no
+   verdict so far was treated as a gate pass and nothing was merged on
+   `6d7de84` or `cab98cac`.
+5. **Issue #182 durable-record correction.** THEMIS noted that the #182 comment
+   this block cites still called enforcement wiring "the single blocking gap",
+   contradicting the corrected #219 framing here. Comment `7580847860` now ends
+   with a correction naming all five recorded gaps. The original text is left in
+   place so the thread's history stays readable.
+
+No branch other than `athena/checkpoint-u73`, no PR other than this one, and no
+change to any product code, workflow, gate, or automation setting.
+
+### PR #219 (adopted lease design) — unchanged, still gated
+
+- Head `b8682529b1581ec2ecf56f6445e6de267774472c`; `MERGEABLE`/`CLEAN`; not a
+  draft; 5 files (`scripts/athena/**`, `docs/ATHENA/**`), +1341/−0.
+- APOLLO `VERIFIED_WITH_GAPS` at that SHA (comment `7575881093`) — non-acceptance
+  under the verdict adapter.
+- THEMIS `APPROVE_WITH_NOTES` at that SHA (comment `7575883214`); four LOW notes,
+  no blocking condition.
+- **The gap that requires owner authorization** is enforcement wiring: the
+  coordinator does not yet call `acquire()` before shared writes. That changes
+  the coordinator's operational contract, which #178 proposes to reserve to the
+  owner, so ATHENA did not self-authorize it. It is **not** the only gap APOLLO
+  recorded. APOLLO's report (comment `7575881093`) also lists: the durability
+  substrate (`GitHubRefStore`) was not executed; `scripts/**` has no CI coverage;
+  `run_id` uniqueness is documented but not enforced; and the recovery liveness
+  check is a recorded note, not a structural verification. A fresh APOLLO pass
+  after wiring enforcement may therefore still return `VERIFIED_WITH_GAPS`, and
+  the next run must scope the remediation to all of these, not to wiring alone.
+  Owner brief: PR #219 comment `7575962397`.
+- **No commit was made to #219 this run**, so both verdicts remain bound to
+  `b8682529` and were not invalidated. Do not push to that branch without
+  re-dispatching both independent reviews.
+
+### Owner-gated items (no ATHENA action until the owner decides)
+
+- **#182** — two questions now open: the #219 enforcement/merge question
+  (`7575962397`) and the timeout proposal (`7580847860`).
+- **#184** — #173 A/B/C/D decision (comment `7547139847`); CONFLICTING. Do not
+  merge.
+- **#219** — as above. Do not merge without a fresh `VERIFIED`.
+- **#217** — ADR-008 acceptance (`Status: Proposed`). Do not merge.
+- **#216** — owner A/B/C decision (comment `7574823968`); CONFLICTING. Do not
+  close.
+- **#215** — owner-blocked (#214, TypeSafe contract unverified per `AGENTS.md`);
+  CI green at head `793f6e3` but verdicts are bound to an older SHA. Do not
+  dispatch or merge.
+- **#206** — three-cycle remediation cap; owner decision #208.
+- **#200** — owner decision #201 (cycle 4 or supersede).
+- **#181** — U30 narrative; owner-escalated; CONFLICTING.
+- Other pending owner decisions: #191, #211, #208, #201, #178, #214, #113, #121,
+  #123, #124.
+
+### Why no implementation was dispatched
+
+Every open issue that carries no `blocked` label is an owner-decision item. Live
+GitHub state at this read: 102 open issues, 85 labelled `blocked`, and **17**
+without that label — #113, #121, #123, #124, #173, #178, #179, #182, #188, #191,
+#201, #208, #211, #214, plus the open ADR decision issues **#10** (ADR-008),
+**#12** (ADR-010), and **#13** (ADR-011), which are awaiting owner acceptance and
+are therefore owner-gated too. The 85 `blocked` issues are waiting on
+dependencies, not on capacity. Dispatching code work would mean either
+duplicating an open PR or building on an unmerged interface, both of which the
+ATHENA contract forbids. The run's productive unit is therefore reconciliation,
+the #182 evidence record, and this checkpoint.
+
+### Exact next safe action
+
+1. If the owner answers #182 on the timeout (comment `7580847860`), apply the
+   chosen `timeout` to the single enabled coordinator automation only (its id is
+   in that comment), then record it here.
+2. If the owner answers the #219 enforcement question (`7575962397`), dispatch
+   HEPHAESTUS to wire `acquire()`/`renew()`/`release()` into the coordinator
+   contract, then obtain fresh APOLLO and THEMIS on the resulting SHA and run the
+   full nine-condition gate.
+3. Merge nothing without fresh exact-SHA APOLLO `VERIFIED` and THEMIS
+   `APPROVE`/`APPROVE_WITH_NOTES` evidence bound to the merged head.
+4. Do not restart completed work; U72 and older blocks are history.
+
+### Workspace assumptions
+
+- Recoverable from `origin`: `athena/issue-182-coordinator-lease` (#219),
+  `athena/adr-008-agent-identity` (#217),
+  `athena/issue-214-systemone-decision-provider` (#215),
+  `athena/issue-188-quality-gate-guard-hardening` (#206),
+  `athena/issue-173-decision-audit-chosen-value` (#184),
+  `athena/checkpoint-u62` (#216), `athena/checkpoint-u50` (#200),
+  `athena/checkpoint-u30` (#181). No local path required.
+- Local verification needs only the backend virtualenv; `python -m pytest`,
+  `ruff`, and `mypy` all run offline.
 
 ## Current checkpoint (U72)
 

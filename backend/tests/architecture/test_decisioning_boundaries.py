@@ -21,6 +21,7 @@ CORE_MODULES = (
     "application/dto/decisioning.py",
     "application/services/decision_service.py",
     "decisioning/providers/fake.py",
+    "decisioning/providers/systemone.py",
 )
 
 VENDOR_TOKENS = ("typesafe", "systemone", "system_one", "openai", "anthropic")

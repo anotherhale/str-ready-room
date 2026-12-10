@@ -238,6 +238,171 @@ def test_score_out_of_rubric_range_is_malformed() -> None:
     assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b'["alpha", "beta"]',  # a JSON array, not an object
+        b'"just a string"',  # a JSON string, not an object
+    ],
+)
+def test_non_object_payload_is_malformed(raw: bytes) -> None:
+    decision = _provider(RecordingTransport(payload=raw)).decide(_request())
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+def test_choice_answer_for_a_score_question_is_malformed() -> None:
+    decision = _provider(
+        RecordingTransport(
+            payload=_answer({"type": "choice", "choice": "alpha", "confidence": 0.5})
+        )
+    ).decide(_request(DecisionKind.RISK_SCORE, candidates=()))
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+@pytest.mark.parametrize("answers", [[], "not a mapping", None])
+def test_answers_that_are_not_a_mapping_are_malformed(answers: Any) -> None:
+    decision = _provider(RecordingTransport(payload={"answers": answers})).decide(_request())
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+@pytest.mark.parametrize("answer", ["alpha", [], 1])
+def test_answer_for_the_question_that_is_not_a_mapping_is_malformed(answer: Any) -> None:
+    decision = _provider(
+        RecordingTransport(payload={"answers": {QUESTION_ID: answer}})
+    ).decide(_request())
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+@pytest.mark.parametrize(
+    ("kind", "probabilities"),
+    [
+        (DecisionKind.INTENT_ROUTING, {"alpha": "high"}),  # a choice value that is not a number
+        (DecisionKind.INTENT_ROUTING, {"alpha": True}),  # a choice value that is a boolean
+        (DecisionKind.RISK_SCORE, {"0": "high"}),  # a score value that is not a number
+    ],
+)
+def test_non_numeric_probability_value_is_malformed(
+    kind: DecisionKind, probabilities: dict[str, Any]
+) -> None:
+    if kind.is_choice:
+        answer: dict[str, Any] = {"type": "choice", "choice": "alpha", "confidence": 0.5}
+        candidates: tuple[str, ...] = ("alpha", "beta")
+    else:
+        answer = {"type": "score", "score": 1.0, "confidence": 0.5}
+        candidates = ()
+    answer["probabilities"] = probabilities
+
+    decision = _provider(RecordingTransport(payload=_answer(answer))).decide(
+        _request(kind, candidates=candidates)
+    )
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        {"type": "score", "confidence": 0.5},  # score missing
+        {"type": "score", "score": "high", "confidence": 0.5},  # score not a number
+        {"type": "score", "score": True, "confidence": 0.5},  # score is a boolean
+    ],
+)
+def test_non_numeric_score_is_malformed(answer: dict[str, Any]) -> None:
+    decision = _provider(RecordingTransport(payload=_answer(answer))).decide(
+        _request(DecisionKind.RISK_SCORE, candidates=())
+    )
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+@pytest.mark.parametrize("confidence", ["high", None, True])
+def test_non_numeric_confidence_is_malformed(confidence: Any) -> None:
+    decision = _provider(
+        RecordingTransport(
+            payload=_answer(
+                {"type": "choice", "choice": "alpha", "confidence": confidence}
+            )
+        )
+    ).decide(_request())
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+@pytest.mark.parametrize(
+    ("kind", "answer"),
+    [
+        (
+            DecisionKind.INTENT_ROUTING,
+            {"type": "choice", "choice": "alpha", "confidence": 0.5, "probabilities": [0.5, 0.5]},
+        ),
+        (
+            DecisionKind.RISK_SCORE,
+            {"type": "score", "score": 1.0, "confidence": 0.5, "probabilities": [0.5, 0.5]},
+        ),
+    ],
+)
+def test_probabilities_as_a_list_are_malformed(
+    kind: DecisionKind, answer: dict[str, Any]
+) -> None:
+    candidates = ("alpha", "beta") if kind.is_choice else ()
+    decision = _provider(RecordingTransport(payload=_answer(answer))).decide(
+        _request(kind, candidates=candidates)
+    )
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+@pytest.mark.parametrize(
+    "probabilities",
+    [
+        {"high": 0.5},  # a key that is not an integer
+        {"9": 0.5},  # above the top rubric index
+        {"-1": 0.5},  # below zero
+    ],
+)
+def test_out_of_contract_score_probability_keys_are_malformed(
+    probabilities: dict[str, float],
+) -> None:
+    decision = _provider(
+        RecordingTransport(
+            payload=_answer(
+                {
+                    "type": "score",
+                    "score": 1.0,
+                    "confidence": 0.5,
+                    "probabilities": probabilities,
+                }
+            )
+        )
+    ).decide(_request(DecisionKind.RISK_SCORE, candidates=()))
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+def test_score_answer_without_probabilities_is_accepted() -> None:
+    decision = _provider(
+        RecordingTransport(
+            payload=_answer({"type": "score", "score": 1.0, "confidence": 0.5})
+        )
+    ).decide(_request(DecisionKind.RISK_SCORE, candidates=()))
+
+    assert decision.outcome is DecisionOutcome.DECIDED
+    assert decision.probabilities == ()
+
+
 # -- failing closed ------------------------------------------------------
 
 
@@ -304,6 +469,23 @@ def test_missing_api_key_is_rejected() -> None:
 def test_missing_endpoint_is_rejected() -> None:
     with pytest.raises(ValueError):
         SystemOneDecisionProvider(endpoint="", api_key=_KEY, transport=RecordingTransport())
+
+
+@pytest.mark.parametrize("model", ["", "   "])
+def test_empty_model_is_rejected(model: str) -> None:
+    with pytest.raises(ValueError):
+        SystemOneDecisionProvider(
+            endpoint=_ENDPOINT, api_key=_KEY, model=model, transport=RecordingTransport()
+        )
+
+
+def test_provider_reports_name_version_endpoint_and_model() -> None:
+    provider = _provider(RecordingTransport(), model="jev-test")
+
+    assert provider.name == "systemone"
+    assert provider.version == "1.0"
+    assert provider.endpoint == _ENDPOINT
+    assert provider.model == "jev-test"
 
 
 def test_duplicate_probability_labels_are_malformed_not_a_provider_error() -> None:

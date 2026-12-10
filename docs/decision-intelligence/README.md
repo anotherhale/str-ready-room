@@ -73,6 +73,19 @@ must opt its kind into the policy.
 `null` when no provider evaluation occurred (decisioning disabled or no provider
 configured). A failed audit never changes the decision.
 
+### Advisory distribution
+
+`JevIntentRoutingResponse.distribution` is optional structured evidence: a
+mapping from application-owned labels to probabilities. The labels are the
+decision kind's candidates — the application, never the provider, chooses them —
+and the mapping is bounded to at most 50 entries with each value in `[0.0, 1.0]`
+(the domain rejects a reply outside those bounds). It is **advisory only**: it is
+never an authorization input, never an acceptance rule, and it never changes the
+decision or the fallback. A score-kind answer keeps its distribution
+adapter-constrained to the rubric indices and is never rendered in the routing
+response; `distribution` is populated only for an accepted choice decision, and
+is empty for an abstention or a deterministic fallback.
+
 ## Durable audit
 
 Every completed provider evaluation — accepted decisions, abstentions, and
@@ -157,3 +170,14 @@ above-ceiling context never reaches the wire, fake adapter and registry,
 architecture/security boundaries (including a structural check that the decision
 contract has no authority field), and an end-to-end API test proving ASK GOOSE
 still answers when decisioning is disabled, unconfigured, or failing.
+
+The System One adapter has its own contract tests in
+`tests/unit/adapters/decisioning/test_systemone_provider.py`. They drive a
+recording transport with real bytes and assert what leaves (endpoint, bearer key,
+approved prose only), what comes back (each answer shape mapped onto `Decision`),
+what fails closed (non-object payloads, wrong answer kind, missing/non-numeric
+score or confidence, list-shaped probabilities, out-of-contract score-probability
+keys, non-200, transport errors, oversized and bad JSON all become an abstention
+with the correct reason), and that the credential never escapes `repr`. A
+loopback probe covers the stdlib transport's redirect refusal, HTTP-error body,
+and response cap.

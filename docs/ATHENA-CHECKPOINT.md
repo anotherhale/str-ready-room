@@ -5,8 +5,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U88 block (topmost) is current**; every
-   block below it is history. The U88, U87, U84, U83, U82, U81, U80 and U79 blocks are carried on the
+1. Read this checkpoint completely. The **U89 block (topmost) is current**; every
+   block below it is history. The U89, U88, U87, U84, U83, U82, U81, U80 and U79 blocks are carried on the
    open checkpoint PR #233 (`athena/checkpoint-u82`); PR #231 and PR #232 are closed as
    superseded, their blocks copied here. **No U85 or U86 block was ever committed** - those two
    runs recorded their state only in their automation-run context; the U87 block carries it
@@ -33,7 +33,155 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 4. Continue from the **U88** block's "Exact next safe action". Do not
    restart completed work.
 
-## Current checkpoint (U88 — ADR-010 r16 applies ZEUS `D-052` to the three r15 THEMIS MEDIUMs; fresh reviews dispatched)
+## Current checkpoint (U89 — r16 verdicts read, ZEUS `D-053` adjudicated, ADR-010 r17 pushed, fresh reviews dispatched)
+
+> **Writer note.** Additive. Records run U89. U89 read the r16 verdicts, recorded the ZEUS adjudication
+> **`D-053`**, pushed **r17** (`0748defe`) to PR #226 applying it, and dispatched fresh independent
+> review of the new head. No code, schema, migration, CI, workflow, gate, or authority changed; no merge
+> was attempted. The U88 block below is history.
+
+### State (read 2026-12-10T19:10Z)
+
+- **`main`:** `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f` — unchanged since U78.
+- **PR #226 (ADR-010):** OPEN, not draft, docs-only, `MERGEABLE`/`CLEAN`, base `main`, head
+  **`0748defeb8e6e3e6637ed43c0519447967f98f82`** (r17). Zero check-runs for the head; the path-filter
+  exemption is recorded on the PR (comment `7597174642`).
+- **PR #233 (this checkpoint PR):** OPEN, branch `athena/checkpoint-u82`, `CLEAN`, zero reviews at this
+  read; now carries U89 plus the blocks recorded by U88 and earlier.
+- **PR #217 (ADR-008):** unchanged, still not merged; ADR-010 cites it as *Proposed*.
+- **PR #231, #232:** CLOSED as superseded by #233 (verified through the API this run).
+
+### Evidence chain for this cycle (all on PR #226)
+
+| Run | SHA | Verdict | Comment |
+|---|---|---|---|
+| r15 THEMIS | `d54f534` | `REJECT` — three MEDIUMs (§7 denial codes, §7 evaluation order, §5 uniqueness) | `7595221209` |
+| r15 APOLLO | `d54f534` | `VERIFIED_WITH_GAPS` — body's `action_type` claim plus coverage gaps | `7596414690` |
+| r16 (U88) | `30cd5f1` | remediation pushed; ATHENA summary + exemption | `7596562319` |
+| r16 APOLLO | `30cd5f1` | **`VERIFIED_WITH_GAPS`** — gaps: §5 index vs replay match not atomic, `## Validation` did not cite `D-052`, stale PR-body diffstat | `7596695101` |
+| r16 THEMIS | `30cd5f1` | **`REJECT`** — MEDIUM-1 task-bound row over a `personal`-scope task; MEDIUM-2 unreachable `403` and divergent §11/§12 mechanism; LOW-3, LOW-4, LOW-6, LOW-7, LOW-9, NIT-1, NIT-3, NIT-5 | `7596812403` |
+| r17 (this unit) | `0748def` | remediation pushed; ATHENA summary + exemption | `7597174642` |
+| r17 APOLLO | `0748def` | dispatched, fresh session | pending |
+| r17 THEMIS | `0748def` | dispatched, fresh session | pending |
+
+Neither r16 verdict is acceptance: `VERIFIED_WITH_GAPS` is not `ACCEPT`, and `REJECT` blocks. r17 does
+not reuse them; it moves the head and voids them.
+
+### Work completed this unit (U89)
+
+- **ZEUS `D-053` recorded** (`ZEUS-2026-12-10-13`, sub-decisions `13a`-`13e`), one option pair and one
+  decision per r16 finding, appended to `AI-DECISIONS.md`. Authority classification: **within delegated
+  authority** — it interprets accepted ADR-004 §4/§6, ADR-005 §2, ADR-006 §4/§8, ADR-007 §1 and the
+  Proposed ADR-008 §7 binding, and corrects ADR-010's own text. It creates no architecture, no
+  authorization path, and **authorizes no merge**; W7, W9, W10 and ADR-010 acceptance stay
+  owner-reserved.
+- **ADR-010 r17 committed and force-pushed** (`0748defe`, parent `30cd5f1`), diff
+  `origin/main...HEAD` = 3 files:
+  - `13a` — §2.1 rejects a `task_id` naming a `personal`-scope task at creation with the same uniform
+    `422` used for an invisible or nonexistent task; the sibling absolute claim is narrowed; a
+    personal-scope task-bound run is deferred to an ADR-008 delegation and recorded as open question
+    **W7** (THEMIS MEDIUM-1).
+  - `13b` — §11 states one mechanism per path (the list filters the class predicate in SQL; the
+    single-row read and cancel apply the squadron predicate in SQL, then the same policy); §12 agrees;
+    the "squadron-scoped lookup" sentence names the source check and the read/cancel paths and widens
+    no other read path (THEMIS MEDIUM-2). `403` for an in-squadron scope denial is **retained** because
+    `AGENTS.md` requires it; the `404` alternative is not adopted and the disagreement is recorded in
+    `D-053` `13b`.
+  - `13c` — the unique index is `(squadron_id, owner_id, idempotency_key)`; the replay match compares
+    `workflow_type` and `input_digest`; `workflow_version` is server-chosen and not compared
+    (APOLLO r16 gap).
+  - `13d` — the catalog carries a per-step `timeout_seconds` clamped to the remaining budget, with
+    `step_failed` when the step's own timeout expires with budget left and `deadline_exceeded` when the
+    clamp is the remaining `deadline_at` (THEMIS LOW-3).
+  - `13e` — a stranded `output_json` after artifact removal is recorded as open question **W10**, with
+    no behaviour assumed (THEMIS LOW-4).
+  - `D-052` gained a record-accuracy correction: the r15 THEMIS LOW-1/LOW-3 origin, the actual r15
+    APOLLO gaps, and the clarification that `12a` adds no new code *value* and no new path
+    (THEMIS LOW-9/NIT-5). The triple space and the unreachable r15 commit reference are fixed
+    (NIT-1/NIT-3); the `409`-for-a-different-version sentence and the "both the read and cancel paths"
+    wording are corrected (LOW-6/LOW-7).
+  - `## Validation` now cites `D-045` through `D-053` with an r17 paragraph.
+- **PR #226 body updated** to r17: a finding-to-change table, the head SHA, and the required-check
+  exemption with its reason.
+- **Fresh independent evidence dispatched** for `0748def` — a new commit invalidates both r16 verdicts.
+  Neither reviewer report was authored, edited, or paraphrased by ATHENA.
+
+### Adjudication note — the one place ZEUS did not adopt a THEMIS recommendation
+
+THEMIS r16 MEDIUM-2 recommended `404` for a team/task-bound scope denial. `AGENTS.md` (Persistence)
+states the opposite: "Cross-squadron reads return `404` (do not confirm existence); an in-squadron scope
+denial returns `403`." Changing that sentence is a governance change reserved to the owner, so ZEUS
+`13b` fixed the real defect (an unreachable code and two divergent mechanisms) while retaining `403`,
+and recorded the disagreement rather than suppressing the finding. THEMIS remains free to re-raise it;
+if it does, the disposition is an owner decision brief, not an ATHENA or ZEUS edit.
+
+### Merge gate — PR #226 at `0748def…` (all nine required)
+
+| # | Condition | State |
+|---|---|---|
+| 1 | In scope, correct repo | met (docs-only ADR revision, issue #12) |
+| 2 | Required checks pass for the head SHA | met via recorded path-filter exemption; `backend-ci.yml` is the only workflow and is filtered to `backend/**`; zero check-runs confirmed through the commit API |
+| 3 | APOLLO `VERIFIED` -> `ACCEPT` for `0748def…` | **pending** — r17 run dispatched |
+| 4 | THEMIS `APPROVE`/`APPROVE_WITH_NOTES` for `0748def…` | **pending** — r17 run dispatched |
+| 5 | All `APPROVE_WITH_NOTES` conditions resolved | pending (depends on 4) |
+| 6 | Acceptance criteria satisfied, no blocking comment | pending (depends on 3, 4) |
+| 7 | Mergeable, not draft, protections satisfied | met (`MERGEABLE`, `CLEAN`, not draft) |
+| 8 | No owner hold or dependency restriction | met — ADR-010 acceptance is owner-reserved, but merging a `Status: Proposed` ADR is not acceptance |
+| 9 | Approved merge method, protections preserved | met (squash, no protection bypass) |
+
+**Gate is closed.** Fail closed until conditions 3-6 are satisfied by reports bound to `0748def…`.
+
+### Validation performed
+
+- `git rev-parse HEAD` in `/tmp/adr010-r10` = `0748defeb8e6e3e6637ed43c0519447967f98f82`; PR #226 head
+  agrees.
+- `git diff --name-only origin/main...HEAD` = `AI-DECISIONS.md`, `docs/adr/ADR-010-workflow-persistence.md`,
+  `docs/adr/README.md` — no `backend/**` path, so the absence of a workflow run is the correct outcome.
+- Commit check-runs API for `0748def`: `total_count` 0.
+- Both dispatched review sessions report `execution_status: running` with `terminal`, `file_editor` and
+  `task_tracker` tools and no `ConversationErrorEvent`.
+- `main` re-read from the API: `0b0364e…` unchanged.
+
+### Blockers, risks, open owner decisions
+
+- **Owner decision outstanding (unchanged):** acceptance of ADR-010 (issue #12) — not required to merge
+  a Proposed ADR, but the ADR cannot move past Proposed without it.
+- **Z-2** (workflow execution principal) still blocks run execution; ADR-010 records this limit.
+- **Risk — cycle count:** this is the third remediation cycle on the same document inside one review
+  chain (r15 -> r16 -> r17). If r17 draws another blocking finding, the ATHENA escalation trigger for
+  "three unsuccessful remediation cycles" applies to the *chain*, so the next step is an owner decision
+  brief on #12 rather than an automatic r18.
+- **Risk:** if either r17 verdict lands on an older head, or a run reports `BLOCKED` on SHA mismatch,
+  the evidence is void and must be re-obtained.
+- **Watch:** checkpoint PR #233 still needs its own independent review before merge; docs-only, same
+  path-filter exemption.
+
+### Exact next safe action
+
+1. Read the r17 APOLLO and THEMIS reports posted on PR #226; confirm each names the full SHA
+   `0748defeb8e6e3e6637ed43c0519447967f98f82`. Do not rely on any transcript.
+2. If APOLLO maps to `ACCEPT` (verdict `VERIFIED`, complete evidence, no gap) **and** THEMIS is
+   `APPROVE` or `APPROVE_WITH_NOTES` with every note resolved, re-check all nine conditions at that
+   exact SHA and squash-merge PR #226; then verify the merge commit, the new `main` SHA, and post-merge
+   CI.
+3. If either returns a blocking finding, adjudicate its disposition (routine vs. ZEUS) — and if a
+   recommendation conflicts with `AGENTS.md`, issue an `OWNER_DECISION_REQUIRED` brief on #12 instead of
+   editing governance — then push the next revision and obtain fresh evidence.
+4. Then obtain independent review of PR #233 and merge it so this checkpoint reaches `main`.
+
+### Workspace assumptions to resume
+
+- Worktree `/tmp/adr010-r10` holds branch `athena/adr-010-workflow-persistence` at `0748defe`.
+- Worktree `/tmp/ckpt-u84` holds branch `athena/checkpoint-u84`, pushed to `athena/checkpoint-u82`
+  (PR #233).
+- Dispatch script `/tmp/dispatch_r17_reviews.py`; PR comment source `/tmp/pr226_comment.md`.
+- Review workspaces `/tmp/apollo-r17`, `/tmp/themis-r17`.
+- Local agent API on `http://127.0.0.1:18000` (`AGENT_SERVER_URL`) with the Agent Canvas session key;
+  GitHub through `gh` in this run's environment.
+
+---
+
+## Checkpoint history (U88 — ADR-010 r16 applies ZEUS `D-052` to the three r15 THEMIS MEDIUMs; fresh reviews dispatched)
 
 > **Writer note.** Additive. Records run U88. U88 pushed **r16** (`30cd5f10`), the revision that applies
 > ZEUS `D-052` to the r15 THEMIS `REJECT` (three MEDIUMs) and the r15 APOLLO `VERIFIED_WITH_GAPS`, then

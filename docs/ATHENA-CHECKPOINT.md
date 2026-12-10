@@ -87,16 +87,16 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   safe action; it is open, `ready`, dependency-free, and had no competing branch or PR. No ZEUS
   adjudication was needed: the ADR documents a technical design inside an existing approved
   direction and raised no disagreement between specialists.
-- **No merge was attempted.** Two of the nine gate conditions are unsatisfied: APOLLO
-  verification does not exist for `31387b1` (condition 3), and ADR acceptance is an
-  owner-reserved decision (condition 8). Condition 4 is satisfied by THEMIS's
-  `APPROVE_WITH_NOTES`, whose three MEDIUM findings THEMIS labelled non-blocking caveats to
-  adjudicate, not automatic merge conditions. A `Proposed` ADR is not merged as accepted by
-  ATHENA.
+- **No merge was attempted; the gate is not satisfied.** Condition 3: no APOLLO verification exists
+  for `31387b1`. Condition 6: acceptance criteria are not established — APOLLO has verified
+  nothing, and THEMIS's R-WF-02 finding is an unresolved caveat. Condition 8: ADR acceptance is
+  owner-reserved, and a `Proposed` ADR is not merged as accepted by ATHENA. Condition 4 is
+  satisfied by THEMIS's `APPROVE_WITH_NOTES`; condition 5 is satisfied because THEMIS attached no
+  explicit condition and no requested change, and labelled no finding blocking.
 
 ### Review status for PR #226
 
-Re-read immediately before this commit was written; the verdict's own timestamp is in its
+Re-derived from the verdict comment during this revision; the verdict's own timestamp is in that
 comment. This is a snapshot, not a standing claim:
 
 - **THEMIS: `APPROVE_WITH_NOTES`** bound to `31387b1acce0dc929a0d5aa477869acfa563ef0a`, posted on
@@ -108,9 +108,22 @@ deadline has no legal transition and is never recovered; the execution principal
 background/scheduled run is unspecified (the safety hinge for "can a model-driven step gain
 authority"); and R-WF-02's "proposed actions"/"outputs" are not durably inspectable when only an
 `output_digest` is stored. They are unresolved caveats to adjudicate, not a gate failure:
-condition 5 fails closed on a **blocking** finding, and THEMIS recorded these as non-blocking.
-**#226 fails closed today on condition 3 (APOLLO absent) and condition 8 (ADR acceptance is
-owner-reserved).**
+condition 5 requires that any explicit condition attached to `APPROVE_WITH_NOTES` is resolved and
+that no blocking finding or requested change remains; THEMIS attached no explicit condition and no
+requested change, and labelled no finding blocking, so condition 5 is satisfied.
+**#226 fails closed today on condition 3 (no APOLLO verification), condition 6 (acceptance
+criteria unverified), and condition 8 (ADR acceptance is owner-reserved).**
+
+### PR #225 revisions 4–6
+
+U74 promised that this block would record PR #225's later revisions with their exact-SHA verdicts.
+It merged as rev 6; all three verdict pairs are on PR #225:
+
+| Rev | SHA | APOLLO | THEMIS |
+|---|---|---|---|
+| 4 | `b5b56d5c4ff803ab24cf3016d4a4758926715e00` | `NOT_VERIFIED` (comment `7583341869`) | `REJECT` (`7583304495`) |
+| 5 | `69f351aac94c6713b5b16409c32b41c9d3dfed1d` | `VERIFIED` (`7583524054`) | `APPROVE_WITH_NOTES` (`7583556850`) |
+| 6 | `435765acde7160eef96053946a9fa2379dc109de` | `VERIFIED` (`7583770181`) | `APPROVE_WITH_NOTES` (`7583851133`) |
 
 This subsection is a snapshot, not a standing claim. Re-derive it from live GitHub before acting;
 a verdict is valid only for the head SHA it names, and any commit invalidates it.

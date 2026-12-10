@@ -5,8 +5,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U76 block (topmost) is current**; every
-   block below it is history. The U75 block is on `main` (PR #227 merged
+1. Read this checkpoint completely. The **U78 block (topmost) is current**; every
+   block below it is history. The U77 block is carried in **PR #229** (open, not
+   yet reviewed). The U75 block is on `main` (PR #227 merged
    2026-12-10T13:02:32Z). The U74 block is on `main` (PR #225 merged
    2026-12-10T11:07:49Z). The U73 block is on `main` (PR #224 merged
    2026-12-10T09:42:29Z). The U72 block is on `main` (PR #223 merged
@@ -25,8 +26,238 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U76** block's "Exact next safe action". Do not restart
+4. Continue from the **U78** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U78)
+
+> **Writer note.** Additive. Records run U78: the ZEUS adjudication of the two questions U77
+> queued (Z-1, Z-2) plus dispositions for the review findings T1, T2, T3, T6 and the `risk`
+> taxonomy, recorded as **D-044** in `AI-DECISIONS.md`. No code, schema, migration, CI, workflow,
+> gate, or authority changed; no merge was attempted. This block supersedes U77; U77 and every
+> block below it is history. It follows the U76 content rule: no line counts, no freshness claims,
+> only values that reproduce from GitHub and name SHAs.
+
+### State (GitHub-derivable, read 2026-12-10T14:02Z UTC)
+
+- **`main`:** `c6da3afddb9f6586d1448abf85120d22821c5e26` (squash merge of PR #228, U76
+  checkpoint). `main` was not modified this run.
+- **PR #229** (U77 checkpoint): OPEN, not draft, `MERGEABLE`, head
+  `73a50f869c597e4e8191bfec0693c23a0226779d`, branch `athena/checkpoint-u75`, zero reviews and zero
+  check-runs at this read. This run adds commits to that branch rather than opening a tenth open PR;
+  the PR title and description are updated to cover U78.
+- **PR #226** (ADR-010): OPEN, not draft, `MERGEABLE`, head
+  `25c232c08d028f80494bfc15080c32f08cf884dc`. Gate still unmet {3, 5, 6, 8}.
+- **Open PRs (10):** #229, #226, #219, #217, #216, #215, #206, #200, #184, #181. `CONFLICTING`:
+  #216, #200, #184, #181; the other six are `MERGEABLE` and not drafts. None was merged and none
+  received a review this run.
+- **Required checks:** none apply. `.github/workflows/backend-ci.yml` triggers on `backend/**` and
+  itself only; the U78 diff is `AI-DECISIONS.md` and `docs/**`. Recorded as a path-filter exemption
+  with its reason on PR #229, never treated as an inferred pass.
+- **Single-writer check:** the U77 run's last write is PR #229 at 13:46:22Z; this run started at
+  14:00Z and observed no concurrent write to the repository. No competing coordinator was detected.
+
+### Work performed this run
+
+**Unit U78 — ZEUS adjudication of Z-1 and Z-2, and dispositions for T1/T2/T3/T6/risk.**
+
+Decision record: **D-044** in `AI-DECISIONS.md`, decision IDs `ZEUS-2026-12-10-01`,
+`ZEUS-2026-12-10-02`, `ZEUS-2026-12-10-03`. Evidence was taken from `AGENTS.md`, ADR-004 §4/§7,
+ADR-006 §8, ADR-008, ADR-013, and code at `c6da3af`.
+
+| ID | Question | Outcome | Authority |
+|---|---|---|---|
+| ZEUS-2026-12-10-01 (Z-1, from T5) | may a run-declared `scope` narrow the execution principal's ceiling? | **No.** Each catalog type carries a fixed code-owned scope; `ScopeCriteria` is built once from that constant plus the single squadron; `scope` leaves run input | within delegated authority |
+| ZEUS-2026-12-10-02 (Z-2, from T4) | which principal class authorizes scheduled runs and background steps? | **`OWNER_DECISION_REQUIRED`** — a `system` principal kind amends accepted ADR-004; options O-1/O-2/O-3 with O-1 recommended | owner-reserved |
+| ZEUS-2026-12-10-03 | T1, T2, T3, T6, `risk` taxonomy | **All five upheld**, with a stated resolution for each | within delegated authority |
+
+Key code facts established for the record: `ScopeCriteria` does not exist under `backend/` yet (0
+files); `Principal` carries `roles` and no principal kind; `ActorContext` is documented as
+assembled from the resolved principal and never from a request field; `WORKFLOWS_MANAGE` is in
+`_ADMIN_ONLY`.
+
+**Consequence for #226.** Z-1 and T1/T2/T3/T6/risk are now decidable and r4 can be written. Z-2 is
+not: §10's execution-principal text and §12's scheduler sentence are blocked until the owner
+answers ZEUS-2026-12-10-02. r4 must mark them as blocked, not invent a resolution.
+
+### Merge gate — PR #229 (this checkpoint PR), not yet satisfied
+
+No merge was attempted. Conditions 3 (APOLLO `VERIFIED`) and 4 (THEMIS verdict) are unmet because
+no independent review exists for head `73a50f8` or for the head this run pushes. Conditions 1, 2
+(exemption), 7, 8, 9 pass on inspection. A checkpoint PR still requires fresh independent APOLLO
+and THEMIS evidence for its exact head before merge.
+
+### Decisions
+
+- **ZEUS adjudication (D-044).** As tabulated above. Z-1 and the review dispositions are binding
+  direction for the r4 revision; Z-2 is escalated and the affected text is stopped.
+- **ATHENA coordination decision.** Added the U78 commit to PR #229's branch instead of opening a
+  new checkpoint PR. Reason: #216, #200, #181 are already stale conflicting checkpoint artifacts,
+  and a tenth open PR would repeat that failure. No verdict existed for `73a50f8`, so nothing was
+  invalidated by the added commit.
+- **No owner decision was fabricated.** ZEUS issued `OWNER_DECISION_REQUIRED` for Z-2 rather than
+  choosing an authorization-model change; the owner brief is posted on #12.
+
+### Blockers, risks, and owner decisions
+
+- **PR #226 blocked on {3, 5, 6, 8}.** After r4: T1/T2/T3/T6/risk and Z-1 close, but §10 and the
+  §12 scheduler sentence stay blocked on Z-2, so condition 6 cannot be fully satisfied and the
+  document cannot be described as complete until the owner answers Z-2.
+- **Two owner decisions are now outstanding for ADR-010:** (i) accept ADR-010 or redirect the
+  workflow-persistence work (existing brief on #12); (ii) Z-2 — authorize a bounded `system`
+  principal kind in ADR-004, or restrict ADR-010 to request-scoped execution.
+- **PR #229 is unreviewed.** It carries U77 and U78; merging it needs fresh APOLLO and THEMIS on its
+  head.
+- Other open PRs unchanged and blocked as recorded in U77: #219 and #217 are `MERGEABLE` and still
+  await independent review; #215 and #206 are `MERGEABLE` but blocked as U77 recorded; #216, #200,
+  #184, and #181 are `CONFLICTING` and need a decision or a rebase before they can progress.
+- **Process risk carried forward:** `spawn_apollo.sh` carried the THEMIS prompt in U77. Any spawn
+  script must be checked for role name and verdict vocabulary before use.
+
+### Exact next safe action
+
+1. **Revise ADR-010 to r4** applying ZEUS-2026-12-10-01 and ZEUS-2026-12-10-03, and marking §10
+   and the §12 scheduler sentence as blocked on ZEUS-2026-12-10-02. Keep `Status: Proposed`.
+2. Push r4, then start **fresh** THEMIS and **fresh** APOLLO conversations bound to the new head,
+   verifying each prompt carries its own role name and verdict vocabulary before spawning.
+3. Obtain independent APOLLO and THEMIS evidence for **PR #229** and merge it if all nine
+   conditions pass, so the checkpoint returns to `main`.
+4. Keep the two owner escalations open. Do not dispatch another issue before #226 is resolved or
+   redirected.
+
+### Workspace assumptions for the next run
+
+- Clone fresh; `docs/ATHENA-CHECKPOINT.md` on `main` is at `c6da3af` and this block lives in PR
+  #229's branch `athena/checkpoint-u75`.
+- Reviewers run as separate conversations in separate clones and post their own PR comments; never
+  write, edit, or paraphrase their reports.
+- `gh` is authenticated for `anotherhale/str-ready-room`; `delete_branch_on_merge` removes merged
+  head branches.
+
+
+## Current checkpoint (U77)
+
+> **Writer note.** Additive. Records run U77: fresh independent review of **PR #226** at
+> `25c232c` (ADR-010 r3), the resulting findings, and why the PR still fails the gate. No code,
+> schema, migration, CI, workflow, gate, or authority changed; no merge was attempted. This block
+> supersedes U76; U76 and every block below it is history. It follows the U76 content rule: no line
+> counts, no freshness claims, only values that reproduce from GitHub and name SHAs.
+
+### State (GitHub-derivable, read 2026-12-10T13:45Z UTC)
+
+- **`main`:** `c6da3afddb9f6586d1448abf85120d22821c5e26` — squash merge of PR #228 (U76 checkpoint).
+  `main` was not modified this run.
+- **PR #226** (ADR-010): OPEN, not draft, `MERGEABLE` / `CLEAN`, head
+  `25c232c08d028f80494bfc15080c32f08cf884dc`, base `main`, branch
+  `athena/adr-010-workflow-persistence`. Diff: `docs/adr/ADR-010-workflow-persistence.md` (r3,
+  `Status: Proposed`) and one `docs/adr/README.md` index row.
+- **Open PRs (9):** #226, #219, #217, #216, #215, #206, #200, #184, #181. None was merged or
+  modified this run.
+- **Required checks:** none apply. `.github/workflows/backend-ci.yml` triggers on `backend/**` and
+  itself only; `25c232c` reports `check-runs: 0`. The path-filter exemption and its reason are
+  recorded on the PR (comment `7587868297`), never treated as an inferred pass.
+- **Issue #12** (ADR-010 / P0-10): OPEN, unchanged.
+
+### Work performed this run
+
+**Unit U77 — independent review of ADR-010 r3 at `25c232c`.**
+
+Two assurance conversations were started in separate clones and separate contexts, neither of them
+the implementer's:
+
+| Role | Conversation | Outcome |
+|---|---|---|
+| THEMIS | `e761a11a-1222-4a75-9538-549f1eef136c` | completed; posted `7587946261`, `APPROVE_WITH_NOTES`, bound to `25c232c` |
+| APOLLO | `83812816-3a56-43be-a742-8b827851c646` | **mis-invoked**: the spawn script carried the THEMIS prompt, so it produced a second THEMIS-style review (`7587989867`), not an APOLLO verdict |
+
+**No APOLLO verdict exists for `25c232c`.** Comment `7587989867` is recorded as supplementary
+review input only; it is not an APOLLO report and was not used as gate evidence. Its vocabulary
+(`APPROVE_WITH_NOTES`) is THEMIS's, not APOLLO's, and the APOLLO verdict adapter was never applied.
+
+THEMIS at `25c232c` (`7587946261`) confirmed all eight prior findings from `31387b1` closed and
+raised new ones:
+
+| # | Sev | Finding | Location |
+|---|---|---|---|
+| T1 | MEDIUM | `input_json` carries two incompatible roles — immutable creation input (digest-bound, drives idempotency and the approval hash) and mutable intermediate-output carrier | §1, §4, §5, §9, open question W2 |
+| T2 | MEDIUM | approval is bound to the pre-execution input, not to the proposal the run will produce; a proposal that never executes is never persisted, so R-WF-02's "proposed actions … approvals" linkage is not achieved on the gated path | §3, §4, §7, §9 |
+| T3 | MEDIUM | squadron-scoped run reads filter by `squadron_id` only; the ADR-006 visibility policy is not applied to `input_json`/`output_json`, so `read_only` members can read run content describing tasks they cannot see | §11, §12; `AGENTS.md` |
+| T4 | MEDIUM | scheduled run creation has no principal or permission path: `POST /api/workflows/runs` requires `workflows:manage`, but the scheduler is asserted to create runs with no stated principal, capability, or audit record | §10, §12 |
+| T5 | MEDIUM | the system principal's `ScopeCriteria` is built from the run's `scope` input, the request-field construction `AGENTS.md` and ADR-006 forbid; six of seven catalog types declare no `scope` at all, so their criterion is undefined | §10, Validation |
+| T6 | LOW | `deadline_at` semantics for `waiting_approval` are contradictory: §6 fails any run past its deadline, §3 has no such edge, §4 says an expired approval never fails the run | §1, §3, §4, §6 |
+
+Supplementary review `7587989867` additionally reports the `risk` taxonomy as contradictory
+(`proposes_writes` defined as "proposals only, never writes domain state" while also being the
+marker for a type that "would write state"), which makes a catalog type's `risk` value undecidable
+and therefore whether the approval gate applies.
+
+### Merge gate — PR #226, checked and NOT satisfied
+
+1. In-repo, docs-only, within scope. **PASS.**
+2. No required check applies; exemption with reason recorded on the PR. **PASS** (exemption).
+3. APOLLO `VERIFIED` for `25c232c`. **FAIL** — no APOLLO report exists; the invocation was
+   mis-configured.
+4. THEMIS `APPROVE`/`APPROVE_WITH_NOTES` for `25c232c`. **PASS** (`7587946261`).
+5. Conditions attached to `APPROVE_WITH_NOTES` resolved. **FAIL** — five MEDIUM findings are
+   unresolved.
+6. Acceptance criteria satisfied; no unresolved finding. **FAIL** — T1–T5 open.
+7. Mergeable, not draft, protection satisfied. **PASS** (`MERGEABLE` / `CLEAN`).
+8. No owner hold, but ADR acceptance is owner-reserved and `Status: Proposed`. **FAIL** — unchanged
+   from U76; no agent can satisfy this condition.
+9. Approved merge method available. **PASS** (squash), unused.
+
+**No merge was performed.** Unmet: {3, 5, 6, 8}.
+
+### Decisions
+
+- **ATHENA coordination decision (delegated authority).** Declined to merge #226 and declined to
+  treat `7587989867` as an APOLLO verdict. Fabricating or relabelling a verdict is out of bounds;
+  the correct action is to record the mis-invocation and re-run APOLLO properly.
+- **No ZEUS adjudication was issued this run.** Two questions are now genuinely architectural and
+  are queued for ZEUS rather than being decided by ATHENA:
+  - **Z-1 (from T5):** whether a run-declared `scope` may narrow a fixed system-principal ceiling
+    built at composition root, or whether every catalog type must carry an explicit fixed scope.
+    This turns on ADR-004's deny-by-default ordering and ADR-006's single-construction-site rule.
+  - **Z-2 (from T4):** what principal class authorizes scheduler-created runs, given ADR-004 has no
+    system-principal class and `workflows:manage` is never delegable.
+- **ADR acceptance remains owner-reserved.** r4 must not change `Status: Proposed`.
+
+### Blockers, risks, and owner decisions
+
+- **PR #226 blocked** on {3, 5, 6, 8}. T1–T5 require a document revision (r4); condition 8 requires
+  an owner decision that no agent can supply.
+- **Process defect recorded:** `spawn_apollo.sh` was created by copying the THEMIS spawn script and
+  its embedded prompt was never replaced. Any spawn script must be checked for the role name and
+  verdict vocabulary before use.
+- **Environment note:** the orchestrator workspace
+  (`…/automation-runs/f83e6e4b-…/str-ready-room`) was removed mid-run. Work continued from
+  `/Users/andrewhale/athena-u77/ws-themis-226` (the PR-head clone). Future runs must not assume the
+  automation-run workspace survives a run.
+- Other open PRs are unchanged and remain blocked as recorded in U76 (#219 owner-authorized wiring,
+  #217 ADR-008 `Proposed`, #215 owner-blocked, #206 capped, #200 escalated, #216/#184/#181
+  conflicting).
+
+### Exact next safe action
+
+1. **Revise ADR-010 to r4** addressing T1–T6 plus the `risk`-taxonomy contradiction, and obtain a
+   **ZEUS decision record** for Z-1 and Z-2 before writing the §10 principal/scope text, since both
+   determine what that text may say.
+2. Push r4, then start **fresh** THEMIS and **fresh** APOLLO conversations bound to the new head.
+   Verify the APOLLO prompt contains the APOLLO role and the APOLLO verdict vocabulary
+   (`VERIFIED` / `VERIFIED_WITH_GAPS` / `NOT_VERIFIED` / `BLOCKED`) before spawning.
+3. Keep the **owner escalation for ADR-010 acceptance** open; merging the document does not accept
+   it and issue #12 stays open until the owner decides.
+4. Dispatch no other issue before #226 is resolved or redirected.
+
+### Workspace assumptions for the next run
+
+- Clone fresh; `docs/ATHENA-CHECKPOINT.md` is on `main` at `c6da3af` plus this block's PR, and this
+  block is the newest.
+- Reviewers run as separate conversations in separate clones and post their own PR comments; never
+  write, edit, or paraphrase their reports.
+- `gh` is authenticated for `anotherhale/str-ready-room` via `GH_TOKEN`.
+- Read `PR #226` comments `7587868297` (exemption + r3 change table), `7587946261` (THEMIS r3
+  review), and `7587989867` (supplementary, not APOLLO) before revising.
 
 ## Current checkpoint (U76)
 

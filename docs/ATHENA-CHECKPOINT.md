@@ -38,19 +38,19 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **Timestamp:** 2026-12-10T03:41Z (observed). **`main`:**
   `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` (merge of PR #213). Unchanged this
   run; **nothing was merged**.
-- **Single-writer check.** Authenticated conversation search on the local
-  agent-server (`127.0.0.1:18000`, session key from
-  `~/.openhands/agent-canvas/api-key.txt`) returned exactly **one** running
-  ATHENA coordinator conversation: `aa6ff85c-…`, workspace
-  `automation-runs/c3822092-…` — this run. The previous ATHENA run `7cb2c1dd`
-  reached `finished` at 03:17:48Z. The other running conversations in the list
-  belong to unrelated automations (ICS `c5f06188`), not to a second ATHENA
-  writer. Note: `SESSION_API_KEY`/`OH_SESSION_API_KEYS_0` are not exported in
-  this shell; the key file is the reliable source.
+- **Single-writer check (run-local assertion, not verifiable from the
+  repository).** An authenticated conversation search on the local agent-server
+  returned exactly **one** running ATHENA coordinator conversation — this run.
+  The previous ATHENA run had already reached `finished`. The other running
+  conversations in the list belonged to unrelated automations, not to a second
+  ATHENA writer. No second coordinator was created. Run-local identifiers
+  (conversation UUIDs, workspace paths, host:port, key-file location) are
+  omitted here as ephemeral; they are not evidence for any merge-gate
+  condition.
 - **ZEUS adjudications recorded this run:** `ZEUS-2026-12-10-U66-01`
   (binding interpretation **C-011**, in `docs/WINGMAN/DECISIONS.md`, +72 lines,
-  additive) and, appended to this block at 04:08Z, `ZEUS-2026-12-10-U66-02`
-  (**C-012**; the decision itself was committed at 03:48Z).
+  additive) and `ZEUS-2026-12-10-U66-02` (**C-012**), committed at 03:48Z in
+  `4ff6d45` and recorded in this block afterwards.
   `ZEUS-2026-12-10-D01` is the earlier adjudication recorded as **C-008**.
 - **ADR-008 revised:** branch `athena/adr-008-agent-identity`, head
   **`a943df84f1f7b4dd0fdca6536a9e4d417d19ac70`**, PR #217. Diff against the
@@ -67,14 +67,12 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   rewrite either reviewed SHA.
 - **Fresh independent reviews dispatched on `a943df8`**, each in its own
   isolated workspace, `max_iterations` 200, tools terminal/file_editor/
-  task_tracker, no MCP:
-  - APOLLO conversation `03916baa-325e-4cbc-a9e7-fcfad91c0e36`, workspace
-    `/tmp/ath/ws-apollo`.
-  - THEMIS conversation `da16a124-7d3c-419e-a4c6-8b59cac4c2cf`, workspace
-    `/tmp/ath/ws-themis`.
-  Both were instructed to post their own report on PR #217 with the full
-  40-character SHA. **No verdict existed when this block was written** (both
-  `running` at 03:40Z). ATHENA has not authored or paraphrased either report.
+  task_tracker, no MCP: one APOLLO and one THEMIS conversation, each given the
+  full 40-character SHA and instructed to post its own report on PR #217.
+  Run-local conversation identifiers are omitted (ephemeral). At the time this
+  block was drafted the reviews were still in progress; they posted later, at
+  03:43:31Z (APOLLO `VERIFIED_WITH_GAPS`) and 03:44:33Z (THEMIS `REJECT`), both
+  comments are on PR #217. ATHENA has not authored or paraphrased either report.
 - **ATHENA comment on PR #217:** `issuecomment-7574159039` — records the
   revision scope and the docs-only path-filter exemption (`docs/**` is not
   covered by `backend-ci.yml`).
@@ -125,14 +123,14 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ### Workspace assumptions for resume
 
-- Clone at `automation-runs/c3822092-…/str-ready-room`; branches
-  `athena/adr-008-agent-identity` (PR #217) and `athena/checkpoint-u65`
-  (PR #218) are both pushed to origin, so a fresh clone recovers everything.
-- Review workspaces `/tmp/ath/ws-apollo` and `/tmp/ath/ws-themis` hold the live
-  review sessions; if they are gone, re-dispatch rather than trusting a
-  transcript.
+- Both branches named in this block, `athena/adr-008-agent-identity` (PR #217)
+  and `athena/checkpoint-u65` (PR #218), are pushed to origin, so a fresh clone
+  recovers everything; no local path or checkout is required to resume.
+- The two review sessions were run in isolated workspaces that are ephemeral. If
+  a session is gone, re-dispatch a fresh independent review rather than trusting
+  a transcript.
 
-### U66 outcome (appended 2026-12-10T04:08Z — review round 2)
+### U66 outcome (review round 2)
 
 - **PR #217 head moved to `4ff6d45876e7efa97daac54efaa8ec4b116923c8`** by the
   C-012 decision record (docs-only). `a943df8` is superseded for review purposes.
@@ -200,12 +198,11 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 - **Timestamp:** 2026-12-10T03:25Z (observed). **`main`:**
   `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` (merge of PR #213). No code change
   landed this run.
-- **Single-writer check (authoritative method).** Agent-server conversation
-  search on `127.0.0.1:18000` showed exactly **one** running ATHENA conversation:
-  `7cb2c1dd-e2bd-49c3-aa8a-860779371492`, workspace
-  `automation-runs/8a2f02ef-…` — this run. The previous run
-  (`c1a08d4d`, workspace `…/010e52f4-…`) reached `finished` at 02:54:20Z. No
-  competing writer.
+- **Single-writer check (run-local assertion, not verifiable from the
+  repository).** An agent-server conversation search showed exactly **one**
+  running ATHENA conversation — this run. The previous run had already reached
+  `finished`. No competing writer. Run-local identifiers (conversation UUIDs,
+  workspace paths, host:port) are omitted as ephemeral.
 - **New work this run: PR #217** — fresh `docs/adr/ADR-008-agent-identity-delegation-approval.md`
   (260 lines) plus one row in `docs/adr/README.md`. Branch
   `athena/adr-008-agent-identity`, head
@@ -216,11 +213,11 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   P1-high and gates the P5 agent-runtime chain. That owner directive is the
   authority for this unit; no owner decision is required to *open* the ADR.
 - **Reviews dispatched on the exact SHA** (`12de03f`), each in its own isolated
-  worktree at that SHA: APOLLO conversation `9aea36f3-5421-435e-8f46-2107463fce59`
-  (`/tmp/rev217/apollo`), THEMIS conversation
-  `4e021530-3828-4018-acc3-27a70e83f27f` (`/tmp/rev217/themis`). Both were
-  instructed to post their report verbatim on PR #217 with the full 40-character
-  SHA. **No verdict had been posted when this block was written.**
+  worktree at that SHA: one APOLLO and one THEMIS conversation, each instructed
+  to post its report verbatim on PR #217 with the full 40-character SHA.
+  Run-local conversation identifiers and worktree paths are omitted as
+  ephemeral. At drafting time no verdict had been posted; both reports appeared
+  later on PR #217.
 
 ### Reconciliation against live GitHub (verified this run)
 
@@ -316,12 +313,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ### Workspace teardown during this run (recovery note)
 
-The run workspace `automation-runs/8a2f02ef-...` (clone plus both review
-worktrees) was deleted at about 03:16Z, mid-run. `/tmp/rev217/{apollo,apollo2,
-themis,themis2}` still exist but their `.git` gitfiles point at the removed
-repository, so they are inert. **All work is preserved on origin**: PR #217
-(`1afa5e6`) and PR #218 (`49cc159` plus this block's commit). Recovery starts with
-a fresh clone; do not rely on the old worktrees.
+The U65 run's workspace and its review worktrees were deleted mid-run, so
+they are inert (ephemeral local detail, deliberately not recorded). **All work
+is preserved on origin**: PR #217 (`1afa5e6`) and PR #218 (this branch).
+Recovery starts with a fresh clone; do not rely on the old worktrees.
 
 ### Exact next safe action (supersedes item 3 of the U65 block)
 

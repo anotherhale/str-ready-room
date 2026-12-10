@@ -9,7 +9,12 @@
   ADR-009 (Jev provider and context), ADR-011 (notification channels and audit retention — pending),
   ADR-013 (decision intelligence)
 - **Reconciled against:** `main` at `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f`
-- **Revision:** r12 (2026-12-10 UTC) - applies the r10 THEMIS MEDIUMs **M-1** (cross-ADR series scope:
+- **Revision:** r13 (2026-12-10 UTC) - closes the r12 APOLLO gap **G1**: the `## Validation` narrative
+  still said "each of the three `waiting_approval` exits", contradicting the four-exit statement in
+  the same section and the §3 table and §8 sweep. It now says four and names approval
+  rejection/invalidation in §8. No normative text changed from r12; no code, schema, route, or
+  migration change.
+- **Revision (previous):** r12 (2026-12-10 UTC) - applies the r10 THEMIS MEDIUMs **M-1** (cross-ADR series scope:
   §2.1 describes the current schema and requires the derivation to reconcile to ADR-007 §1's series
   `scope`/`team_id` when those land) and **M-2** (an approval that ends `rejected` or `invalidated`
   now has a named exit from `waiting_approval`), the r10 THEMIS LOWs **L-2** (owner-scoped list-path
@@ -757,11 +762,12 @@ source a type reads — task, recurrence rule, mailbox/calendar source, or team 
 belong to the same class used at read; the
 §1 column list was checked for `deadline_at` (not null), `waiting_since`, and `error_code`; §3's
 suspension arithmetic was checked to use only clock-port reads; the §3 transition table was re-parsed
-(every non-terminal state has an exit; each of the three `waiting_approval` exits names a driver —
-valid approval in §4, cancellation in §7, approval expiry in §8 — with no `succeeded → running` or
-`failed → running` edge); §1 was checked for the `owner_id` invariant on both tables; §4 was checked
-to bind the gated step's `parameters_hash` as well as `run_id`/`step_key`/`input_digest`/agent
-identity; §11 was checked to join the referenced task's ADR-006 §8 policy for task-bound runs; and
+(every non-terminal state has an exit; each of the four `waiting_approval` exits names a driver —
+valid approval in §4, cancellation in §7, approval expiry or rejection/invalidation in §8 — with no
+`succeeded → running` or `failed → running` edge); §1 was checked for the `owner_id` invariant on
+both tables; §4 was checked to bind the gated step's `parameters_hash` as well as
+`run_id`/`step_key`/`input_digest`/agent identity; §11 was checked to join the referenced task's
+ADR-006 §8 policy for task-bound runs; and
 every relative link and `§N` cross-reference in this file resolves at this revision.
 
 The r10 checks (r9 THEMIS M1-M5, L1-L6, and the r9 APOLLO gap): every §8-driven transition now has a
@@ -786,6 +792,11 @@ and states the `input_json`/`output_json` generalization accurately; §12 gives 
 its actual reason; §4 separates the `409` action-attempt code from the run-level `error_code`s; §3
 names the per-edge `error_code` for a step denial; and the revision record describes r10 and r11
 accurately.
+
+The r13 check (the r12 APOLLO gap G1): the `## Validation` narrative now says the four
+`waiting_approval` exits and names approval rejection/invalidation in §8, so it no longer
+contradicts the §3 table, the §8 sweep, or the four-exit sentence later in the same section. No
+normative text changed from r12.
 
 - **State machine reachability:** every state in §3 is reachable from `queued` **in the full state
   machine including ADR-008-gated types**; in the first release `waiting_approval` is unreachable

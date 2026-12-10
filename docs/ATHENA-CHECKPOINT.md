@@ -5,8 +5,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U74 block (topmost) is current**; every
-   block below it is history. The U73 block is on `main` (PR #224 merged
+1. Read this checkpoint completely. The **U75 block (topmost) is current**; every
+   block below it is history. The U74 block is on `main` (PR #225 merged
+   2026-12-10T11:07:49Z). The U73 block is on `main` (PR #224 merged
    2026-12-10T09:42:29Z). The U72 block is on `main` (PR #223 merged
    2026-12-10T08:43:58Z). PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
@@ -23,8 +24,147 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U74** block's "Exact next safe action". Do not restart
+4. Continue from the **U75** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U75)
+
+> **Writer note.** Additive. This block records run U75: dispatch of issue **#12 (ADR-010)** as the
+> U74 block's recorded next safe action, producing **PR #226**. No merge occurred, no code, CI,
+> workflow, gate, or authority changed. It supersedes U74 as the current block; U74 and every block
+> below it is history.
+
+### State (GitHub-derivable, read 2026-12-10T11:38Z UTC)
+
+- **`main`:** `9557cd195d5cc0136ce4adae36e7c1691ec1bb2c` — squash merge of **PR #225**
+  (U74 checkpoint), merged 2026-12-10T11:07:49Z at head `435765acde7160eef96053946a9fa2379dc109de`.
+- **PR #225 is MERGED.** The "PR #225 merge gate" carried as pending by the prior session's
+  context is closed. Live state wins over that stale item: nothing about #225 remains actionable.
+- **Open PRs (9, excluding this one):** #226 (this run's ADR-010, `MERGEABLE`, review pending at
+  this read; see "Review status for PR #226" below for the later verdict), #219, #217, #216
+  (CONFLICTING), #215, #206, #200 (CONFLICTING), #184 (CONFLICTING), #181 (CONFLICTING).
+- **Issue #12:** OPEN, labels `wingman`, `ready`, `architecture`, `P1-high`. No open duplicate PR;
+  the earlier draft **#147 is CLOSED**.
+- **Required checks:** none apply to this run's diff. `.github/workflows/backend-ci.yml` is
+  path-filtered to `backend/**` and itself; the U75 diff is `docs/**` only, so no check-run is
+  created or expected. Recorded as an exemption on PR #226 and on this PR, not treated as a
+  passing run.
+
+### Work performed this run
+
+**Unit U75 — issue #12 (ADR-010), documentation deliverable.**
+
+- Authored `docs/adr/ADR-010-workflow-persistence.md` (`Status: Proposed`) covering the durable
+  run record (`workflow_runs` head plus append-only `workflow_run_steps` attempt history), a fixed
+  code-owned catalog of seven workflow types, the six-state machine with a guarded transition
+  table (`queued`, `running`, `waiting_approval`, `succeeded`, `failed`, `cancelled`), bounded
+  retries with deterministic backoff and a deadline, cancellation at step boundaries, restart
+  recovery that reclaims `running` runs only, idempotency key plus input digest, approval binding
+  that reuses ADR-008's canonical action hash without adding a second approval store, the
+  repository/transaction/migration shape, and the read/create/cancel routes under `workflows:read`
+  and `workflows:manage`. Requirement mapping for R-WF-01..04 and R-ARCH-06 is included.
+- Updated `docs/adr/README.md` index row (Proposed — awaiting owner acceptance, #12).
+- Authority claims checked against the code at `9557cd1`: `workflows:read`, `workflows:manage`,
+  `approvals:decide` exist in `backend/app/domain/authorization/permissions.py`; `WORKFLOWS_MANAGE`
+  is in `_ADMIN_ONLY` in `backend/app/domain/authorization/policies.py`.
+- **PR #226** opened: `athena/adr-010-workflow-persistence` → `main`, head
+  `31387b1acce0dc929a0d5aa477869acfa563ef0a`, commit `31387b1`, diff two files (`+410`/−1).
+  Coordination state recorded on the PR at comment `7584710897`. At that snapshot it was
+  `MERGEABLE`/`CLEAN`, not a draft.
+- **Owner decision brief posted on issue #12** at comment `7584739375`: options A (accept),
+  B (accept with named changes), C (defer), D (reject/redirect), with the two design points that
+  deserve scrutiny — persisted `waiting_approval` excluded from recovery with no wait timeout, and
+  no first-release catalog type setting `approval_required`.
+- **This checkpoint** ships as **PR #227** (`athena/checkpoint-u75`), `docs/ATHENA-CHECKPOINT.md`
+  only, additive block plus three resume-pointer edits. The exact line count is deliberately
+  omitted: a self-referential size figure goes stale on the commit that fixes it, which both
+  reviewers found at rev 1 (`e13a22a`). Mergeability is likewise not asserted here — read it live.
+
+### Decisions
+
+- **ATHENA dispatch decision, within delegated authority.** #12 was the U74 block's recorded next
+  safe action; it is open, `ready`, dependency-free, and had no competing branch or PR. No ZEUS
+  adjudication was needed: the ADR documents a technical design inside an existing approved
+  direction and raised no disagreement between specialists.
+- **No merge was attempted; the gate is not satisfied.** Condition 3: no APOLLO verification exists
+  for `31387b1`. Condition 6: acceptance criteria are not established — APOLLO has verified
+  nothing, and THEMIS's R-WF-02 finding is an unresolved caveat. Condition 8: ADR acceptance is
+  owner-reserved, and a `Proposed` ADR is not merged as accepted by ATHENA. Condition 4 is
+  satisfied by THEMIS's `APPROVE_WITH_NOTES`; condition 5 is satisfied because THEMIS attached no
+  explicit condition and no requested change, and labelled no finding blocking.
+
+### Review status for PR #226
+
+Re-derived from the verdict comment during this revision; the verdict's own timestamp is in that
+comment. This is a snapshot, not a standing claim:
+
+- **THEMIS: `APPROVE_WITH_NOTES`** bound to `31387b1acce0dc929a0d5aa477869acfa563ef0a`, posted on
+  PR #226 as comment `7585420282` at 2026-12-10T12:07:49Z. Three MEDIUM and four LOW findings.
+- **APOLLO: absent.** No independent verification exists for any #226 head.
+
+THEMIS's MEDIUM findings are design gaps in the ADR, not formatting: a `queued` run past its
+deadline has no legal transition and is never recovered; the execution principal for a
+background/scheduled run is unspecified (the safety hinge for "can a model-driven step gain
+authority"); and R-WF-02's "proposed actions"/"outputs" are not durably inspectable when only an
+`output_digest` is stored. They are unresolved caveats to adjudicate, not a gate failure:
+condition 5 requires that any explicit condition attached to `APPROVE_WITH_NOTES` is resolved and
+that no blocking finding or requested change remains; THEMIS attached no explicit condition and no
+requested change, and labelled no finding blocking, so condition 5 is satisfied.
+**#226 fails closed today on condition 3 (no APOLLO verification), condition 6 (acceptance
+criteria unverified), and condition 8 (ADR acceptance is owner-reserved).**
+
+### PR #225 revisions 4–6
+
+U74 promised that this block would record PR #225's later revisions with their exact-SHA verdicts.
+It merged as rev 6; all three verdict pairs are on PR #225:
+
+| Rev | SHA | APOLLO | THEMIS |
+|---|---|---|---|
+| 4 | `b5b56d5c4ff803ab24cf3016d4a4758926715e00` | `NOT_VERIFIED` (comment `7583341869`) | `REJECT` (`7583304495`) |
+| 5 | `69f351aac94c6713b5b16409c32b41c9d3dfed1d` | `VERIFIED` (`7583524054`) | `APPROVE_WITH_NOTES` (`7583556850`) |
+| 6 | `435765acde7160eef96053946a9fa2379dc109de` | `VERIFIED` (`7583770181`) | `APPROVE_WITH_NOTES` (`7583851133`) |
+
+This subsection is a snapshot, not a standing claim. Re-derive it from live GitHub before acting;
+a verdict is valid only for the head SHA it names, and any commit invalidates it.
+
+### Blockers and risks
+
+- **#226 needs APOLLO verification.** None exists as of the review-status snapshot above. THEMIS
+  reviewed `31387b1` with `APPROVE_WITH_NOTES`; its three MEDIUM findings are unresolved caveats
+  to adjudicate, and any remediation changes the head, which invalidates that verdict — so APOLLO
+  verification and a THEMIS re-review both follow the fix, not precede it.
+- **#226 needs owner acceptance of ADR-010.** Until the owner accepts (or redirects) the ADR, the
+  document stays `Proposed` and P5-03/P5-10 remain undispatched.
+- Unchanged from U74: **#219** awaits owner authorization for the enforcement wiring (APOLLO
+  `VERIFIED_WITH_GAPS`, THEMIS `APPROVE_WITH_NOTES`); **#217** carries a `Proposed` ADR;
+  **#215** is owner-blocked with no live credential; **#206** is frozen on #208 after the
+  three-cycle cap; **#216/#200/#184/#181** are CONFLICTING, and #200 is owner-escalated through
+  #201 and must not be touched.
+- **Checkpoint hygiene (not acted on this run):** #181, #200, and #216 are older checkpoint PRs
+  whose content is superseded by `docs/ATHENA-CHECKPOINT.md` on `main`. Their disposition was not
+  decided here; verify supersession before closing any of them.
+
+### Next eligible backlog
+
+- #12 ADR-010 — **PR #226 open: THEMIS `APPROVE_WITH_NOTES` at `31387b1` (comment `7585420282`),
+  APOLLO absent, ADR acceptance owner-reserved.**
+- #13 ADR-011 — owner-directed, unblocked, no PR. Not dispatched; #12 was the recorded priority.
+- #10 ADR-008 — tracked in open PR #217, `Proposed`; acceptance is an owner decision.
+
+### Exact next safe action
+
+1. Adjudicate and remediate THEMIS's three MEDIUM findings on PR #226 — the `queued`-past-deadline
+   transition, the background-run execution principal, and R-WF-02 output inspectability. The
+   principal question is the one that needs a recorded decision rather than an edit: it must be
+   resolved without deriving authority from run data and without executing as the initiator's
+   permissions, per ADR-004 and the model-untrusted invariant.
+2. After the fix lands, obtain APOLLO verification and a fresh THEMIS review bound to the new head,
+   then re-check all nine gate conditions.
+3. Escalate ADR-010 acceptance to the owner on issue #12 with the decision brief (accept, revise,
+   or defer), naming the two design points that deserve scrutiny: persisted `waiting_approval`
+   excluded from recovery, and no first-release type setting `approval_required`.
+4. Do not merge #226 before the gate clears. After #226 resolves, the next dispatchable item is
+   **#13 (ADR-011)**, which carries no `ready` label — confirm with the owner before dispatching.
 
 ## Current checkpoint (U74)
 

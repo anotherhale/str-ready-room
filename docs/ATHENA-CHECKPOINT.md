@@ -26,7 +26,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 ## Current checkpoint (U71)
 
 > **Writer note.** Additive. Records the reconciliation of live GitHub state and
-> the revision-5 form of PR #222, in which the block asserts only
+> the reviewed head of PR #222, in which the block asserts only
 > GitHub-derivable facts (issue #191 option 2). Documentation only; no code, CI,
 > workflow, gate, ADR, or authority change. This block supersedes U70; every
 > block below is history.
@@ -69,7 +69,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   performed"/"Decisions" narration) are replaced by citations to the #219
   comments and to issue #182.
 - The U71 block is added; the How-to-resume pointers (items 1 and 4) move
-  from U69 on `main` to U71 (item 4 pointed at U70 in revision 1).
+  from U69 on `main` to U71.
 
 Diff: one file, `docs/ATHENA-CHECKPOINT.md`.
 
@@ -224,10 +224,10 @@ Verdicts, comment ids, and reviewed SHAs are recorded here and on PR #222.
 ### Validation (citations)
 
 - Live GitHub reads: PR states and mergeability, #221 merge commit, comment
-  ids and timestamps, `origin/main` SHA, branch list, issue #182 comment count.
+  ids and timestamps, `origin/main` SHA, branch list, issue #182 cited comments.
 - Round-1 remediation cross-checks: #216 `files`/`headRefOid`/`CONFLICTING` and
   last comment `7574823968`; #215 head `793f6e3` and last comment `7574646572`;
-  #182 comment count 17; U67 review facts from `origin/athena/checkpoint-u67`.
+  #182 cited comments; U67 review facts from `origin/athena/checkpoint-u67`.
 - No test suite applies: the change is one Markdown file and the required check
   set does not cover `docs/**`.
 

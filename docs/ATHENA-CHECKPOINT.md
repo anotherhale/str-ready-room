@@ -5,13 +5,13 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U66 block (topmost) is current**; every
+1. Read this checkpoint completely. The **U69 block (topmost) is current**; every
    block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
    `main` (PR #210 merged 2026-12-10T01:13Z). The U60 block is on `main` (PR #212
-   merged 2026-12-10T01:24Z). The U61 block is carried by the open checkpoint PR
-   and is not on `main` until that PR merges. One older block exists but is
+   merged 2026-12-10T01:24Z). The U61, U65, and U66 blocks are on `main` (PR
+   #218 merged 2026-12-10T06:20Z). One older block exists but is
    **not on `main`**: the U50 block lives in **PR #200**, which is
    owner-escalated through **#201** (three remediation cycles used, THEMIS
    `REJECT`), and no U51-U54 block was ever committed - those runs recorded
@@ -19,8 +19,85 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U66** block's "Exact next safe action". Do not restart
+4. Continue from the **U69** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U69 — 2026-12-10T06:20Z)
+
+> **Writer note.** Additive. Records the U69 run: the merge of PR #218 at
+> `2f715b9` under the nine-condition gate, and a correction of this repository's
+> own record about review round 5. Documentation only; no code, CI, workflow,
+> gate, ADR, or authority change. This block supersedes U66 as current. Every
+> block below is history.
+
+### State
+
+- **Timestamp:** 2026-12-10T06:20Z. **`main` before this run:**
+  `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e`. **`main` after:**
+  `cd4a5268066df4beb2e0d21a228417763b1a2527` (squash merge of PR #218, merged
+  2026-12-10T06:20:08Z).
+- **Merged this run:** PR #218 only, at head
+  `2f715b9f524308a6e5a8acdc1ebd5a008b84258b`; `+315/−2`, one file
+  (`docs/ATHENA-CHECKPOINT.md`). Branch `athena/checkpoint-u65` auto-deleted.
+- **Nothing else merged.** PR #217, #219, #220, #216, #215, #206, #200, #184,
+  #181 remain open.
+
+### Review round 5 — corrected record
+
+- **Round 5 did post.** On `2f715b9`: APOLLO `VERIFIED` (comment `7576864390`,
+  2026-12-10T06:05:34Z, AC1–AC6 all PASS, no unresolved gap) and THEMIS
+  `APPROVE_WITH_NOTES` (comment `7576887551`, 2026-12-10T06:06:31Z) with three
+  `[LOW]` findings, each marked non-blocking, and no required change.
+- **A U69 draft block recorded the opposite and was wrong.** Commit `729c354`
+  claimed round 5 produced no report and that `2f715b9` had no verdict. Two fresh
+  independent reviews of that exact SHA refuted it: APOLLO `NOT_VERIFIED`
+  (comment `7577125432`) and THEMIS `REJECT` (comment `7577092454`). The draft was
+  withdrawn, the branch force-pushed back to `2f715b9`, and **nothing from
+  `729c354` was merged**. The lesson is durable: a claim about review evidence
+  must be checked against the PR's own comments before it is written down.
+
+### Merge evidence (PR #218)
+
+- Gate record posted as comment `7577213729`. Head `2f715b9` matched both
+  reviewed SHAs; base `main`; not a draft; `MERGEABLE`/`CLEAN`; one file.
+- **Required checks:** 0 check-runs on the head. `.github/workflows/` contains
+  only `backend-ci.yml`, path-filtered to `backend/**` and itself, so a
+  `docs/**`-only change triggers no run. The exemption is recorded on the PR and
+  applies to the post-merge push as well.
+- **APOLLO `VERIFIED`** → adapter `ACCEPT`; **THEMIS `APPROVE_WITH_NOTES`** with
+  no blocking condition and no required change.
+- **Post-merge:** `main` = `cd4a526`; no CI run is created for a docs-only push;
+  no regression to diagnose.
+
+### Open divergence — read before writing the next block
+
+- **PR #220** (`athena/checkpoint-u67`, head `eb4e9a41a4b47c4db941b00f5106657f3842c113`,
+  `docs/ATHENA-CHECKPOINT.md` only, no comments) is a **second checkpoint
+  lineage**. It carries U67 and U68 blocks that are **not on `main`**, and its
+  branch is **behind `main`**. Do not merge it as-is: rebase it onto `cd4a526`
+  and carry its U67/U68 facts into a new block, or close it once those facts are
+  carried forward here. Never merge stale checkpoint state over newer `main`.
+
+### Blockers and open decisions
+
+- **PR #217** (ADR-008 agent identity, delegation, approval binding; #10) is
+  blocked on the owner: ADR-008 has status `Proposed` and is **not on `main`**.
+- **Owner-escalated, do not touch:** PR #200 / issue #201, PR #181.
+- **PR #219** (durable single-writer coordinator lease, #182) is open; PR #220's
+  title records that its gate has not passed (APOLLO gaps).
+- **Owner decisions pending:** #211, #208, #201, #191, #178.
+
+### Exact next safe action
+
+1. Reconcile PR #220 first (rebase + carry U67/U68 facts, or close after they
+   are carried forward) so only one checkpoint lineage can land.
+2. Do not merge PR #217 until the owner answers the ADR-008 question.
+3. Then resume backlog selection: #179 needs the owner scope decision in #178;
+   #214/#215 is optional, off by default, and lowest risk; #173/#184 (decision
+   audit chosen value) is the next self-contained engineering item.
+4. Never merge without all nine conditions. A rejected or withdrawn SHA is
+   replaced by a fresh reviewed SHA — never by asserting that a review does not
+   exist.
 
 ## Current checkpoint (U66 — 2026-12-10T03:41Z)
 

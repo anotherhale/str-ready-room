@@ -30,8 +30,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 > **Writer note.** Additive. Records this run: the merge of the U73 checkpoint
 > (PR #224) under the nine-condition gate with independent exact-SHA evidence, and
-> the post-merge verification of `main`. No implementation was dispatched; every
-> remaining backlog item is owner-gated or already has an open PR. No code, CI,
+> the post-merge verification of `main`. No implementation was dispatched: every
+> ATHENA-scope item is owner-gated, conflicting, or already has an open PR, as
+> listed under "Next eligible backlog" below. No code, CI,
 > workflow, ADR, gate, or authority change. This block supersedes U73; every block
 > below is history.
 
@@ -120,13 +121,32 @@ run failed.
 2. If the owner answers the #219 enforcement question (`7575962397`), act on the
    option chosen: **A** — dispatch HEPHAESTUS to wire `acquire()`/`renew()`/
    `release()` into the coordinator contract, then obtain fresh APOLLO and THEMIS on
-   the resulting SHA; **B** — run the nine-condition gate on `b8682529` as it stands,
-   which still needs an accepting APOLLO verdict; **C** — hold and record the hold.
+   the resulting SHA; **B** — merge the lease foundation as-is with no behavior
+   change until it is wired (the brief's framing), which the gate still blocks until
+   an accepting APOLLO verdict exists; **C** — hold and record the hold.
 3. If the owner answers #182 on the timeout (`7580847860`), apply the chosen
    `timeout` to the single enabled coordinator automation and record it here.
 4. Merge nothing without fresh exact-SHA APOLLO `VERIFIED` and THEMIS
    `APPROVE`/`APPROVE_WITH_NOTES` evidence bound to the merged head.
 5. Do not restart completed work; U73 and older blocks are history.
+
+### Next eligible backlog
+
+Nothing here is ATHENA-actionable this run. The candidates, and why each is held:
+
+- **#123** (ADR-012 coordination authority) and **#124** (startup handshake and
+  claim-aware selection) are open, P0-critical, carry no `blocked` label, and have no
+  open PR. They are `wingman`-scoped and overlap the #219 durable-lease work, so they
+  should be reconciled with the owner's #219 decision rather than dispatched in
+  parallel.
+- **#188** and **#173** are open engineering items that already have open PRs
+  (#206 and #184), held as recorded above: #206 by the #208 owner decision, #184 by
+  its owner-gated decision-audit scope.
+- **#179** (merge-gate hardening) is open with no `blocked` label and no open PR,
+  but it depends on the #178 owner ruling on the approval carve-out; it needs triage
+  against current state before dispatch.
+- **#113**, **#178**, **#182**, **#191**, **#201**, **#208**, **#211**, and **#214**
+  are owner decisions or owner-gated work.
 
 ### Workspace assumptions
 

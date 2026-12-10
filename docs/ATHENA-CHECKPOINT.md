@@ -28,8 +28,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > eight THEMIS findings on ADR-008, the resulting revision at `a943df8`, and the
 > fresh independent reviews dispatched on that exact SHA. Documentation only; no
 > code, CI, workflow, gate, or authority change. This block supersedes U65. The
-> U65 block retains its "Current checkpoint" label as landed history and is not
-> rewritten. It is carried by branch `athena/checkpoint-u65` (PR #218), not
+> U65 block below is an earlier, not-yet-landed block on this same branch; it
+> keeps its "Current checkpoint" label and is not rewritten. It is carried by
+> branch `athena/checkpoint-u65` (PR #218), not
 > `main`, until that PR merges.
 
 ### State
@@ -48,7 +49,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   this shell; the key file is the reliable source.
 - **ZEUS adjudications recorded this run:** `ZEUS-2026-12-10-U66-01`
   (binding interpretation **C-011**, in `docs/WINGMAN/DECISIONS.md`, +72 lines,
-  additive) and, appended at 04:08Z, `ZEUS-2026-12-10-U66-02` (**C-012**).
+  additive) and, appended to this block at 04:08Z, `ZEUS-2026-12-10-U66-02`
+  (**C-012**; the decision itself was committed at 03:48Z).
   `ZEUS-2026-12-10-D01` is the earlier adjudication recorded as **C-008**.
 - **ADR-008 revised:** branch `athena/adr-008-agent-identity`, head
   **`a943df84f1f7b4dd0fdca6536a9e4d417d19ac70`**, PR #217. Diff against the
@@ -144,8 +146,12 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   per-grant scope ceiling, so a team-ceilinged permission can be delegated at
   squadron scope), M1 fail-open complement ceiling, M2 delegator may approve a
   proposal made under their own delegation, M3 `delegations:grant` is `sq-only`
-  versus "hold it at the delegation's scope"; m1–m7 minor. All eight `1afa5e6`
-  findings are resolved in intent.
+  versus "hold it at the delegation's scope"; m1–m7 minor. Resolution, per
+  THEMIS's own check on `7574241840`: six of the eight fully resolved, finding 4
+  resolved in intent with a residual (the ADR does not say *where* revocation is
+  written), and finding 7 **partially** resolved — the literal issue-#10
+  acceptance-criteria amendment stays owner-gated. Do not read this summary as
+  "all closed"; the B1/M1–M3/G1–G5/m1–m7 list below is the operative record.
 - **Merge gate: closed** — conditions 3 and 4 unmet. Nothing merged.
 - **ZEUS adjudication `ZEUS-2026-12-10-U66-02` / `C-012`** recorded on PR #217
   (`4ff6d45`): B1 and M1–M3 upheld as contract-shape decisions; G1–G5 and
@@ -253,8 +259,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    to a different SHA, dispatch a fresh independent review; do not merge.
 2. PR #217 **must not be merged** until the owner accepts ADR-008 (it is a
    `Proposed` architecture record). ATHENA may only merge it if the owner records
-   acceptance and both independent verdicts are `VERIFIED` / `APPROVE` for
-   `12de03f`.
+   acceptance and both independent verdicts are `VERIFIED` / `APPROVE` for the
+   then-current head. (Superseded: the `12de03f` head named here was replaced by
+   `1afa5e6` and then `a943df8`; use the U66 block's list, not this one.)
 3. Then pick the next eligible unit: **ADR-010 (#12)** and **ADR-011 (#13)** have
    the same owner resubmission instruction and the same docs-only shape.
 4. Do not touch PR #200, #206, #215, or #216 without an owner decision.

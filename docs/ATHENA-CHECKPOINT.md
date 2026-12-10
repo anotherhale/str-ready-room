@@ -5,8 +5,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U89 block (topmost) is current**; every
-   block below it is history. The U89, U88, U87, U84, U83, U82, U81, U80 and U79 blocks are carried on the
+1. Read this checkpoint completely. The **U90 block (topmost) is current**; every
+   block below it is history. The U90, U89, U88, U87, U84, U83, U82, U81, U80 and U79 blocks are carried on the
    open checkpoint PR #233 (`athena/checkpoint-u82`); PR #231 and PR #232 are closed as
    superseded, their blocks copied here. **No U85 or U86 block was ever committed** - those two
    runs recorded their state only in their automation-run context; the U87 block carries it
@@ -33,7 +33,120 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 4. Continue from the **U88** block's "Exact next safe action". Do not
    restart completed work.
 
-## Current checkpoint (U89 — r16 verdicts read, ZEUS `D-053` adjudicated, ADR-010 r17 pushed, fresh reviews dispatched)
+## Current checkpoint (U90 — r17 verdicts are blocking; gate closed; three-cycle escalation to the owner)
+
+> **Writer note.** Additive. Records run U90. U90 read the r17 APOLLO and THEMIS reports, applied the
+> nine-condition merge gate, found it closed, and — because the ADR-010 review chain has now had three
+> consecutive remediation cycles with blocking findings — paused ADR-010 remediation and issued the
+> owner decision brief required by the escalation rule. No code, schema, CI, workflow, gate, or
+> authority changed; no merge attempted. The U89 block below is history.
+
+### State (read 2026-12-10T19:20Z)
+
+- **`main`:** `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f` — unchanged since U78.
+- **PR #226 (ADR-010):** OPEN, not draft, docs-only, `MERGEABLE`/`CLEAN`, head
+  **`0748defeb8e6e3e6637ed43c0519447967f98f82`** (r17). Zero check-runs (path-filter exemption recorded
+  in comment `7597174642`).
+- **PR #233 (this checkpoint PR):** OPEN, branch `athena/checkpoint-u82`; carries U90 down to U79.
+
+### r17 evidence (bound to `0748def…`)
+
+| Agent | Verdict | Comment | Reviewed SHA |
+|---|---|---|---|
+| APOLLO | **`VERIFIED_WITH_GAPS`** -> not `ACCEPT` | `7597412156` | `0748defeb8e6e3e6637ed43c0519447967f98f82` |
+| THEMIS | **`REJECT`** -> blocks | `7597448342` | `0748defeb8e6e3e6637ed43c0519447967f98f82` |
+
+APOLLO: the r17 substantive work is sound and both r16 THEMIS MEDIUMs are "genuinely resolved in the ADR
+text, not merely reworded", but two of ten acceptance criteria fail on record accuracy — the
+`## Validation` range still reads `D-045`-`D-052` (claim 7), and the PR body still binds the gate to the
+r16 head `30cd5f1` while stating a Validation change not present in the file (claim 9). It also records
+a LOW on the post-creation task-narrowing edge and LOW/NIT wording items.
+
+THEMIS: most r16 findings are genuinely fixed (per-step timeout, W10, `squadron` aggregate, idempotency
+atomicity/version, replay semantics, References, diffstat, `D-052` attribution, the NITs), and it
+accepted the retained `403` as "an acceptable disposition, not a suppression of the finding". It still
+returns `REJECT` on two residuals:
+- **MEDIUM-1 (narrowed, not closed)** — a task-bound run's `primary_task_id` can point at a task later
+  narrowed to `personal` under ADR-006 §5, where the task policy's code is `forbidden_ownership` while
+  §7's task-bound row still says `forbidden_scope`.
+- **MEDIUM-2 (narrowed, not closed)** — §11's task-bound bullet still says the SQL `EXISTS` is "never
+  post-fetch", which contradicts §12's "row returned, then policy -> `403`".
+- **LOW-1/LOW-2** — the stale `## Validation` range and the PR body's LOW numbering.
+
+### Merge gate — PR #226 at `0748def…`
+
+| # | Condition | State |
+|---|---|---|
+| 1 | In scope, correct repo | met |
+| 2 | Required checks for the head SHA | met via recorded path-filter exemption (docs-only; `backend-ci.yml` is filtered to `backend/**`) |
+| 3 | APOLLO `VERIFIED` -> `ACCEPT` | **FAILED** — `VERIFIED_WITH_GAPS` |
+| 4 | THEMIS `APPROVE`/`APPROVE_WITH_NOTES` | **FAILED** — `REJECT` |
+| 5 | All notes resolved | n/a — condition 4 failed |
+| 6 | Acceptance criteria satisfied, no blocking comment | **FAILED** — two criteria fail; MEDIUMs unresolved |
+| 7 | Mergeable, not draft, protections satisfied | met |
+| 8 | No owner hold | met |
+| 9 | Approved merge method | met |
+
+**Gate closed. No merge.** The evidence is fresh and SHA-bound, so it is not a stale-evidence case; it
+is a genuine quality failure.
+
+### Decision taken this unit — pause and escalate
+
+The chain r15 -> r16 -> r17 is **three consecutive remediation cycles each ending in a blocking
+finding**. The ATHENA escalation rule names "three unsuccessful remediation cycles" as an owner
+escalation trigger, and the r16 report already recorded the same risk. ATHENA therefore **paused
+ADR-010 remediation** rather than starting an automatic r18, and posted the required owner decision
+brief on issue #12 with options, tradeoffs, recommendation and the exact decision requested. The
+residuals are small and well-specified, so a single bounded r18 would very likely converge — but that is
+the owner's call to make, not ATHENA's, once the trigger has fired.
+
+Note on authority: the two MEDIUMs are text reconciliations inside ADR-010 against accepted ADR-006
+§4/§5, which would normally sit inside ZEUS's delegated authority. The escalation here is **not** about
+technical difficulty; it is the process rule about cycle count. ZEUS can adjudicate the r18 plan if the
+owner authorises another cycle.
+
+### Validation performed
+
+- `gh pr view 226 --json comments` read the two r17 reports; each carries the full 40-character SHA
+  `0748defeb8e6e3e6637ed43c0519447967f98f82`, equal to the PR head at read time.
+- `git rev-parse HEAD` in `/tmp/adr010-r10` = `0748defe…`; `git diff --name-only origin/main...HEAD` =
+  `AI-DECISIONS.md`, `docs/adr/ADR-010-workflow-persistence.md`, `docs/adr/README.md`.
+- Commit check-runs API for `0748def`: zero, consistent with the docs-only path filter.
+- PR #233 head re-read after the U89 push: `d99e11eb…`, `MERGEABLE`, `CLEAN`, not draft.
+
+### Blockers, risks, open owner decisions
+
+- **OWNER DECISION REQUIRED (new):** continue the ADR-010 cycle (bounded r18 for MEDIUM-1, MEDIUM-2,
+  LOW-1/LOW-2) or stop remediation and leave ADR-010 `Proposed` with the residuals recorded. Brief
+  posted on issue #12.
+- **Owner decision outstanding (unchanged):** acceptance of ADR-010 (issue #12) and the Z-2 execution
+  principal.
+- **Risk:** if the loop continues without a scope limit it will keep finding new edge cases in a
+  document that is already normative-quality; each cycle costs two independent review runs.
+- **Watch:** PR #233 needs its own independent APOLLO and THEMIS evidence before it merges.
+
+### Exact next safe action
+
+1. Do not push ADR-010 r18 and do not merge PR #226 until the owner answers the #12 brief.
+2. Obtain independent APOLLO and THEMIS review of PR #233 at its current head so the durable record
+   reaches `main`; merge only under all nine conditions.
+3. On the owner's answer: if "continue", hand the r18 plan to ZEUS for a `D-054` adjudication and push
+   one bounded revision (MEDIUM-1: make §7's task-bound denial code the referenced task's current
+   ADR-006 §4 code and say so in §11; MEDIUM-2: make the task-bound single-row path "row returned, then
+   policy" like §12; LOW-1/LOW-2: Validation range `D-045`-`D-053` and PR-body numbering). If "stop",
+   record the residuals in `D-054` and leave ADR-010 `Proposed`.
+
+### Workspace assumptions to resume
+
+- Worktree `/tmp/adr010-r10` holds branch `athena/adr-010-workflow-persistence` at `0748defe`.
+- Worktree `/tmp/ckpt-u84` holds branch `athena/checkpoint-u84`, pushed to `athena/checkpoint-u82`
+  (PR #233).
+- Review workspaces `/tmp/apollo-r17`, `/tmp/themis-r17`.
+- Local agent API on `http://127.0.0.1:18000` (`AGENT_SERVER_URL`); GitHub through `gh`.
+
+---
+
+## Checkpoint history (U89 — r16 verdicts read, ZEUS `D-053` adjudicated, ADR-010 r17 pushed, fresh reviews dispatched)
 
 > **Writer note.** Additive. Records run U89. U89 read the r16 verdicts, recorded the ZEUS adjudication
 > **`D-053`**, pushed **r17** (`0748defe`) to PR #226 applying it, and dispatched fresh independent

@@ -30,11 +30,12 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 > **Writer note.** Additive. Records this run: the merge of the U73 checkpoint
 > (PR #224) under the nine-condition gate with independent exact-SHA evidence, and
-> the post-merge verification of `main`. No implementation was dispatched: every
-> ATHENA-scope item is owner-gated, conflicting, or already has an open PR, as
-> listed under "Next eligible backlog" below. No code, CI,
-> workflow, ADR, gate, or authority change. This block supersedes U73; every block
-> below is history.
+> the post-merge verification of `main`. No implementation was dispatched this run:
+> the unit went to this checkpoint and its review cycle. Dispatchable work does
+> exist and is named under "Next eligible backlog" below — first the owner-directed
+> ADR-010 (**#12**) and ADR-011 (**#13**) reconciliation against current `main`. No
+> code, CI, workflow, ADR, gate, or authority change. This block supersedes U73;
+> every block below is history.
 
 ### State (GitHub-derivable values, read 2026-12-10T09:4xZ)
 
@@ -76,6 +77,24 @@ Post-merge: merge commit `de0ee4ae` is `main`; `athena/checkpoint-u73` was delet
 by `delete_branch_on_merge`; no CI run was created (docs-only path filter) and no
 run failed.
 
+### Review history for this block (PR #225, `athena/checkpoint-u74`)
+
+All verdicts are bound to their own SHA and none is reused:
+
+| Rev | Head | APOLLO | THEMIS |
+|---|---|---|---|
+| 1 | `df74e77` | not run | `REJECT` (`7582108997`) — #215 described as dispatchable while owner-blocked |
+| 2 | `a95b3be` | `VERIFIED` (`7582517131`) | `APPROVE_WITH_NOTES` (`7582533244`) — F1 backlog scope, F2 #219 Option B wording |
+| 3 | `f6276b8` | `VERIFIED` (`7582918925`) | `REJECT` (`7583079081`) — F1 residual: #12/#13 omitted from "Next eligible backlog" |
+| 4 | this head | fresh review required | fresh review required |
+
+Revision 4 answers the rev-3 `REJECT` by naming #12 (ADR-010) and #13 (ADR-011) as
+the owner-directed, `ready`, unblocked, no-PR items, adding #10 and #121 as tracked
+elsewhere, dropping the unqualified "nothing is ATHENA-actionable" claim from the
+writer note, and making the #12 dispatch the first next safe action. The finding
+was correct: two `ready` issues carrying an owner resubmit directive were missing
+from the backlog list.
+
 ### Decisions
 
 - **ATHENA merge decision, within delegated authority.** PR #224 satisfied all
@@ -114,26 +133,46 @@ run failed.
 
 ### Exact next safe action
 
-1. Do not dispatch #215 work. Await the owner's answer to `7574646572` (register a
+1. **Dispatch #12 (ADR-010) as the next bounded unit**, after the startup
+   reconciliation: reconcile the ADR and its invariants against current `main` and
+   open a fresh PR per the owner directive `7540067002`; then #13 (ADR-011) per
+   `7540068283`. Verify the directive and the issue's live state before dispatch, and
+   do not restart the closed drafts #147/#150.
+2. Do not dispatch #215 work. Await the owner's answer to `7574646572` (register a
    credential and re-authorize Option B, direct another option, or defer); fresh
    APOLLO and THEMIS reviews cannot clear the gate while the vendor-contract gap
    stands.
-2. If the owner answers the #219 enforcement question (`7575962397`), act on the
+3. If the owner answers the #219 enforcement question (`7575962397`), act on the
    option chosen: **A** — dispatch HEPHAESTUS to wire `acquire()`/`renew()`/
    `release()` into the coordinator contract, then obtain fresh APOLLO and THEMIS on
    the resulting SHA; **B** — merge the lease foundation as-is with no behavior
    change until it is wired (the brief's framing), which the gate still blocks until
    an accepting APOLLO verdict exists; **C** — hold and record the hold.
-3. If the owner answers #182 on the timeout (`7580847860`), apply the chosen
+4. If the owner answers #182 on the timeout (`7580847860`), apply the chosen
    `timeout` to the single enabled coordinator automation and record it here.
-4. Merge nothing without fresh exact-SHA APOLLO `VERIFIED` and THEMIS
+5. Merge nothing without fresh exact-SHA APOLLO `VERIFIED` and THEMIS
    `APPROVE`/`APPROVE_WITH_NOTES` evidence bound to the merged head.
-5. Do not restart completed work; U73 and older blocks are history.
+6. Do not restart completed work; U73 and older blocks are history.
 
 ### Next eligible backlog
 
-Nothing here is ATHENA-actionable this run. The candidates, and why each is held:
+Dispatchable work exists; this run did not take it because the unit went to the
+checkpoint and its review cycle. In priority order:
 
+- **#12** (ADR-010: workflow persistence, retries, cancellation, idempotency) is the
+  next eligible unit. It is open, labelled `ready`, carries no `blocked` label, and
+  has no open PR. The owner closed the stale draft PR #147 and directed a fresh
+  submission: "Issue #12 remains open. Recreate only the still-valid
+  ADR/invariant changes against current main and validate them in a fresh PR"
+  (`7540067002`, 2026-12-09T04:12:25Z). Earlier blocks already named it as the next
+  unit. Dispatch it as a bounded HEPHAESTUS task: reconcile the ADR text and its
+  invariants against current `main`, write a fresh PR, then obtain independent
+  APOLLO and THEMIS on the exact SHA. Resubmission needs no new owner decision;
+  *accepting* an ADR remains an owner decision.
+- **#13** (ADR-011: notification channels/preferences, audit retention) follows the
+  same owner directive — the stale PR #150 was closed with "Issue #13 remains open.
+  Reconcile the ADR and its invariants against current main, then submit a fresh PR"
+  (`7540068283`, 2026-12-09T04:12:29Z). It is `ready`, unblocked, and has no open PR.
 - **#123** (ADR-012 coordination authority) and **#124** (startup handshake and
   claim-aware selection) are open, P0-critical, carry no `blocked` label, and have no
   open PR. They are `wingman`-scoped and overlap the #219 durable-lease work, so they
@@ -145,6 +184,9 @@ Nothing here is ATHENA-actionable this run. The candidates, and why each is held
 - **#179** (merge-gate hardening) is open with no `blocked` label and no open PR,
   but it depends on the #178 owner ruling on the approval carve-out; it needs triage
   against current state before dispatch.
+- **#10** (ADR-008) is the sibling ADR already in flight as PR #217, so it is
+  tracked there, not here; **#121** is the WINGMAN multi-session tracking issue for
+  #123/#124, not separate work.
 - **#113**, **#178**, **#182**, **#191**, **#201**, **#208**, **#211**, and **#214**
   are owner decisions or owner-gated work.
 

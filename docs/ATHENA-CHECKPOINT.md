@@ -46,10 +46,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   belong to unrelated automations (ICS `c5f06188`), not to a second ATHENA
   writer. Note: `SESSION_API_KEY`/`OH_SESSION_API_KEYS_0` are not exported in
   this shell; the key file is the reliable source.
-- **ZEUS adjudications recorded this run:**
-  `ZEUS-2026-12-09-U66-01`, `ZEUS-2026-12-10-U66-01`, `ZEUS-2026-12-10-D01`,
-  with binding interpretations logged as **C-010** and **C-011** in
-  `docs/WINGMAN/DECISIONS.md` (+72 lines, additive).
+- **ZEUS adjudications recorded this run:** `ZEUS-2026-12-10-U66-01`
+  (binding interpretation **C-011**, in `docs/WINGMAN/DECISIONS.md`, +72 lines,
+  additive) and, appended at 04:08Z, `ZEUS-2026-12-10-U66-02` (**C-012**).
+  `ZEUS-2026-12-10-D01` is the earlier adjudication recorded as **C-008**.
 - **ADR-008 revised:** branch `athena/adr-008-agent-identity`, head
   **`a943df84f1f7b4dd0fdca6536a9e4d417d19ac70`**, PR #217. Diff against the
   reviewed `1afa5e6`: ADR-008 196 lines changed (+154/−42, file now 389 lines)
@@ -99,8 +99,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 ### Unchanged owner-decision items (do not touch)
 
 - Issues #214, #211, #208, #201; PRs #215, #216, #200, #206, #184, #181.
-- PR #216 (U62 checkpoint, +569 lines across three files) remains the owner's
-  larger checkpoint decision; this block does not supersede it. Two open
+- PR #216 (U62 checkpoint, three files) remains the owner's larger checkpoint
+  decision; this block does not supersede it. No fixed line count is recorded
+  here because it grows with every head (702 added lines at `9f04ea5`). Two open
   checkpoint PRs (#216, #218) both edit `docs/ATHENA-CHECKPOINT.md`; whichever
   survives should merge first, and the other must be rebased or closed.
 
@@ -151,14 +152,16 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   m1–m7 adopted as specified; one further bounded revision authorized because no
   open design question remains; a further `REJECT` on a new SHA without a new
   technical question escalates to the owner.
-- **Correction to the "State" bullet above.** It says the binding
-  interpretations were logged as "C-010 and C-011". The actual entries in
-  `docs/WINGMAN/DECISIONS.md` are **C-011** (`ZEUS-2026-12-10-U66-01`) and
-  **C-012** (`ZEUS-2026-12-10-U66-02`). C-009/C-010 exist only on PR #216's
-  branch (`athena/checkpoint-u62`); the numbering gap is recorded in C-012 and is
-  closed by the next checkpoint PR if #217 merges first.
-  `ZEUS-2026-12-09-U66-01` and `ZEUS-2026-12-10-D01` are the earlier entries
-  cited by C-008 and C-011.
+- **Correction to the "State" bullet above.** The bullet as first written cited
+  `ZEUS-2026-12-09-U66-01` and "C-010 and C-011". Both are wrong. The durable
+  entries in `docs/WINGMAN/DECISIONS.md` are **C-011**
+  (`ZEUS-2026-12-10-U66-01`) and **C-012** (`ZEUS-2026-12-10-U66-02`); **C-008**
+  is `ZEUS-2026-12-10-D01`. No `ZEUS-2026-12-09-U66-01` entry exists anywhere in
+  `DECISIONS.md` — the id is unlogged and must not be cited as durable
+  adjudication. C-009/C-010 exist only on PR #216's branch
+  (`athena/checkpoint-u62`); the numbering gap is recorded in C-012 and is closed
+  by the next checkpoint PR if #217 merges first. The bullet was corrected in
+  place because this block had not landed when the defect was found.
 - **ATHENA comment on PR #217:** `issuecomment-7574326880` — verdicts, gate
   status, and the three owner-reserved questions.
 

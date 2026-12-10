@@ -1535,3 +1535,56 @@ appended as decisions are made. Each entry is tagged with its category:
 - **ID hygiene:** `D-049` follows `D-048`; all of `D-045`-`D-049` are introduced by PR #226.
 - **ATHENA next action:** push r10 on PR #226, then obtain fresh APOLLO and THEMIS review of the new
   head before any merge decision.
+
+## D-050 — ADR-010 r14: `approval_rejected` authority, cancel predicate, and cross-ADR obligation
+
+- **Decision IDs:** `ZEUS-2026-12-10-10` (`10a`-`10d`)
+- **Timestamp:** 2026-12-10 (UTC)
+- **Question / task:** PR #226, ADR-010 (`Proposed`), head `4c2fbe8138410f180512e524462a1c4b59436209`.
+  The r12 THEMIS review returned `REJECT` for one MEDIUM — the `approval_rejected` exit added by r12 was
+  missing from the §3 terminal `error_code` enumeration and from the §3 suspension arithmetic, so §3
+  contradicted §1 — plus four LOWs and two NITs. The r13 THEMIS review (fresh and independent) returned
+  `APPROVE_WITH_NOTES` with no blocking condition, restating the same §3 `error_code` omission as
+  **F1** (LOW) and adding two NITs. Question: what is the correct text, and does adding a closed-enum
+  value plus a new terminal transition require an adjudication record?
+- **Options considered:**
+  - **10a (`approval_rejected` authority):** (a) leave the value as a review-driven gap fill with no
+    record; (b) record it here with its authority basis, as `D-047` §07c did for `cancelled`.
+  - **10b (cancel predicate for the `owner`-scoped class):** (a) let `workflows:manage` cancel any run
+    in the squadron, including another operator's capture run; (b) apply the same `403
+    forbidden_ownership` / `404` split the read paths use, so management authority decides *whether* a
+    cancel is allowed but never *which rows* the caller can reach; (c) leave the entry point unspecified.
+  - **10c (§2.1 cross-ADR sentence):** (a) keep "must not land before that reconciliation is recorded
+    here", a condition the same paragraph already satisfies; (b) restate it as a checkable obligation.
+  - **10d (enum cardinality and wording):** (a) leave "three values" and the two `event` wordings as
+    they stand; (b) name the three enum values, qualify `aggregate` by its fixed scope, and use one
+    wording for `event`.
+- **Decision:**
+  - **10a:** option (b). `approval_rejected` is recorded here with its authority basis. It is not a new
+    architecture decision: §1's closed enum already had to express *why* a parked run failed, and
+    ADR-008's approval states include `rejected`/`invalidated`. It completes the r10 THEMIS M-2
+    requirement that a rejected approval have a named exit.
+  - **10b:** option (b). The `owner`-scoped class keeps one predicate at every entry point. A
+    `workflows:manage` holder acting on another owner's `owner`-scoped run receives `403
+    forbidden_ownership` in-squadron and `404` across squadrons, matching §11's existing sentence that
+    no role widens the scope predicate. Option (a) is rejected because it would let an administrator
+    act on content it cannot read, contradicting ADR-006 §4 and the `AGENTS.md` scope invariant. Option
+    (c) is rejected because an unspecified entry point is exactly what the r12 THEMIS LOW found.
+  - **10c:** option (b). The obligation is "before ADR-007 §1's series `scope`/`team_id` fields are
+    implemented, this derivation must be changed here to read them". Option (a) gates nothing.
+  - **10d:** option (b). The enum has three values (`task`, `aggregate`, `owner`), and `aggregate` is
+    qualified by its fixed scope; `event` is "outside the first-release enum" in both places.
+- **Evidence examined:** the r12 THEMIS report (`REJECT`, SHA `1c6650d...`, posted on PR #226), the r13
+  THEMIS report (`APPROVE_WITH_NOTES`, SHA `4c2fbe8...`), the ADR at both heads, `AI-DECISIONS.md`
+  `D-045`-`D-049`, ADR-006 §4/§8, ADR-008 (approval states and §7 binding), and the `AGENTS.md`
+  authorization invariants.
+- **Rationale:** every finding is a consistency or traceability defect in the ADR's own text, not a
+  design flaw. Fixing them in one revision removes the last self-contradiction in the state-machine
+  contract and closes the decision-record gap the r12 review identified.
+- **Conditions, limits, and follow-up:** this decision authorizes no merge and does not accept ADR-010.
+  Acceptance remains owner-reserved on issue #12. The cancel predicate is stated for the `owner`-scoped
+  class only; no other class gains a new denial path.
+- **Authority classification:** within delegated authority — interpreting accepted ADRs (ADR-005 §2,
+  ADR-006 §4/§8, ADR-008) and correcting the ADR's own text. It creates no new architecture.
+- **ATHENA next action:** push r14 on PR #226 and obtain fresh independent APOLLO and THEMIS review of
+  the new head before any merge decision.

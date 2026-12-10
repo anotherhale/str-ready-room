@@ -9,7 +9,14 @@
   ADR-009 (Jev provider and context), ADR-011 (notification channels and audit retention — pending),
   ADR-013 (decision intelligence)
 - **Reconciled against:** `main` at `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f`
-- **Revision:** r13 (2026-12-10 UTC) - closes the r12 APOLLO gap **G1**: the `## Validation` narrative
+- **Revision:** r14 (2026-12-10 UTC) - applies ZEUS adjudication `D-050` and the r12/r13 THEMIS findings:
+  `approval_rejected` is now in the §3 terminal `error_code` enumeration and the suspension arithmetic
+  names all four `waiting_approval` exits (r12 MEDIUM / r13 F1); the §2.1 cross-ADR sentence becomes a
+  checkable obligation (r12 LOW); §11 names cancellation as an owner-scoped entry point with the same
+  `403`/`404` split and stops naming ADR-006 §8 for the `owner`-scoped case (r12 LOWs); the artifact
+  enum cardinality, the approval-sweep finding label, and the `trigger` wording are corrected (r12/r13
+  NITs). No code, schema, route, or migration change.
+- **Revision (previous):** r13 (2026-12-10 UTC) - closes the r12 APOLLO gap **G1**: the `## Validation` narrative
   still said "each of the three `waiting_approval` exits", contradicting the four-exit statement in
   the same section and the §3 table and §8 sweep. It now says four and names approval
   rejection/invalidation in §8. No normative text changed from r12; no code, schema, route, or
@@ -86,7 +93,7 @@ mutable head plus append-only history, so a later revision can never reinterpret
 | `owner_id` | text, not null | "whose record" (ADR-005): the accountable human whose run this is — the manual creator, or, for a scheduled run, the recorded accountable operator. Satisfies the AGENTS.md `owner_id` invariant (`ZEUS-2026-12-10-04`) |
 | `workflow_type` | text, not null | catalog key (§2) |
 | `workflow_version` | integer, not null | catalog version at creation |
-| `trigger` | text, not null | `manual` \| `scheduled` (`event` is deferred, §12) |
+| `trigger` | text, not null | `manual` \| `scheduled` (`event` is outside the first-release enum, §12) |
 | `status` | text, not null | §3 |
 | `current_step_key` | text, null | set while `running` |
 | `attempt_count` | integer, not null, default 0 | retries of the current step; reset to 0 when the run advances to the next step |
@@ -165,7 +172,8 @@ through ADR-008 (§4, moment 2).
 | `duty_turnover_package` | `team_id`, `local_date` | turnover draft (proposal) | `proposes_writes` | `team` | `team` aggregate | no |
 | `readiness_attention_scan` | `local_date` | attention items with source facts | `read_only` | `squadron` | `squadron` aggregate | no |
 
-**`artifact` is a closed, code-owned enum with three values** (`ZEUS-2026-12-10-06`,
+**`artifact` is a closed, code-owned enum with three values — `task`, `aggregate`, and `owner`, where
+`aggregate` is one value qualified by its fixed scope (`squadron` or `team`)** (`ZEUS-2026-12-10-06`,
 `ZEUS-2026-12-10-07a`, §11):
 `task`-bound — the artifact is about exactly one task, recorded as `primary_task_id`, and is read
 under that task's own ADR-006 §8 policy; `squadron`/`team` **aggregate** — the artifact is
@@ -225,8 +233,10 @@ whose latest occurrence is `personal` or `shared` is rejected rather than promot
 aggregate. **When ADR-007 §1 lands, the derivation reads the series' own `scope`/`team_id`**, not
 the latest occurrence: a series narrowing "keeps existing occurrences as they were", so the latest
 occurrence's scope can differ from the series' current scope, and the series' value is the one the
-run must be scoped to. ADR-010's implementation must not land before that reconciliation is recorded
-here, so the two ADRs cannot disagree at run time (r10 THEMIS M-1). Every reference must
+run must be scoped to. **Obligation (r10 THEMIS M-1):** before ADR-007 §1's series `scope`/`team_id`
+fields are implemented, this derivation must be changed here to read them; until then it reads the
+latest occurrence. That is the checkable condition, and it keeps the two ADRs from disagreeing at run
+time. Every reference must
 resolve inside the installation's single squadron; the resolved value is a **read predicate**,
 never an authority grant. Holding `workflows:manage` is what authorizes creation; the resolved
 team only narrows what the artifact may contain and who may read it (§11). A reference that does
@@ -306,7 +316,7 @@ Rules:
   fails as `approval_rejected` (r10 THEMIS M-2). A parked run is **never** failed by
   `deadline_at`, which is suspended while the run waits on a human (T6). **Suspension is recorded,
   not implied (r7 MEDIUM):** entering `waiting_approval` sets `waiting_since` from the clock port;
-  leaving it (approval, cancel, or expiry) adds `max(0, now - waiting_since)` to `deadline_at` and
+  leaving it (approval, cancel, expiry, or rejection/invalidation) adds `max(0, now - waiting_since)` to `deadline_at` and
   clears `waiting_since` in the same guarded update, so the remaining budget is exactly the
   pre-park budget. The clamp makes a backward clock step extend nothing instead of shortening the
   budget (`ZEUS-2026-12-10-07e`). A run whose `waiting_since` is set is never evaluated against
@@ -318,7 +328,8 @@ Rules:
   consequence of the closed gate, not a dead state. There is no `succeeded → running` and no
   `failed → running` transition; a retry is a new run.
 - A terminal transition always writes `error_code` for a non-success terminal state
-  (`deadline_exceeded`, `approval_expired`, `abandoned`, `step_failed`, `denied`, `cancelled`)
+  (`deadline_exceeded`, `approval_expired`, `approval_rejected`, `abandoned`, `step_failed`,
+  `denied`, `cancelled`)
   together with its bounded `last_error` message, in the same guarded update that sets the status.
   `cancelled` is a non-success terminal state and therefore carries `error_code = cancelled`
   (`ZEUS-2026-12-10-07c`). `error_code` stays null for `succeeded` and for a non-terminal run. The step table keeps its own
@@ -440,6 +451,9 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
 - `POST /api/workflows/runs/{id}/cancel` sets `cancel_requested_at` and, when the run is `queued` or
   parked in `waiting_approval` (neither has a worker), moves it straight to `cancelled` through the
   guarded conditional update of §3. `cancel_requested_at` is never cleared.
+- Cancelling an `owner`-scoped run applies the same personal-scope predicate as reading it (§11):
+  a `workflows:manage` holder that cannot read another owner's run cannot cancel it either — `403
+  forbidden_ownership` in-squadron, `404` across squadrons.
 - A running step is not aborted mid-transaction. The runner checks the flag at every step boundary
   and after every awaited wait; a step that already started completes or fails, then the run becomes
   `cancelled` without executing the next step.
@@ -463,7 +477,7 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
 - The recovery pass touches `running` and aged `queued` runs only. A `waiting_approval` run is never
   abandoned: it is waiting on a human, not on a dead worker, and it must survive any number of
   restarts.
-- **A separate, bounded approval-expiry sweep drives the parked-run expiry exit (M4).** On the same
+- **A separate, bounded approval-expiry sweep drives the parked-run expiry and rejection exits (r6 THEMIS M4).** On the same
   startup-plus-interval schedule as the recovery pass but as a distinct pass, the runner scans
   `waiting_approval` runs whose ADR-008 approval has **expired or is missing** and moves each to
   `failed` with `approval_expired`, and those whose approval ended **`rejected` or `invalidated`** and
@@ -554,7 +568,9 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
 - **Run content follows task visibility, and the filter is SQL-expressible (T3, M3,
   ZEUS-2026-12-10-03, ZEUS-2026-12-10-05).** `input_json` and `output_json` describe tasks — or, for
   the single `owner`-scoped type, the owner's own captured sources — so a read of run content is
-  returned only through the **same ADR-006 §8 visibility policy** as every other task read path.
+  returned only through the **same one-pure-policy, SQL-filtered mechanism** as every other task read
+  path (ADR-006 §8 for task-bound content; the `owner_id = principal` predicate for the `owner`-scoped
+  type).
   Squadron filtering in SQL is necessary but not sufficient: a `read_only` member must not read
   run content describing tasks outside its visibility. The list and detail paths build the
   criteria once from the resolved principal and apply the one pure policy in the SQL `WHERE`; no
@@ -616,6 +632,12 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
       `get_by_id`/`get_by_message_id` reads, which cannot distinguish "another owner's row" from "no
       such row". The squadron-scoped lookup exists for this check only and widens no other read path.
       The existing owner-scoped repository methods stay the default for every other caller.
+    - **Cancellation** (`POST /api/workflows/runs/{id}/cancel`) applies the same personal-scope
+      predicate before it mutates: a `workflows:manage` holder cancelling another owner's `owner`-scoped
+      run gets `403 forbidden_ownership` inside the squadron and `404` across squadrons. Management
+      authority decides *whether* a cancel is allowed; the scope predicate decides *which rows the
+      caller can reach*, so `workflows:manage` never widens visibility and a squadron admin cannot
+      cancel a capture run it cannot read.
 - Repository methods never commit. A run transition and its step row are written in one transaction
   through the existing unit of work (`DatabasePort`).
 - `save` copies every mapped column through the single mapper; no hand-written field list.
@@ -661,7 +683,7 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
   approval and resumes the waiting run. This ADR adds no approve route.
 - Scheduled triggers are **off by default**, matching the decision-intelligence default; enabling one
   is an operator settings change.
-- The first-release `trigger` enum is `manual | scheduled`. `event` is removed: it is also
+- The first-release `trigger` enum is `manual | scheduled`. `event` is outside the first-release enum: it is also
   non-request-initiated, would need the same (blocked) execution principal, and had no producer,
   authority, or idempotency path.
 - Cross-squadron reads return `404` (existence is not confirmed); an in-squadron scope denial returns
@@ -769,6 +791,12 @@ both tables; §4 was checked to bind the gated step's `parameters_hash` as well 
 `run_id`/`step_key`/`input_digest`/agent identity; §11 was checked to join the referenced task's
 ADR-006 §8 policy for task-bound runs; and
 every relative link and `§N` cross-reference in this file resolves at this revision.
+r14 was checked against the r12 and r13 THEMIS findings: the §3 terminal `error_code` enumeration and
+the suspension arithmetic both name `approval_rejected`, so the closed enum in §1, the §3 table, the
+§3 prose, and this section agree; §2.1's cross-ADR sentence states a checkable obligation rather than a
+condition already satisfied; §11 lists cancellation among the owner-scoped entry points and applies
+the same `403`/`404` split there; and `D-050` records the authority for the `approval_rejected` value
+and for the cancel predicate.
 
 The r10 checks (r9 THEMIS M1-M5, L1-L6, and the r9 APOLLO gap): every §8-driven transition now has a
 §3 row (`queued` deadline, `running` abandoned, `waiting_approval` expiry, plus the mid-step
@@ -857,6 +885,10 @@ normative text changed from r12.
   execution-principal limit on the Z-2 block (§10, §12, AC5), owner-scoped idempotent replay (§1, §5),
   and the state-machine, wording, and record corrections (§3, §6, §7, W6, D-047 §07a). D-049
   authorizes no merge; acceptance of ADR-010 remains an owner decision.
+- `AI-DECISIONS.md` §D-050 — ZEUS adjudication `ZEUS-2026-12-10-10`, the r14 revisions this ADR
+  applies: the `approval_rejected` closed-enum value and its terminal transition (§1, §3, §8), the
+  cancel predicate for the `owner`-scoped class (§7, §11), and the cross-ADR obligation wording (§2.1).
+  D-050 authorizes no merge; acceptance of ADR-010 remains an owner decision.
 - `docs/SQUADRON_PLATFORM_EXPANSION.md` §10 (agent identity and delegation), §11 (agentic workflows),
   §13 (audit and activity history)
 - `AGENTS.md` — persistence, time, authorization, and seed/reset invariants

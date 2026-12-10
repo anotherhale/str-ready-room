@@ -5,9 +5,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U79 block (topmost) is current** (on the
-   checkpoint PR opened in run U79); the U78-close block is on `main` (PR #230 merged
-   2026-12-10T14:32:45Z); every
+1. Read this checkpoint completely. The **U80 block (topmost) is current** (on the
+   checkpoint PR #231, run U80); the U79 block is on that same PR (run U79); the U78-close block
+   is on `main` (PR #230 merged 2026-12-10T14:32:45Z); every
    block below it is history. The U77 and U78 blocks are on `main` (PR #229 merged
    2026-12-10T14:17:07Z). The U75 block is on `main` (PR #227 merged
    2026-12-10T13:02:32Z). The U74 block is on `main` (PR #225 merged
@@ -28,10 +28,172 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U79** block's "Exact next safe action". Do not
+4. Continue from the **U80** block's "Exact next safe action". Do not
    restart completed work.
 
-## Current checkpoint (U79 — ADR-010 r4 and independent review)
+## Current checkpoint (U80 — ADR-010 r5 reviewed; gate fails closed)
+
+> **Writer note.** Additive. Records run U80: ADR-010 revised to **r5** on PR #226 and fresh independent
+> APOLLO and THEMIS reviews of the r5 head posted. No code, schema, migration, CI, workflow, gate, or
+> authority changed. PR #226 was **not** merged: THEMIS returned `REJECT` and two owner decisions remain
+> outstanding. This block supersedes the U79 block below, which is now history.
+
+### State (GitHub-derivable, read 2026-12-10T15:20Z UTC)
+
+- **`main`:** `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f` (unchanged this run; still the squash merge of
+  PR #230).
+- **PR #226 (ADR-010):** OPEN, not draft, `CLEAN`/`MERGEABLE`, head
+  `8f81ad69fd39116047a3f667bfaa6ac7400b7801` (r5), branch `athena/adr-010-workflow-persistence`, base
+  `0b0364e`. Diff is exactly two files: `docs/adr/ADR-010-workflow-persistence.md` (added, +589) and
+  `docs/adr/README.md` (+1/−1). Docs-only.
+- **PR #231 (this checkpoint PR):** OPEN, branch `athena/checkpoint-u79`; this block extends it.
+- **Open PRs (10):** #231, #226, #219, #217, #216, #215, #206, #200, #184, #181. None merged this run.
+- **Required checks:** none apply. `.github/workflows/` contains one workflow (`backend-ci.yml`) whose
+  `pull_request.paths` are `backend/**` and itself; `docs/**` matches neither, so a docs-only PR triggers
+  no run. `check-runs` for `8f81ad6` = 0, `status` = 0, `gh run list` for the branch = `[]`. Recorded as
+  a **path-filter exemption**, not an inferred pass (also recorded on PR #226).
+- **Single-writer:** no competing coordinator observed.
+
+### Work performed this run
+
+**Unit U80 — ADR-010 r5 authored, pushed, and independently reviewed.**
+
+r5 changes (PR #226, head `8f81ad6`, rebased directly on current `main`) targeting the r4 THEMIS findings
+and APOLLO gaps:
+
+- **M1:** the §2 catalog `risk` column now follows the §2 enum — every artifact-producing type is
+  `proposes_writes` (6), only `readiness_attention_scan` is `read_only` (1).
+- **M2:** §4 describes two distinct bindings (moment-1 pre-execution action binding; moment-2
+  `run_id` + `proposal_digest` proposal binding); the absolute "no second binding scheme" claim is gone.
+- **M3:** §1 adds `scope_team_id` and `primary_task_id`; §11 states the ADR-006 §8 filter keys live on the
+  row so the list path filters in SQL.
+- **M4:** §7 names the cancel driver and §8 a bounded approval-expiry sweep for `waiting_approval`.
+- **M5:** the governing decision is cited at `AI-DECISIONS.md` §D-044 (not the checkpoint file); the
+  PR #216 `D-044` numbering collision is described accurately.
+- **LOWs:** type-level `approval_required`/`approval_step_key`, `deadline_at` as a suspended total
+  budget, `output_schema`, per-step `max_attempts`, ADR-004 §4/§6 citation, types-route contract, removal
+  of the `event` trigger, §9 sensitive-payload-versus-proposal distinction.
+- **Disclosure:** `Status: Proposed` retained in the ADR header and the README row; §10 execution
+  principal and the §12 scheduler sentence remain marked BLOCKED on owner decision `ZEUS-2026-12-10-02`.
+
+Independent reviews — separate conversations, neither the implementer's, both bound to `8f81ad6`, both
+posted by the reviewers themselves on PR #226 (ATHENA did not author, edit, or paraphrase them):
+
+- **APOLLO — `VERIFIED`**, comment `7590676684` (`2026-12-10T15:14:25Z`). 40-char SHA confirmed by
+  `git rev-parse`; eight executed check groups (SHA/ancestry, rebase + D-044 presence, mechanical
+  re-parse of the 14-edge state machine, catalog-vs-enum, citation accuracy, code claims vs tree,
+  required checks/path filter, residual-risk disclosure); AC1–AC5 each mapped to a section; skipped
+  checks, limits, and residual risks stated. Adapter: `VERIFIED` → **`ACCEPT`**.
+- **THEMIS — `REJECT`**, comment `7590654482` (`2026-12-10T15:13:42Z`). M1 **resolved**, M5 **resolved**,
+  M2 **partially resolved**, M3 **unresolved**, M4 **partially resolved**. One HIGH, three MEDIUM, four
+  LOW. Adapter: `REJECT` → merge blocked.
+
+### Findings carried to r6 (verbatim scope, from THEMIS comment `7590654482`)
+
+- **HIGH — M3, task-centric run content not SQL-filterable and can over-disclose** (§11, §1
+  `primary_task_id`, §2 catalog). `primary_task_id` is a resource reference, not one of ADR-006 §8's
+  keys (owner/assignee/share/team/squadron). For `deadline_follow_up_draft` (fixed scope `squadron`,
+  input `task_id`) `scope_team_id` is null, so nothing caps the run's visibility by the referenced task's
+  own scope: a team- or share-scoped task's draft becomes reachable by every active member.
+  `task_owner_recommendation` sets both columns with no stated precedence. Required fix: state that a
+  task-centric run's read is bounded by the referenced task's full ADR-006 §8 policy via a join/subquery
+  (still SQL, never post-fetch), that the fixed type scope never widens the task's visibility, and which
+  column governs when both are set.
+- **MEDIUM — M2 moment-1 binding needs ADR-008 fields ADR-008 §7 does not define.** Moment 1 requires
+  `step_key` and `input_digest`; moment 2 requires `proposal_digest`. ADR-008 §7 defines
+  `parameters_hash` over the step action's parameters and none of those three. `input_digest` is the run
+  input digest, not the consequential step's parameters. Required fix: list `step_key`, `input_digest`,
+  and `proposal_digest` as required ADR-008 amendments, and bind the step's action parameters.
+- **MEDIUM — tenancy column deviates from the `owner_id` invariant.** `workflow_runs` uses
+  `initiated_by_user_id`; `workflow_run_steps` carries `squadron_id`/`run_id` with no owner column.
+  AGENTS.md requires every squadron-scoped table to carry `squadron_id` **and** keep `owner_id` (only
+  `decision_audit_records` is a documented exception). Required fix: use `owner_id`, or document an
+  explicit justified exception/alias and specify the owner column for step rows.
+- **MEDIUM — M4 a parked run with no (or purged) approval record has no exit.** The §8 sweep fails only
+  runs whose approval *expired*; nothing fails a `waiting_approval` run whose approval was never created
+  or was purged, and entry is not stated to be atomic with approval-request creation. Required fix:
+  require atomicity and treat a missing approval as `approval_expired`.
+- **LOW (4):** `waiting_approval` unreachable in the first release while §3/Validation claim every state
+  is reachable; §12 list wording implies SQL-then-Python; the types route omits `output_schema`;
+  Validation asserts a CI result that does not exist (should state the docs-only path-filter exemption).
+- **APOLLO non-blocking wording notes:** §Validation attributes the valid-approval driver to §7/§8 when
+  it is §4; §4 attributes `run_id` to ADR-008's invalidation conditions; the **PR body still shows the
+  older `9557cd1` / 407-line figures** instead of the current head.
+
+### Merge gate — PR #226 (not satisfied; no merge attempted)
+
+1. In scope, docs-only. **Pass.**
+2. No workflow applies (path filter); exemption recorded on the PR. **Pass.**
+3. APOLLO `VERIFIED` → `ACCEPT`, complete evidence, no gap. **Pass.**
+4. THEMIS `REJECT`. **FAIL.**
+5. No notes to dispose (verdict is `REJECT`). **Not applicable.**
+6. HIGH finding (M3) and three MEDIUM findings unresolved. **FAIL.**
+7. Mergeable, not draft, protections satisfied. **Pass.**
+8. Owner decisions outstanding: ADR-010 acceptance (#12) and Z-2 execution principal. **FAIL.**
+9. Merge method/protections — untouched (no merge attempted). **Pass.**
+
+### Decisions
+
+- **ATHENA coordination decision.** Did not merge #226 (conditions 4, 6, 8 fail). Did not edit r5 after
+  the reviews posted, because any commit would invalidate the reviewed SHA and the APOLLO `VERIFIED`.
+  Recorded every finding for the r6 unit instead.
+- **No ZEUS adjudication this run.** The remaining findings are ADR-text remediation, except two that
+  warrant ZEUS before r6 is authored (below). Not adjudicated here because the reviews landed at the end
+  of the run budget.
+- **Environment event recorded.** The run's workspace directory was reclaimed by the environment during
+  the run (both reviewer conversations independently reported the same). The repository was re-cloned
+  from `origin`; no work was lost because every commit had been pushed before reclamation.
+
+### ZEUS questions to adjudicate before r6 (bounded)
+
+- **Z-3 — tenancy column naming.** May `workflow_runs.initiated_by_user_id` satisfy the AGENTS.md
+  `owner_id` invariant as an alias, or must the column be `owner_id`? What is the owner column for
+  `workflow_run_steps`? Options: (a) rename to `owner_id` and add `owner_id` to step rows; (b) keep the
+  name and record an explicit justified exception; (c) rename with a view/alias. Tradeoff: fidelity to a
+  durable invariant versus a clearer domain name.
+- **Z-4 — task-centric run visibility cap.** Confirm the required rule: a task-centric run's read is the
+  intersection of the type's fixed scope and the referenced task's ADR-006 §8 policy, evaluated by a SQL
+  join, and state which of `scope_team_id` / `primary_task_id` governs when both are set. Options: (a)
+  join to `tasks` and apply the task policy; (b) forbid a task-centric type whose fixed scope is wider
+  than the task's scope; (c) split the catalog so `squadron`-scope types cannot take a `task_id` input.
+
+### Blockers, risks, and owner decisions
+
+- **PR #226 blocked on gate conditions 4, 6, 8.** Requires an r6 revision resolving the HIGH, the three
+  MEDIUMs, and the four LOWs, plus APOLLO's three wording notes (including correcting the PR body
+  figures), then fresh APOLLO + THEMIS on the new head.
+- **Two owner decisions still open on #12:** (i) accept ADR-010 or redirect the work; (ii) Z-2 —
+  authorize a bounded `system` principal kind in ADR-004 (O-1) or restrict ADR-010 to request-scoped
+  execution (O-2/O-3). No merge of #226 is possible without (i), regardless of review verdicts.
+- **D-044 numbering collision** with unmerged PR #216 remains latent; the ADR now discloses it. Any new
+  ZEUS record must use the next free ID and be checked against #216's branch-local `D-044`.
+- Other open PRs unchanged: #219, #217 await independent review; #215, #206 blocked; #216, #200, #184,
+  #181 conflicting.
+
+### Exact next safe action
+
+1. Request **ZEUS adjudication** on Z-3 and Z-4 above; persist the decision as the next free
+   `AI-DECISIONS.md` record (check it against PR #216's branch-local `D-044` first).
+2. Dispatch **HEPHAESTUS** for the **r6** revision of ADR-010 on PR #226: resolve the THEMIS HIGH, the
+   three MEDIUMs, and the four LOWs; apply Z-3/Z-4; apply APOLLO's three wording notes; correct the PR
+   body to the new head. Keep §10/§12 blocked on Z-2 and `Status: Proposed`.
+3. Push r6 and obtain **fresh** independent APOLLO and THEMIS on the new head (`8f81ad6` verdicts do not
+   carry over).
+4. Merge #226 only when all nine conditions pass — which still requires the owner to answer Z-2 and
+   accept the ADR.
+5. Keep both owner escalations open on issue #12.
+
+### Workspace assumptions for the next run
+
+- The run workspace may be reclaimed mid-run; push every commit as soon as it is validated. Recovery is
+  `git clone` from `origin`; nothing depends on the local working tree surviving.
+- Reviewer conversations for this run: APOLLO `0964bb76-1145-4c91-81f4-86c38ff3815a`, THEMIS
+  `e818f578-d34e-48cb-805f-e848d5bbb43a`, on agent server `http://127.0.0.1:18000`.
+- Reviewers run as separate conversations in separate clones and post their own PR comments; never
+  write, edit, or paraphrase their reports.
+- `gh` authenticated for `anotherhale/str-ready-room`.
+
+## U79 — ADR-010 r4 and independent review (history)
 
 > **Writer note.** Additive. Records run U79: ADR-010 revised to r4 on PR #226 applying ZEUS D-044
 > and the U78-close THEMIS carry-forward actions; the docs-only path-filter exemption recorded; fresh

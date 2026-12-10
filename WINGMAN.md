@@ -9,7 +9,7 @@ Start here, then read in this order:
 1. [`docs/WINGMAN/STATE.md`](docs/WINGMAN/STATE.md) — current status, blockers, READY queue.
 2. [`docs/WINGMAN/CHECKPOINT.json`](docs/WINGMAN/CHECKPOINT.json) — machine-readable state.
 3. [`docs/WINGMAN/README.md`](docs/WINGMAN/README.md) — selection and execution protocol.
-4. [`docs/WINGMAN/EXECUTION_LOG.md`](docs/WINGMAN/EXECUTION_LOG.md) — append-only session history.
+4. [`docs/WINGMAN/EXECUTION_LOG.md`](docs/WINGMAN/EXECUTION_LOG.md) — generated index of the per-run logs in `docs/WINGMAN/logs/`; the per-run logs are the record and historical sessions are preserved below the archive marker.
 5. [`docs/WINGMAN/DECISIONS.md`](docs/WINGMAN/DECISIONS.md) — coordination decisions and ADR index.
 6. [`docs/WINGMAN/ARCHITECTURE_MAP.md`](docs/WINGMAN/ARCHITECTURE_MAP.md) — architecture as implemented.
 7. [`docs/WINGMAN/AGENT_REGISTRY.md`](docs/WINGMAN/AGENT_REGISTRY.md) — delegable roles.

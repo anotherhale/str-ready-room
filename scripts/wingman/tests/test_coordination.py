@@ -628,6 +628,31 @@ def test_archive_marker_mentioned_inline_never_truncates_history(tmp_path) -> No
     assert render_execution_log_index(logs, rendered) == rendered
 
 
+def test_legacy_archive_marker_line_never_truncates_history(tmp_path) -> None:
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    # A one-time migration passes the raw pre-index log. If it happens to contain
+    # a whole line equal to the marker, that line is history, not a boundary.
+    history = (
+        "# WINGMAN Execution Log\n"
+        "\n"
+        "## Session 1\n"
+        "\n"
+        "before the marker\n"
+        "\n"
+        f"{EXECUTION_LOG_ARCHIVE_MARKER}\n"
+        "\n"
+        "after the marker\n"
+    )
+
+    rendered = render_execution_log_index(logs, history)
+
+    assert "## Session 1" in rendered
+    assert "before the marker" in rendered
+    assert "after the marker" in rendered
+    assert render_execution_log_index(logs, rendered) == rendered
+
+
 def test_write_run_log_is_create_only(tmp_path) -> None:
     logs = tmp_path / "logs"
 

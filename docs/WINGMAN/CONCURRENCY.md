@@ -231,6 +231,17 @@ exclusively and raises `FileExistsError` rather than overwriting another run's l
 `python3 -m wingman.coordination index` and keeps the pre-index history verbatim below
 its archive marker. Regenerating it is idempotent; do not hand-edit it.
 
+`index` needs `GITHUB_TOKEN` (it reads the registry to render the snapshot) and accepts
+an optional `WINGMAN_RUN_ID` to label it. One invocation rewrites **two** files:
+`EXECUTION_LOG.md` and `RUNS.md`. Only `EXECUTION_LOG.md` is byte-stable across
+regenerations; `RUNS.md` carries a wall-clock header, so a second `index` can change it.
+To prove the execution-log index is idempotent, regenerate and diff `EXECUTION_LOG.md`
+alone.
+
+`write_run_log` is create-only. If a write is interrupted, the partial
+`logs/<RUN_ID>.md` remains and that run id is taken; recover by inspecting the file and
+continuing under a fresh run id — never overwrite or delete another run's log.
+
 A local workspace file is never authoritative for run ownership.
 
 ## 8. Residual risks (open work)

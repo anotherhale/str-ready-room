@@ -16,7 +16,7 @@ record rather than deleting it.
 | [ADR-007](ADR-007-shared-recurrence.md) | Shared recurrence, duty-position routing, occurrence exceptions | Accepted 2026-11-24 ([#9](https://github.com/anotherhale/str-ready-room/issues/9)) |
 | ADR-008 | Agent identity, delegation, and approval binding | Pending ([#10](https://github.com/anotherhale/str-ready-room/issues/10)) |
 | [ADR-009](ADR-009-jev-provider-context.md) | Jev AI provider, context assembly, and failure strategy | Accepted 2026-11-24 ([#11](https://github.com/anotherhale/str-ready-room/issues/11)) |
-| ADR-010 | Workflow persistence, retries, cancellation, and idempotency | Pending ([#12](https://github.com/anotherhale/str-ready-room/issues/12)) |
+| [ADR-010](ADR-010-workflow-persistence.md) | Workflow persistence, retries, cancellation, and idempotency | Proposed — awaiting owner acceptance ([#12](https://github.com/anotherhale/str-ready-room/issues/12)) |
 | ADR-011 | Notification channels/preferences and audit retention | Pending ([#13](https://github.com/anotherhale/str-ready-room/issues/13)) |
 | [ADR-013](ADR-013-decision-intelligence.md) | Decision intelligence as a separate, advisory capability | Accepted 2026-12-07; Phases 1-3 implemented, TypeSafe JEV adapter blocked |
 

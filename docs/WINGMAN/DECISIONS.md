@@ -233,3 +233,57 @@ independently.
 `athena/adr-008-agent-identity` and dispatches fresh APOLLO and THEMIS reviews at
 the new SHA. PR #217 stays `Proposed` and unmerged pending owner acceptance.
 
+
+### C-012 — ADR-008 revision 3: per-grant scope ceiling, allow-list ceiling, delegator-approval bar, grant at squadron scope
+
+**Context.** PR #217 at `a943df84f1f7b4dd0fdca6536a9e4d417d19ac70`. Fresh
+independent reviews: APOLLO returned `VERIFIED_WITH_GAPS` (five gaps, G1-G5) and
+THEMIS returned `REJECT` (one blocking B1, three major M1-M3, seven minor m1-m7),
+while confirming that all eight findings from the `1afa5e6` round were resolved in
+intent. This is the third remediation cycle on ADR-008.
+
+**Decision (ZEUS, `ZEUS-2026-12-10-U66-02`): `DECIDED`, within delegated
+authority.** Revision 3 must state:
+
+1. **B1 upheld - per-grant scope ceiling.** Every capability in
+   `delegation.capabilities` is bounded by that permission's ADR-004 section 4
+   scope ceiling, at grant time and at decision time. A delegation whose `scope`
+   is wider than any listed capability's ceiling is rejected at grant; the
+   decision-time reach check adds the capability ceiling as a term. A falsifiable
+   test is required: an officer holding `tasks:create` with a `team` ceiling
+   cannot issue a `squadron`-scoped delegation.
+2. **M1 upheld - allow-list, not complement.** The ceiling is the union of
+   ADR-004 section 6's three delegable classes. A permission that no accepted ADR
+   classifies is not delegable. The implementing ticket adds an exhaustiveness
+   test over the `Permission` enum that fails when a permission is unclassified.
+3. **M2 upheld - no delegator self-approval.** Where approval is required, the
+   human who issued the delegation may not approve a proposal produced under it.
+   Non-consequential actions need no approval, so the bar costs nothing there.
+   `proposed_by` and `decided_by` stay separately recorded, and the section cites
+   ADR-004 section 6 as the reconciled rule.
+4. **M3 upheld - grant at squadron scope.** `delegations:grant` is exercised at
+   its ADR-004 ceiling (`sq-only`); `delegation.scope` is a narrowing field on
+   the record, never a grant-time scope requirement.
+5. **Minor findings adopted as written.** m1: `delegations:read` is delegable.
+   m2: scenario 13 is audit history, and spec section 11 is deferred to ADR-010.
+   m3: audit summaries are field-level minimized per ADR-013's envelope rules.
+   m4: the row holds current state; history is a separate append-only transition
+   table. m5: `purpose`, `action_type`, and the `resource_bounds` count cap are
+   enumerated by the capability catalog (#80/P5-07), and the ADR says so. m6: a
+   C-series ordering note. m7: date and read count. APOLLO's G1-G5 are adopted
+   too, including P5-08 = #81 (P5-07/#80 is its dependency).
+6. **Remediation bound.** One further bounded revision is authorized because
+   every remaining item is fully specified and no open design question remains.
+   If the resulting SHA draws another `REJECT` without a new technical question,
+   ATHENA escalates to the owner instead of iterating.
+
+**Not decided here (owner-reserved).** ADR-008 acceptance: the document stays
+`Proposed`, and whether landing a `Proposed` ADR constitutes acceptance is the
+owner's call. The issue #10 acceptance-criteria amendment for P5-03/P5-08 is also
+the owner's (C-011).
+
+**Consequence.** ATHENA applies revision 3 as append-only commits on
+`athena/adr-008-agent-identity` and dispatches fresh APOLLO and THEMIS reviews at
+the new SHA. PR #217 stays unmerged. C-009 and C-010 live on PR #216's branch;
+C-011 and this entry assume that PR lands first. If #217 merges first, the
+missing entries are added by the next checkpoint PR without renumbering.

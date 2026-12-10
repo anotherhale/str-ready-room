@@ -39,8 +39,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 - **`main`:** `757ea2ba644fc10dbfa40facd82f706941b9c426` — squash merge of PR #223
   (U72 checkpoint), merged 2026-12-10T08:43:58Z.
-- **Open PRs (8):** #219, #217, #216 (CONFLICTING), #215, #206, #200
-  (CONFLICTING), #184 (CONFLICTING), #181 (CONFLICTING).
+- **Open PRs (8, excluding this one):** #219, #217, #216 (CONFLICTING), #215,
+  #206, #200 (CONFLICTING), #184 (CONFLICTING), #181 (CONFLICTING).
 - **Check-runs on `757ea2b`:** `total_count: 0`; combined status `pending`,
   `total_count: 0`. The change is `docs/ATHENA-CHECKPOINT.md` only, and
   `.github/workflows/backend-ci.yml` is path-filtered to `backend/**` and itself,
@@ -56,23 +56,25 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ### Single-writer check (this run is the sole writer)
 
-No competing ATHENA writer was found: the previous slots' runs were `finished`
-before this run started, and the last three slots (08:00, 08:30, 09:00)
-completed without a stand-down.
+No competing ATHENA writer was found, and this run proceeded as sole writer. The
+observation set behind that determination — which agent-server runs were seen and
+what status they reported — is run-local and is recorded on issue **#182**
+(comment `7580847860`), not in this block.
 
 **Deliberately not recorded here:** agent-server conversation ids, run start
 times, run statuses, and the automation inventory are *run-local facts*. They are
 not derivable from this repository, so they cannot be independently verified by
 APOLLO or THEMIS and must not be asserted as durable record. They are recorded on
 issue **#182** instead (reconciliation comment `7580847860`, which carries the
-automation inventory and the `timeout` finding). This block asserts only what a
-reviewer can reproduce from GitHub.
+automation inventory and the `timeout` finding). Apart from this run's own
+decisions and actions, recorded below, this block asserts only what a reviewer
+can reproduce from GitHub.
 
 ### Post-merge health of `main` (commands actually run)
 
 Run in `backend/` on `757ea2b` with the local virtualenv:
 
-- `python -m pytest` → **513 passed** in 10.50s.
+- `python -m pytest` → **513 passed**.
 - `python -m ruff check app tests` → **All checks passed!**
 - `python -m mypy` → **Success: no issues found in 170 source files**.
 
@@ -92,13 +94,24 @@ No post-merge regression on `main`.
 3. **This checkpoint block.**
 4. **Review cycle for this block.** Its first revision (`6d7de84`) drew
    APOLLO `VERIFIED_WITH_GAPS` (comment `7581032621`) and THEMIS
-   `APPROVE_WITH_NOTES` (comment `7581080405`), both bound to that SHA. This
-   revision answers them: it removes the run-local facts APOLLO could not
-   reproduce and defers them to #182, completes the unblocked-issue enumeration
-   (the three open ADR decision issues #10/#12/#13 were missing), and stops
-   calling enforcement wiring "the single blocking gap" on #219. Under the
-   verdict adapter `VERIFIED_WITH_GAPS` is not acceptance, so neither verdict was
-   treated as a gate pass and nothing was merged on `6d7de84`.
+   `APPROVE_WITH_NOTES` (comment `7581080405`), both bound to that SHA. Revision
+   two (`cab98cac`) answered them: it removed the attributed conversation
+   identifiers, completed the unblocked-issue enumeration (the three open ADR
+   decision issues #10/#12/#13 were missing), and stopped calling enforcement
+   wiring "the single blocking gap" on #219. It drew APOLLO `VERIFIED_WITH_GAPS`
+   (comment `7581342317`) and THEMIS `APPROVE_WITH_NOTES` (comment `7581384821`)
+   at that SHA, both finding the same defect: the single-writer paragraph still
+   stated run statuses and slot times as durable fact while the next paragraph
+   deferred exactly that class of fact to #182. Revision three removes them,
+   drops the run-local test timing, and marks the open-PR count as excluding this
+   PR. Under the verdict adapter `VERIFIED_WITH_GAPS` is not acceptance, so no
+   verdict so far was treated as a gate pass and nothing was merged on
+   `6d7de84` or `cab98cac`.
+5. **Issue #182 durable-record correction.** THEMIS noted that the #182 comment
+   this block cites still called enforcement wiring "the single blocking gap",
+   contradicting the corrected #219 framing here. Comment `7580847860` now ends
+   with a correction naming all five recorded gaps. The original text is left in
+   place so the thread's history stays readable.
 
 No branch other than `athena/checkpoint-u73`, no PR other than this one, and no
 change to any product code, workflow, gate, or automation setting.

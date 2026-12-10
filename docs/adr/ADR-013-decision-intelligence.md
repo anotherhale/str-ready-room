@@ -160,18 +160,26 @@ The adapter:
   question — never the raw context;
 - honours `DecisionRequest.timeout_seconds` and maps a timeout, transport error,
   or non-200 to `PROVIDER_ERROR`, and a malformed or off-contract reply to
-  `MALFORMED_OUTPUT`;
+  `MALFORMED_OUTPUT` (a reply that fails domain validation, such as duplicate
+  probability labels, is malformed, not a transport error);
+- does not follow redirects, so a 30x becomes `PROVIDER_ERROR` instead of
+  replaying the bearer key to another host or over plaintext;
 - maps the native `choice` and `score` answers (and their probability
   distributions) onto the vendor-neutral `Decision`, keeping labels and rubrics
   application-owned;
 - never exposes the credential in `repr`, a message, or a log line.
 
-Selecting a live provider without a credential is a startup configuration error
-(the adapter fails closed; there is no silent fallback to the offline provider).
-Decisioning remains **off by default**; the adapter is inert unless
-`READY_ROOM_DECISION_PROVIDER` selects it and a key is present. The earlier
-"blocked, not assumed" position is superseded by this implementation; the
-requirement it protected — never invent an unverified endpoint — still holds.
+Selecting a live provider requires **both** a credential and an explicit
+`https` endpoint. A missing key, a missing or non-https endpoint, or a key set
+while the provider is not live is a startup configuration error (the adapter
+fails closed; there is no silent fallback to the offline provider). There is no
+vendor default endpoint: a key is never sent to a host the operator did not
+choose. Secret-bearing settings are typed `SecretStr` and the cross-field check
+runs in `build_decision_provider` as a message-only error, so no secret can
+reach a startup traceback. Decisioning remains **off by default**; the adapter
+is inert unless `READY_ROOM_DECISION_PROVIDER` selects it. The earlier "blocked,
+not assumed" position is superseded by this implementation; the requirement it
+protected — never invent an unverified endpoint — still holds.
 
 ### 9. Durable decision audit (Issue #166)
 

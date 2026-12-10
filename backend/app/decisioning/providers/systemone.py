@@ -1,14 +1,15 @@
 """Live TypeSafe / System One (JEV) decision provider.
 
-This is the only module allowed to name the vendor (see
-``tests/architecture/test_decisioning_boundaries.py``).  It speaks the verified
-System One wire contract and maps the reply onto the vendor-neutral
+The vendor name stays in configuration (``config.py``) and this adapter; it must
+never appear in ``domain/`` or ``application/`` (see
+``tests/architecture/test_decisioning_boundaries.py``).  This module speaks the
+verified System One wire contract and maps the reply onto the vendor-neutral
 ``Decision`` contract.  It carries no authority: it receives an approved
 ``DecisionRequest`` and returns an advisory ``Decision`` or an abstention.
 
 Wire contract (verified against the live endpoint)::
 
-    POST <endpoint>
+    POST <endpoint>            # explicit https endpoint, no vendor default
     Authorization: Bearer <api-key>
     Content-Type: application/json
 
@@ -43,8 +44,11 @@ Design notes:
   and the probability distribution are all mapped onto ``Decision`` rather than
   discarded.
 * The credential never appears in ``repr``, an exception, or a log line.
-* A transport failure or non-200 is ``PROVIDER_ERROR``; the adapter never raises
-  for a business condition.
+* Redirects are never followed: a 30x is a ``PROVIDER_ERROR``, so the bearer key
+  cannot be replayed to a second host or downgraded to plaintext.
+* A transport failure or non-200 is ``PROVIDER_ERROR``; a well-formed reply that
+  fails the domain contract (for example duplicate probability labels) is
+  ``MALFORMED_OUTPUT``.  The adapter never raises for a business condition.
 """
 from __future__ import annotations
 
@@ -61,10 +65,10 @@ from ...domain.decisioning.decision import (
     DecisionOutcome,
     DecisionRequest,
 )
+from ...domain.shared.errors import ValidationError
 
 PROVIDER_NAME = "systemone"
 PROVIDER_VERSION = "1.0"
-DEFAULT_ENDPOINT = "https://opencode.ai/inference/systemone/v1/systemone"
 DEFAULT_MODEL = "jev-1.13-free"
 
 QUESTION_ID = "decision"
@@ -112,6 +116,23 @@ class HttpTransport(Protocol):
     ) -> tuple[int, bytes]: ...
 
 
+class _RejectRedirects(urllib.request.HTTPRedirectHandler):
+    """Refuse every 30x so the bearer key is never replayed elsewhere."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: object,
+        code: int,
+        msg: str,
+        headers: object,
+        newurl: str,
+    ) -> None:
+        # Returning ``None`` makes urllib raise the original HTTPError instead of
+        # issuing a second request (which would copy ``Authorization``).
+        return None
+
+
 class UrllibTransport:
     """Stdlib HTTPS transport: no extra runtime dependency, certs verified."""
 
@@ -119,8 +140,9 @@ class UrllibTransport:
         self, url: str, headers: Mapping[str, str], body: bytes, timeout: float
     ) -> tuple[int, bytes]:
         request = urllib.request.Request(url, data=body, headers=dict(headers), method="POST")
+        opener = urllib.request.build_opener(_RejectRedirects)
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with opener.open(request, timeout=timeout) as response:
                 return int(response.status), response.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as exc:
             try:
@@ -138,7 +160,7 @@ class SystemOneDecisionProvider:
     def __init__(
         self,
         *,
-        endpoint: str = DEFAULT_ENDPOINT,
+        endpoint: str,
         api_key: str,
         model: str = DEFAULT_MODEL,
         transport: HttpTransport | None = None,
@@ -203,6 +225,10 @@ class SystemOneDecisionProvider:
         except _Refused:
             return Decision.abstain(request.kind, AbstentionReason.PROVIDER_REFUSED)
         except _Malformed:
+            return Decision.abstain(request.kind, AbstentionReason.MALFORMED_OUTPUT)
+        except ValidationError:
+            # A well-formed reply that breaks the domain contract (e.g. duplicate
+            # probability labels) is a malformed answer, not a transport failure.
             return Decision.abstain(request.kind, AbstentionReason.MALFORMED_OUTPUT)
         except Exception:  # noqa: BLE001 - an unexpected parse failure fails closed
             return Decision.abstain(request.kind, AbstentionReason.PROVIDER_ERROR)
@@ -371,7 +397,6 @@ def _score_probabilities(
 
 
 __all__ = [
-    "DEFAULT_ENDPOINT",
     "DEFAULT_MODEL",
     "HttpTransport",
     "MAX_RESPONSE_BYTES",

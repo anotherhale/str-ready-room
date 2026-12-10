@@ -16,8 +16,10 @@ real bytes the adapter produced, not a mock of the code under test.
 from __future__ import annotations
 
 import json
+import threading
 from collections.abc import Mapping
 from dataclasses import replace
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 
 import pytest
@@ -26,6 +28,7 @@ from app.decisioning.providers.systemone import (
     MAX_RESPONSE_BYTES,
     QUESTION_ID,
     SystemOneDecisionProvider,
+    UrllibTransport,
 )
 from app.domain.decisioning.context import ContextEnvelope, DataClassification
 from app.domain.decisioning.decision import (
@@ -35,7 +38,7 @@ from app.domain.decisioning.decision import (
     DecisionRequest,
 )
 
-_ENDPOINT = "https://opencode.test/inference/systemone/v1/systemone"
+_ENDPOINT = "https://systemone.example.test/v1/systemone"
 _KEY = "sk-test-0123456789abcdef-secret"
 
 
@@ -296,3 +299,124 @@ def test_non_https_endpoint_is_rejected(endpoint: str) -> None:
 def test_missing_api_key_is_rejected() -> None:
     with pytest.raises(ValueError):
         SystemOneDecisionProvider(endpoint=_ENDPOINT, api_key="", transport=RecordingTransport())
+
+
+def test_missing_endpoint_is_rejected() -> None:
+    with pytest.raises(ValueError):
+        SystemOneDecisionProvider(endpoint="", api_key=_KEY, transport=RecordingTransport())
+
+
+def test_duplicate_probability_labels_are_malformed_not_a_provider_error() -> None:
+    # "1" and "01" both parse to rubric index 1, so the decoded distribution has
+    # a duplicate label.  That is an off-contract reply (MALFORMED_OUTPUT), not a
+    # transport failure.
+    decision = _provider(
+        RecordingTransport(
+            payload=_answer(
+                {
+                    "type": "score",
+                    "score": 1.0,
+                    "confidence": 0.5,
+                    "probabilities": {"1": 0.5, "01": 0.5},
+                }
+            )
+        )
+    ).decide(_request(DecisionKind.RISK_SCORE, candidates=()))
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.MALFORMED_OUTPUT
+
+
+def test_redirect_status_is_a_provider_error() -> None:
+    decision = _provider(
+        RecordingTransport(status=302, payload=b"")
+    ).decide(_request())
+
+    assert decision.outcome is DecisionOutcome.ABSTAINED
+    assert decision.reason is AbstentionReason.PROVIDER_ERROR
+
+
+# -- the real stdlib transport -------------------------------------------
+
+
+class _Handler(BaseHTTPRequestHandler):
+    def do_POST(self) -> None:
+        if self.path == "/redirect":
+            self.send_response(302)
+            self.send_header(
+                "Location", f"http://127.0.0.1:{self.server.server_port}/landed"  # type: ignore[attr-defined]
+            )
+            self.end_headers()
+            return
+        if self.path == "/landed":
+            self.server.hits.append(self.path)  # type: ignore[attr-defined]
+            self._write(200, b"{}")
+            return
+        if self.path == "/error":
+            self._write(503, b"nope")
+            return
+        if self.path == "/large":
+            self._write(200, b"x" * (MAX_RESPONSE_BYTES + 10))
+            return
+        self._write(404, b"")
+
+    def _write(self, status: int, body: bytes) -> None:
+        self.send_response(status)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args: object) -> None:  # keep test output quiet
+        pass
+
+
+class _LoopbackServer(HTTPServer):
+    hits: list[str]
+
+
+@pytest.fixture
+def loopback() -> Any:
+    try:
+        server = _LoopbackServer(("127.0.0.1", 0), _Handler)
+    except OSError as exc:  # a sandbox without sockets cannot run this probe
+        pytest.skip(f"loopback sockets unavailable: {exc}")
+    server.hits = []
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}", server.hits
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_urllib_transport_does_not_follow_a_redirect(loopback: Any) -> None:
+    base_url, hits = loopback
+    transport = UrllibTransport()
+
+    status, _body = transport.post(
+        f"{base_url}/redirect",
+        {"Authorization": f"Bearer {_KEY}"},
+        b"{}",
+        timeout=5.0,
+    )
+
+    assert status == 302
+    assert hits == [], "the bearer-carrying request was replayed to the redirect target"
+
+
+def test_urllib_transport_returns_an_http_error_status_and_body(loopback: Any) -> None:
+    base_url, _hits = loopback
+
+    status, body = UrllibTransport().post(f"{base_url}/error", {}, b"{}", timeout=5.0)
+
+    assert status == 503
+    assert body == b"nope"
+
+
+def test_urllib_transport_caps_the_response_body(loopback: Any) -> None:
+    base_url, _hits = loopback
+
+    _status, body = UrllibTransport().post(f"{base_url}/large", {}, b"{}", timeout=5.0)
+
+    assert len(body) == MAX_RESPONSE_BYTES + 1

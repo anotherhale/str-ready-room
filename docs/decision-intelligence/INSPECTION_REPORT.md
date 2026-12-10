@@ -89,8 +89,9 @@ deferred.
   `FakeDecisionProvider` (stable lexical choice, midpoint score, low default
   confidence so a real threshold abstains).
 - `backend/app/decisioning/providers/registry.py` — `build_decision_provider`;
-  `typesafe`/`systemone` names fail closed with an explicit "protocol unverified"
-  configuration error; unknown names are configuration errors.
+  `typesafe`/`systemone` names select the live System One adapter and fail closed
+  at startup unless both an API key and an explicit https endpoint are configured;
+  unknown names are configuration errors.
 - `backend/app/config.py` — `decision_enabled` (default `False`),
   `decision_provider` (default `fake`), `decision_min_confidence`,
   `decision_thresholds` (JSON map, per kind), `decision_policy_version`.
@@ -133,15 +134,15 @@ deferred.
 | SQLAlchemy confined to the persistence adapter. | No persistence in decisioning. Provenance is returned in the response, not written by the provider. |
 | A digest of sensitive content is still a fingerprint. | Above-ceiling fields are **absent from the canonical form**, so they cannot influence the hash or the approved state; their names are recorded as withheld. |
 | Provider confidence may be uncalibrated. | Thresholds are application-owned, per kind, configurable, versioned, and recorded. Defaults are provisional. |
-| TypeSafe JEV is not an OpenAI-compatible chat API. | No adapter is implemented. The registry rejects `typesafe`/`systemone` with an explicit "protocol unverified" error; the status is documented as blocked. |
+| TypeSafe JEV is not an OpenAI-compatible chat API. | An adapter is implemented at `backend/app/decisioning/providers/systemone.py`. The registry selects it only when an API key and an explicit https endpoint are configured; there is no vendor default endpoint and redirects are not followed. |
 | PR #164 is open on `ai-dev`. | Work continues on a dependent branch cut from `ai-dev`; PR #164 is not rewritten. |
 
 ## 5. Work deliberately deferred
 
-1. **TypeSafe JEV adapter** — blocked on an authoritative service contract and
-   credentials. Bluestaq's own `docs/JEV_MCP_INTEGRATION.md` records its live
-   vendor endpoint as blocked; that is evidence of the pattern, not a READY ROOM
-   contract.
+1. ~~**TypeSafe JEV adapter**~~ — implemented 2026-12-09 at
+   `backend/app/decisioning/providers/systemone.py` after the live HTTPS `POST`
+   contract was verified. It is optional and off by default, and requires an
+   operator-supplied https endpoint plus a credential.
 2. **HTTP/MCP decision transports** — no real provider is configured; the fake
    is sufficient for Phase 1 and keeps the demo offline.
 3. **Rename of `JevProvider`** — deferred to avoid churn in open PR #164.
@@ -187,9 +188,10 @@ untouched):
 - PR #164 (`ai-dev`) was reconciled with `main`, its mypy/ruff failures were
   fixed, and its CI is green. PR #165 remains the dependent decision-intelligence
   change and does not rewrite #164.
-- TypeSafe JEV remains **blocked**: no authoritative contract was available, so
-  no adapter was written. `typesafe`/`typesafe_jev`/`systemone` remain explicit
-  configuration errors.
+- TypeSafe JEV is **implemented** as an optional, off-by-default adapter at
+  `backend/app/decisioning/providers/systemone.py`. `typesafe`/`typesafe_jev`/
+  `systemone` select it only with both a credential and an explicit https
+  endpoint; a missing key or endpoint is a startup configuration error.
 
 ## 8. Audit addendum
 
@@ -223,9 +225,8 @@ commit. Findings and follow-up changes:
 - **Durable audit remains deferred.** Provenance is returned on each decision but
   is not persisted; [Issue #166](https://github.com/anotherhale/str-ready-room/issues/166)
   owns the append-only audit store and its retention/query rules.
-- **Deferred, unchanged:** additional use cases, frontend surfacing, and the
-  TypeSafe JEV adapter. TypeSafe remains **blocked** on an authoritative, tested
-  service contract.
+- **Deferred, unchanged:** additional use cases and frontend surfacing. The
+  TypeSafe JEV adapter is implemented (optional, off by default).
 
 ## 9. Independent review
 
@@ -249,4 +250,5 @@ asserts `200` plus a safe fallback. The same pass also:
 The reviewer found **no blocking security or authority-boundary issue**. The
 remaining #164 limitation is that ASK GOOSE task context is owner-scoped rather
 than all ADR-006 visibility scopes; it under-discloses and is documented in
-`AGENTS.md`. TypeSafe JEV remains blocked.
+`AGENTS.md`. The TypeSafe JEV adapter is implemented as an optional, off-by-default
+adapter (Phase 4).

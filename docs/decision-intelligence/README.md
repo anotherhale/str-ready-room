@@ -38,9 +38,9 @@ separately and is unaffected.
 | Variable | Default | Meaning |
 |---|---|---|
 | `READY_ROOM_DECISION_ENABLED` | `false` | Master switch. Off means every request abstains with `DISABLED`. |
-| `READY_ROOM_DECISION_PROVIDER` | `fake` | `fake` (deterministic), `none`/`off`/empty (disabled). `typesafe`/`typesafe_jev`/`typesafe-jev`/`systemone`/`system_one` select the live System One adapter and require a key. Unknown names are a configuration error. |
+| `READY_ROOM_DECISION_PROVIDER` | `fake` | `fake` (deterministic), `none`/`off`/empty (disabled). `typesafe`/`typesafe_jev`/`typesafe-jev`/`systemone`/`system_one` select the live System One adapter and require both a key and an explicit https endpoint. Unknown names are a configuration error. |
 | `READY_ROOM_DECISION_SYSTEMONE_API_KEY` | _(unset)_ | Bearer key for the live System One adapter. Selecting a live provider without it is a startup error. Also accepted as `DECISIONING_SYSTEMONE_API_KEY`. |
-| `READY_ROOM_DECISION_SYSTEMONE_ENDPOINT` | `https://opencode.ai/inference/systemone/v1/systemone` | Live endpoint; must be `https://`. Also accepted as `DECISIONING_SYSTEMONE_ENDPOINT`. |
+| `READY_ROOM_DECISION_SYSTEMONE_ENDPOINT` | _(required for a live provider)_ | Explicit `https://` endpoint. There is no vendor default; selecting a live provider without one is a startup error, so a key is never sent to a host the operator did not choose. Also accepted as `DECISIONING_SYSTEMONE_ENDPOINT`. |
 | `READY_ROOM_DECISION_SYSTEMONE_MODEL` | `jev-1.13-free` | Model name sent in the request body. Also accepted as `DECISIONING_SYSTEMONE_MODEL`. |
 | `READY_ROOM_DECISION_POLICY_VERSION` | `1.0` | Recorded on every decision. Bump when thresholds or acceptance rules change. |
 | `READY_ROOM_DECISION_MIN_CONFIDENCE` | `0.5` | Default acceptance threshold. A provider result below it abstains with `LOW_CONFIDENCE`. |
@@ -136,11 +136,14 @@ Adapters may be invoked from a worker thread and must be thread-safe.
   release.
 - TypeSafe / System One (JEV) is implemented as an optional adapter at
   `backend/app/decisioning/providers/systemone.py`, selected by
-  `READY_ROOM_DECISION_PROVIDER=typesafe|systemone` with a key present. It is
-  off by default and fails closed (startup error) if selected without a
-  credential. The wire contract (HTTPS `POST` → `{"answers": {...}}` with
-  `choice`/`score` shapes) was verified against the live service before the
-  adapter was written; do not invent an OpenAI-compatible endpoint for it.
+  `READY_ROOM_DECISION_PROVIDER=typesafe|systemone` with both a key and an
+  explicit https endpoint present. It is off by default and fails closed
+  (startup error) if selected without either. There is no vendor default
+  endpoint, and redirects are not followed, so the bearer key is never sent to a
+  host the operator did not choose. The wire contract (HTTPS `POST` →
+  `{"answers": {...}}` with `choice`/`score` shapes) was verified against the
+  live service before the adapter was written; do not invent an
+  OpenAI-compatible endpoint for it.
 
 ## Tests
 

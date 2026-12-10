@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import AliasChoices, Field, model_validator
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 #: Curated shortlist of IANA zones offered in the Settings selector.  Validation
@@ -43,7 +43,17 @@ LIVE_DECISION_PROVIDERS = frozenset(
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="READY_ROOM_", env_file=None, extra="ignore")
+    # ``hide_input_in_errors`` keeps field values out of ``str(exc)``; the
+    # cross-field decision-provider check lives in the provider registry so a
+    # configuration error is a message-only ``ValueError`` rather than a pydantic
+    # error that embeds the whole merged settings input (which would print the
+    # API key and the CalDAV/IMAP passwords).
+    model_config = SettingsConfigDict(
+        env_prefix="READY_ROOM_",
+        env_file=None,
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
 
     # --- runtime -----------------------------------------------------
     environment: str = "demo"
@@ -81,12 +91,16 @@ class Settings(BaseSettings):
     decision_thresholds: dict[str, float] = Field(default_factory=dict)
 
     # --- live TypeSafe / System One (JEV) decision provider ----------------
-    # Selected with ``decision_provider=typesafe`` (or ``systemone``).  The API
-    # key is required when selected and is never logged.  The un-prefixed
-    # ``DECISIONING_SYSTEMONE_*`` aliases are accepted so the reference
-    # deployment's environment maps across without renaming secrets.
+    # Selected with ``decision_provider=typesafe`` (or ``systemone``).  Both the
+    # API key and an explicit https endpoint are required when selected; there is
+    # no vendor default endpoint, so a key is never sent to a host the operator
+    # did not choose.  The cross-field check runs in ``build_decision_provider``
+    # (a message-only startup error) so no secret can reach a pydantic error
+    # surface.  The un-prefixed ``DECISIONING_SYSTEMONE_*`` aliases are accepted
+    # so the reference deployment's environment maps across without renaming
+    # secrets.
     decision_systemone_endpoint: str = Field(
-        default="https://opencode.ai/inference/systemone/v1/systemone",
+        default="",
         validation_alias=AliasChoices(
             "decision_systemone_endpoint",
             "READY_ROOM_DECISION_SYSTEMONE_ENDPOINT",
@@ -101,7 +115,7 @@ class Settings(BaseSettings):
             "DECISIONING_SYSTEMONE_MODEL",
         ),
     )
-    decision_systemone_api_key: str | None = Field(
+    decision_systemone_api_key: SecretStr | None = Field(
         default=None,
         repr=False,
         validation_alias=AliasChoices(
@@ -111,26 +125,6 @@ class Settings(BaseSettings):
         ),
     )
 
-    @model_validator(mode="after")
-    def _validate_decision_provider(self) -> Settings:
-        name = (self.decision_provider or "").strip().lower()
-        key = (self.decision_systemone_api_key or "").strip()
-        if name in LIVE_DECISION_PROVIDERS:
-            if not key:
-                raise ValueError(
-                    "decision_provider selects the TypeSafe/System One service but "
-                    "READY_ROOM_DECISION_SYSTEMONE_API_KEY is not set"
-                )
-            endpoint = (self.decision_systemone_endpoint or "").strip()
-            if not endpoint.lower().startswith("https://"):
-                raise ValueError("decision_systemone_endpoint must be an https URL")
-        elif key:
-            raise ValueError(
-                "a System One API key is configured but decision_provider is not "
-                "typesafe/systemone; set READY_ROOM_DECISION_PROVIDER=typesafe or unset the key"
-            )
-        return self
-
     # --- calendar integration (enabled by default; opt out with "none") ---
     # The demo stack ships Radicale and GreenMail, so both integrations are on
     # by default. Set READY_ROOM_CALENDAR_PROVIDER=none to switch one off; the
@@ -138,7 +132,7 @@ class Settings(BaseSettings):
     calendar_provider: str = "caldav"
     caldav_url: str = "http://radicale:5232"
     caldav_username: str = "maverick"
-    caldav_password: str = "readyroom"
+    caldav_password: SecretStr = SecretStr("readyroom")
     caldav_calendar: str = "detachment"
     calendar_sync_on_startup: bool = True
 
@@ -149,7 +143,7 @@ class Settings(BaseSettings):
     # The mailbox is addressed by its *full* address; GreenMail creates a
     # different mailbox for the bare local part (see DECISIONS D-027).
     imap_username: str = "maverick@detachment.demo"
-    imap_password: str = "readyroom"
+    imap_password: SecretStr = SecretStr("readyroom")
     imap_mailbox: str = "INBOX"
     email_seed_on_startup: bool = True
     # SMTP is used only by the seeder/demo script, never by the request path.

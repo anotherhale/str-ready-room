@@ -30,7 +30,7 @@ def build_mailbox_provider(settings: Settings) -> MailboxProvider | None:
             host=settings.imap_host,
             port=settings.imap_port,
             username=settings.imap_username,
-            password=settings.imap_password,
+            password=settings.imap_password.get_secret_value(),
             mailbox=settings.imap_mailbox,
         )
     raise ValueError(

@@ -276,12 +276,18 @@ here. Keep this file current when a durable invariant or boundary changes.
 - **TypeSafe / System One (JEV) is an optional, off-by-default adapter, not an
   assumed dependency.** The adapter lives in
   `decisioning/providers/systemone.py` and is selected only by
-  `READY_ROOM_DECISION_PROVIDER=typesafe|systemone` with a credential present;
-  selecting a live provider without a key is a startup configuration error (no
-  silent fallback). Its wire contract (HTTPS `POST` → `{"answers": {...}}` with
-  `choice`/`score` shapes) was verified against the live service before the
-  adapter was written — do not invent an OpenAI-compatible endpoint for it, and
-  do not let a vendor token reach `domain/` or `application/`.
+  `READY_ROOM_DECISION_PROVIDER=typesafe|systemone`. It requires **both** a
+  credential and an explicit `https` endpoint; selecting a live provider without
+  either is a startup configuration error (no silent fallback, and no vendor
+  default endpoint — a key is never sent to a host the operator did not choose).
+  Its wire contract (HTTPS `POST` → `{"answers": {...}}` with `choice`/`score`
+  shapes) was verified against the live service before the adapter was written;
+  do not invent an OpenAI-compatible endpoint for it, and do not let a vendor
+  token reach `domain/` or `application/`. The adapter does not follow redirects,
+  so a 30x cannot replay the bearer key to another host. Secret-bearing settings
+  (`decision_systemone_api_key`, `caldav_password`, `imap_password`) are
+  `SecretStr`, and the cross-field check runs in the provider registry as a
+  message-only error so no secret can appear in a startup traceback.
 
 ## Seed and reset
 

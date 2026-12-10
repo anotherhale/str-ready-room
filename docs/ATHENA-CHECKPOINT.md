@@ -23,32 +23,36 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 4. Continue from the **U63** block's "Exact next safe action". Do not restart
    completed work.
 
-## Current checkpoint (U63 — 2026-12-10T02:05Z)
+## Current checkpoint (U63 — 2026-12-10T02:00Z)
 
 > **Writer note.** Additive. Records the U63 run: independent review round 1 of PR
 > #215, which returned APOLLO `NOT_VERIFIED` and THEMIS `REJECT` on the same
 > blocking defect, the fail-closed gate outcome, ZEUS decision D-044, and the
-> remediation dispatched to HEPHAESTUS. Documentation only; no code, CI, workflow,
+> remediation dispatched to HEPHAESTUS. The same run then recorded the remediation
+> commit `922a057f` (CI green), dispatched fresh APOLLO/THEMIS reviews for it, and
+> recorded #216's path-filter exemption. Documentation only; no code, CI, workflow,
 > gate, or authority change. This block supersedes U62; the U62 header retains its
 > original "Current checkpoint" label as landed history and is not rewritten.
 
 ### State
 
-- **Timestamp:** 2026-12-10T02:05Z (observed). **`main`:**
+- **Timestamp:** 2026-12-10T02:00Z (observed; this block was extended by the same run after round 2 dispatched). **`main`:**
   `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e` (merge commit of PR #213; unchanged by
   this run).
 - **Open PRs (live):** #215 (`athena/issue-214-systemone-decision-provider`, head
-  `985dcf5638234415ed5ddeb0b3397940f675804f`, MERGEABLE/CLEAN, not draft, **in
-  flight — this run's unit**), #216 (`athena/checkpoint-u62`, head
-  `3eb9eb07aa256c0f163593f6b27ccbbeee00aff4`, MERGEABLE/CLEAN, not draft, carries the
-  U62 **and** U63 blocks), #206 (frozen pending owner-decision issue #208), #200
+  `922a057f2ffc9ce653b53b428bb3c2f723047fd6` — the remediation commit,
+  MERGEABLE/CLEAN, not draft, **in flight — this run's unit**), #216
+  (`athena/checkpoint-u62`, head `9891e95cb68d02265ec7e9870563a6c2a7bbdd90`,
+  MERGEABLE/CLEAN, not draft, carries the U62 **and** U63 blocks), #206 (frozen
+  pending owner-decision issue #208), #200
   (U50, CONFLICTING, owner-escalated through #201 — do not touch), #184 (#173,
   owner-gated A/B/C/D), #181 (`athena/checkpoint-u30`, CONFLICTING, owner-escalated).
 - **PR #216 review status:** its only APOLLO/THEMIS reports are bound to
   `9a899f423d4f34b50dcfb27df2778f0f05eb301f` (THEMIS `REJECT`, two blocking
-  accuracy findings; APOLLO `VERIFIED_WITH_GAPS`). Head moved to `3eb9eb0` after
-  those reports, so **no verdict is bound to the current head** and #216 must not
-  merge until fresh APOLLO + THEMIS reports exist for `3eb9eb0` or a later head.
+  accuracy findings; APOLLO `VERIFIED_WITH_GAPS`). Head moved to `3eb9eb0` and then
+  to `9891e95` after those reports, so **no verdict is bound to the current head**
+  and #216 must not merge until fresh APOLLO + THEMIS reports exist for `9891e95`
+  or a later head.
 - **Issue #214** (ADR-013 Phase 4 live adapter) is OPEN and is PR #215's parent. Its
   body (authored by the repository owner) explicitly authorizes the ADR-013 §8
   amendment and the `AGENTS.md` TypeSafe-status update in scope — so PR #215's
@@ -79,6 +83,33 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   default endpoint; no redirect following; `MALFORMED_OUTPUT` mapping for decode-time
   validation; doc corrections).
 
+### Round 2 — remediation landed, reviews dispatched (same run)
+
+- **HEPHAESTUS pushed `922a057f2ffc9ce653b53b428bb3c2f723047fd6`** on the same
+  branch (parent `985dcf5`). It moves the live-provider cross-field check out of a
+  pydantic `model_validator` into `build_decision_provider` so a configuration error
+  is a message-only `ValueError` (a model-level error embeds the merged settings
+  input — API key and CalDAV/IMAP passwords — in `exc.errors()`); types
+  `decision_systemone_api_key`, `caldav_password`, and `imap_password` as
+  `SecretStr` with `hide_input_in_errors=True` as defence in depth; removes the
+  invented third-party default endpoint (explicit `https` required); disables
+  redirect following in `UrllibTransport`; maps decode-time domain
+  `ValidationError` to `MALFORMED_OUTPUT`; corrects the adapter docstring and stale
+  "blocked" text; and adds regression tests for each config-error secret path,
+  redirect refusal, malformed duplicate labels, transport failure/size cap, and
+  domain bounds.
+- **Required CI for `922a057f`:** "Backend tests and quality" = **pass** (1m1s),
+  run `48452741653`, job `148832844024`. PR is MERGEABLE/CLEAN, not draft.
+- **Fresh independent reviews dispatched for `922a057f`** (separate sessions, not
+  the implementer's; prompts require the full 40-character SHA and a PR comment):
+  - APOLLO round 2 — conversation `652adf7b-3476-4108-ace9-dca2d20f2538`
+  - THEMIS round 2 — conversation `8cc6cfce-3a8f-4edc-9b7b-23489a9cf71e`
+  No verdict exists yet; the gate stays closed until both report on `922a057f`.
+- **PR #216 path-filter exemption recorded** on the PR (comment `7572283532`):
+  `backend-ci.yml` filters on `backend/**` and its own path, so a three-file docs
+  change legitimately has no CI run. APOLLO + THEMIS are still required for
+  #216's head.
+
 ### Concurrency observation (recorded, not resolved)
 
 More than one ATHENA-titled writer has been active in this window: #214/#215 were
@@ -89,14 +120,18 @@ this checkpoint block. Resolution remains open under #182.
 
 ### Exact next safe action
 
-1. Confirm HEPHAESTUS pushed a new head to #215 and that `pytest` / `ruff` / `mypy`
-   are green; read the new SHA.
-2. Dispatch **fresh, independent** APOLLO verification and THEMIS review of that exact
-   SHA. Prior verdicts are invalid for any new head.
-3. Merge #215 only if all nine gate conditions hold for the new SHA.
-4. Then obtain fresh APOLLO + THEMIS reports for #216's head (U62 + U63 blocks) and
-   merge it under the same gate.
-5. Do not touch #200, #184, #181, or #206 without their owner decisions.
+1. Read the APOLLO round-2 and THEMIS round-2 PR comments on #215. Confirm each
+   names the full SHA `922a057f2ffc9ce653b53b428bb3c2f723047fd6`; a verdict bound to
+   `985dcf5` or any other head does not count.
+2. If APOLLO is `VERIFIED` (→ `ACCEPT`, no gap) and THEMIS is `APPROVE` /
+   `APPROVE_WITH_NOTES` with all conditions resolved, and CI still passes for
+   `922a057f`, merge #215 under the nine-condition gate; then verify the merge
+   commit, the resulting `main` SHA, and post-merge CI. If either review is not
+   acceptance, fail closed and dispatch one more bounded remediation cycle (this
+   would be cycle 2 of 3).
+3. Then obtain fresh APOLLO + THEMIS reports for #216's head and merge it under the
+   same gate (path-filter exemption already recorded in comment `7572283532`).
+4. Do not touch #200, #184, #181, or #206 without their owner decisions.
 
 ## Current checkpoint (U62 — 2026-12-10T01:38Z)
 

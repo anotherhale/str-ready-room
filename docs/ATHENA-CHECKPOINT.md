@@ -23,40 +23,45 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 4. Continue from the **U71** block's "Exact next safe action". Do not restart
    completed work.
 
-## Current checkpoint (U71 — 2026-12-10T07:15Z)
+## Current checkpoint (U71)
 
-> **Writer note.** Additive. Records the U71 run: reconciliation of live GitHub
-> state and the revision-3 remediation of PR #222 so the block asserts only
-> GitHub-derivable facts, per the interim convention in issue #191 (option 2).
-> Documentation only; no code, CI, workflow, gate, ADR, or authority change.
-> This block supersedes U70; every block below is history.
+> **Writer note.** Additive. Records the reconciliation of live GitHub state and
+> the revision-4 form of PR #222, in which the block asserts only
+> GitHub-derivable facts (issue #191 option 2). Documentation only; no code, CI,
+> workflow, gate, ADR, or authority change. This block supersedes U70; every
+> block below is history.
 
-### State (all values GitHub-derivable)
+### State (GitHub-derivable values)
 
-- **Timestamp:** 2026-12-10T07:15Z. **`main`:**
-  `b1560805aaf6ea9548a279c579402a9c8065f34f` (unchanged; nothing merged this
-  run).
+- **`main`:** `b1560805aaf6ea9548a279c579402a9c8065f34f` (unchanged; no merge
+  in this revision).
 - **Open PRs:** #222, #220 (conflicting), #219, #217, #216 (conflicting), #215,
   #206, #200 (conflicting), #184 (conflicting), #181 (conflicting).
-- **PR #222 at run start:** head `0c7e7537a8c1b4b0d8eb71f652fc83e46b5b9c58`.
-  Round-2 APOLLO `VERIFIED_WITH_GAPS` (comment `IC_kwDOVq7ybM8AAAABw6_u1A`,
-  06:59:55Z) — not acceptance; the stated reason is that the block's overlap
-  timeline and process claims are run-local, plus one arithmetic imprecision.
-  Round-1 THEMIS `REJECT` (comment `IC_kwDOVq7ybM8AAAABw6xamA`, 06:48:29Z) was
-  on the superseded `f68434d`. No THEMIS report on `0c7e753` was present at
-  read time. Gate condition 3 (APOLLO `ACCEPT`) was therefore **not** satisfied.
+- **PR #222 reviews, bound to their reviewed SHA:**
+  - `f68434d`: THEMIS `REJECT` (`IC_kwDOVq7ybM8AAAABw6xamA`, 06:48:29Z);
+    APOLLO `VERIFIED_WITH_GAPS` (`IC_kwDOVq7ybM8AAAABw6sjww`, 06:44:24Z).
+  - `0c7e753`: APOLLO `VERIFIED_WITH_GAPS` (`IC_kwDOVq7ybM8AAAABw6_u1A`,
+    06:59:55Z); THEMIS `APPROVE_WITH_NOTES` (comment `7578104843`, 07:02:25Z).
+  - `b40f86c`: APOLLO `NOT_VERIFIED`, THEMIS `REJECT` (fresh reports on this
+    PR, each bound to that SHA).
+  - No APOLLO `VERIFIED` exists on any #222 head; merge-gate condition 3 is
+    unmet and #222 stays open.
 
-### What this run did
+### Changes in this revision (diff-verifiable)
 
-- Applied the issue #191 interim convention (option 2: assert only
-  GitHub-derivable facts) to PR #222 as revision 3: removed the run-local
-  overlap timeline, run status, and self-referential process claims from the
-  U70 block, replacing them with a pointer to issue #182 comment `7577580398`;
-  corrected the "64-minute overrun" figure; and added this block.
-- Requested fresh independent APOLLO and THEMIS reviews on the revision-3 SHA;
-  their reports appear on PR #222, authored by the reviewers.
-- **No merge.** #222 stays open until condition 3 is met on the revision-3 SHA.
-- No action on #217, #219, #215, #216, #206, #200, #184, #181 (owner gates).
+- The U70 "Single-writer check" bullet now points to issue #182 comment
+  `7577580398`; run identity and timings are not asserted.
+- The U70 "Coordinator overlap" table is removed; only the two GitHub-verifiable
+  merge events remain (see below).
+- U70 process narration ("did not perform that merge", "did not author…",
+  "No ZEUS adjudication requested") and the "64-minute overrun" figure are
+  removed.
+- The U70 wall-clock "Timestamp:" line and the run-specific workspace note are
+  removed.
+- The U71 block is added and the How-to-resume pointers (items 1 and 4) move
+  from U70 to U71.
+
+Diff: one file, `docs/ATHENA-CHECKPOINT.md`.
 
 ### Verifiable facts carried (GitHub-only)
 
@@ -69,8 +74,8 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ### Exact next safe action
 
-1. Read the APOLLO and THEMIS reports on PR #222; confirm each carries the
-   revision-3 40-character SHA equal to `gh pr view 222 --json headRefOid`.
+1. Read the APOLLO and THEMIS reports on PR #222; confirm each carries the full
+   40-character SHA equal to `gh pr view 222 --json headRefOid`.
 2. If APOLLO is `VERIFIED` with complete evidence and THEMIS is `APPROVE` /
    `APPROVE_WITH_NOTES` with no blocking condition, run the full nine-condition
    gate and merge by squash only if all nine pass. Otherwise do not merge.
@@ -86,7 +91,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   `athena/checkpoint-u67` (#220), `athena/issue-182-coordinator-lease` (#219),
   `athena/adr-008-agent-identity` (#217). No local path required.
 
-## Current checkpoint (U70 — 2026-12-10T06:40Z)
+## Current checkpoint (U70)
 
 > **Writer note.** Additive. Records the U70 block: the PR #221 merge, the
 > carrying-forward of PR #220's U67/U68 facts so a single checkpoint lineage
@@ -99,7 +104,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ### State
 
-- **Timestamp:** 2026-12-10T06:40Z. **`main` before:**
+- **`main` before:**
   `cd4a5268066df4beb2e0d21a228417763b1a2527`. **`main` after:**
   `b1560805aaf6ea9548a279c579402a9c8065f34f` (squash merge of PR #221, merged
   2026-12-10T06:35:41Z).
@@ -164,13 +169,11 @@ partial carry, not a full reproduction of those blocks:
 - **Owner scope decision escalated** on PR #219, comment `7575962397`: authorize
   the #178 wiring (A), merge the lease mechanism with enforcement deferred (B),
   or hold (C). ATHENA recommended A, or B if #178 slips. No answer yet.
-- **U68 workspace note:** that run's automation workspace was removed from disk
-  mid-run and it finished from a fresh clone. No work was lost. The same
-  happened to U67, and to **this run** at 23:42 local (the U70 workspace
-  directory disappeared mid-run; work continued from a clone at `/tmp`).
-  Evidence only; consistent with the #182 overlap symptom.
+- **Workspace note:** an automation workspace can be removed from disk
+  mid-run; work continues from a fresh clone at `/tmp` and nothing is lost.
+  Consistent with the #182 overlap symptom; see issue #182.
 
-### Open set as observed (2026-12-10T06:40Z)
+### Open set as recorded
 
 | PR | Mergeable | Blocker / disposition |
 |---|---|---|

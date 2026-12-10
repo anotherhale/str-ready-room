@@ -9,7 +9,16 @@
   ADR-009 (Jev provider and context), ADR-011 (notification channels and audit retention — pending),
   ADR-013 (decision intelligence)
 - **Reconciled against:** `main` at `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f`
-- **Revision:** r8 (2026-12-10 UTC) — resolves the r7 THEMIS HIGH (`task_capture_classification`
+- **Revision:** r9 (2026-12-10 UTC) - resolves the r8 THEMIS MEDIUMs and LOWs, applying ZEUS
+  adjudication `D-048` (`ZEUS-2026-12-10-08`). **MEDIUMs:** §10 carried a surviving twin of the
+  absolute "nothing in `input_json`" sentence, contradicting the per-type team derivation in §2.1;
+  §10 now separates the fixed scope *kind* (never run input) from the validated team *value*
+  (resolved from an `input_json` resource reference); W7 was stale after r8 `owner` scope and
+  now records it; and an owner-scoped source of another user is `403` `forbidden_ownership` per
+  the accepted ADR-005 §2 / ADR-006 §4 contract (a cross-squadron id stays `404`), matching
+  §11's stated mechanism. **LOWs:** the §1 `scope_team_id` note covers `owner`-scoped runs;
+  D-046 no longer misclassifies Z-3 as owner-reserved; D-046's ID-hygiene claim is corrected.
+  Prior revision: **r8** (2026-12-10 UTC) — resolves the r7 THEMIS HIGH (`task_capture_classification`
   still admitted personal-scope source facts into a squadron-readable aggregate), its three
   MEDIUMs (`scope_team_id` derivation; `cancelled` carrying no `error_code`; task-bound content
   unbounded), its LOWs, and APOLLO's r7 gap (D-046 carried no explicit authority line), applying
@@ -18,9 +27,9 @@
   tasks: a mailbox or calendar source is an `owner_id`-scoped personal resource, so
   `task_capture_classification` is now the single `owner`-scoped type (read by `owner_id`, never by
   `squadron_id` alone) instead of a `squadron` aggregate. **MEDIUMs:** §2.1 states the team value
-  for all three `team`-scope types and removes the absolute "nothing else in `input_json`"
-  sentence; `cancelled` joins the closed `error_code` enum; §11 bounds a task-bound artifact's
-  *content*, not only its readership. **LOWs:** `budget_seconds` is a catalog field, and the parked
+  for all three `team`-scope types and rewords the absolute "nothing else in `input_json`"
+  sentence in §2.1 (the §10 twin survived and is reworded in r9); `cancelled` joins the closed
+  `error_code` enum; §11 bounds a task-bound artifact's *content*, not only its readership. **LOWs:** `budget_seconds` is a catalog field, and the parked
   interval is clamped at zero. §10's execution-principal text and §12's scheduler sentence remain
   **blocked** on the owner decision ZEUS-2026-12-10-02 (Z-2), unchanged. Prior revisions: r7 resolved the r6 THEMIS HIGH and MEDIUMs and APOLLO G-1 (D-046); r6 resolved the r5
   HIGH (M3) and MEDIUMs (M2, tenancy, M4) and APOLLO's notes (D-045); r5 resolved the r4 THEMIS
@@ -72,7 +81,7 @@ mutable head plus append-only history, so a later revision can never reinterpret
 |---|---|---|
 | `id` | text PK | opaque id (`IdGenerator`) |
 | `squadron_id` | text, not null | tenant key; every index leads with it |
-| `scope_team_id` | text, null | for a `team` artifact, the team its fixed `team` scope resolved to at creation, from the validated `team_id` **resource reference** in `input_json` (never an authority grant); indexed `(squadron_id, scope_team_id)`; `null` for a `squadron` artifact (§2.1, §11) |
+| `scope_team_id` | text, null | for a `team`-scope type, the team its fixed `team` scope resolved to at creation, from the validated `team_id` **resource reference** in `input_json` (never an authority grant); indexed `(squadron_id, scope_team_id)`; `null` for a `squadron`- or `owner`-scoped artifact (§2.1, §11) |
 | `primary_task_id` | text, null | the single task a task-centric type is about; indexed `(squadron_id, primary_task_id)`. It is a **resource reference**, not an ADR-006 §8 filter key: the referenced task's own visibility policy is joined into the run-content filter in SQL (§11, `ZEUS-2026-12-10-05`) |
 | `owner_id` | text, not null | "whose record" (ADR-005): the accountable human whose run this is — the manual creator, or, for a scheduled run, the recorded accountable operator. Satisfies the AGENTS.md `owner_id` invariant (`ZEUS-2026-12-10-04`) |
 | `workflow_type` | text, not null | catalog key (§2) |
@@ -220,7 +229,9 @@ not resolve, or whose scope is not `team`, is a `422`, not an empty artifact. `s
 **The single `owner`-scoped type (`ZEUS-2026-12-10-07a`).** `task_capture_classification` reads a
 mailbox or calendar source, and `email_sources` and `calendar_events` are `owner_id`-scoped
 personal resources. Its `source_id` must therefore name a source whose `owner_id` is the run's own
-`owner_id`; a source owned by another user is a `404`, never a `403` that confirms existence. The
+`owner_id`; a source owned by another user in the same squadron is a personal-scope denial and
+returns `403` `forbidden_ownership` (ADR-005 §2, ADR-006 §4), while a source id in another
+squadron returns `404` and never confirms existence — the same mechanism §11 states. The
 run's content is readable only by that owner (§11), so no aggregate is formed and no other member
 can read the derived fields. `scope_team_id` is `null` and `primary_task_id` is `null`.
 
@@ -496,10 +507,12 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
   initiating user's permission").
 - **Fixed per-type scope — decided (ZEUS-2026-12-10-01).** Whatever execution principal the owner
   authorizes under Z-2, its read boundary is built once from the installation's single squadron
-  (ADR-003) plus the catalog type's fixed `scope` constant (§2.1), and from nothing in the run's
-  `input_json`. `scope` is not run input. The scope is a data-access boundary, not an authority
-  grant: it can only narrow what the fixed read-only capability may read. No first-release type is
-  `personal`.
+  (ADR-003), the catalog type's fixed `scope` constant, and — for a `team`-scope type — the team
+  value derived from the validated `input_json` **resource reference** (§2.1). The scope *kind*
+  is never run input and no run field can widen it; only the team *value* is resolved from a
+  reference, and it can only narrow the read. The scope is a data-access boundary, not an
+  authority grant: it can only narrow what the fixed read-only capability may read. No
+  first-release type reads personal-scope *task* data.
 - **This decision does not create the principal.** Z-1 fixes the scope rule; it does not resolve
   whether a `system` principal class exists at all. The construction site of the `ScopeCriteria`
   cannot be finalised until Z-2 is answered, because it is the principal (Z-2) that owns it. This is
@@ -676,7 +689,7 @@ depends on wall-clock timing that a test cannot inject through the clock port.
 | W4 | Should a scheduled trigger require an explicit per-type enable? | Yes; off by default |
 | W5 | Where does run history retention live? | ADR-011 |
 | W6 | Does the run record need a human-visible "what changed" summary? | Yes, derived from step rows at read time; never stored twice |
-| W7 | Should a workflow read personal-scope data? | Not in the first release; every type's fixed scope is `team`/`squadron` (§2.1), and personal scope would require an ADR-008 delegation. The execution principal itself is blocked on Z-2 |
+| W7 | Should a workflow read personal-scope data? | Personal-scope *task* data: not in the first release, and it would require an ADR-008 delegation. A type's fixed scope is `team`, `squadron`, or `owner` (§2.1); the single `owner`-scoped type reads only the owner's own mailbox/calendar resources and never another user's. The execution principal itself is blocked on Z-2 |
 | W8 | How is ADR-010's stricter initiator ≠ approver rule reconciled with ADR-008 §7? | Before either ADR is accepted; ADR-010 keeps the stricter rule and does not silently override ADR-008 (§4) |
 
 ## Validation

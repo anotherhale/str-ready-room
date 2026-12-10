@@ -1159,7 +1159,8 @@ appended as decisions are made. Each entry is tagged with its category:
   applies existing accepted invariants (ADR-004, ADR-005, ADR-006 §8, ADR-007, `AGENTS.md`); it
   changes no accepted ADR, no governance rule, and no security policy. It authorizes no merge, no
   deployment, and no destructive action, and it does not replace APOLLO verification or THEMIS
-  review. Owner-reserved decisions (ADR-010 acceptance, Z-2, Z-3) are untouched.
+  review. Owner-reserved decisions (ADR-010 acceptance, Z-2) are untouched; Z-3 was decided
+  within delegated authority in `D-045`.
 - **Context:** ADR-010 (workflow persistence) is at r6 on **PR #226**, head
   `127be92a`, `Status: Proposed`. Fresh independent review of that head returned
   THEMIS `REJECT` with one HIGH and two MEDIUMs, and APOLLO `VERIFIED_WITH_GAPS`
@@ -1270,9 +1271,9 @@ appended as decisions are made. Each entry is tagged with its category:
 - §10's execution principal and §12's scheduler sentence remain blocked on the
   owner decision `ZEUS-2026-12-10-02` (Z-2, issue #12); this decision does not
   touch them.
-- **ID hygiene:** `D-046` is the next free identifier on `main` after `D-045`.
-  Unmerged PR #216 carries its own branch-local `D-044`; if it merges, the
-  identifier must be reconciled then. This record uses decision ID
+- **ID hygiene:** `D-046` follows `D-045`; both are introduced by PR #226, so the next
+  identifier free on `main` is `D-045`. Unmerged PR #216 carries its own branch-local
+  `D-044`; if it merges, the identifier must be reconciled then. This record uses decision ID
   `ZEUS-2026-12-10-06`, continuing the D-045 namespace.
 - **ATHENA next action:** revise ADR-010 to r7 on PR #226 applying
   ZEUS-2026-12-10-06a–d and the review LOWs, keep §10/§12 blocked on Z-2, then
@@ -1378,3 +1379,83 @@ appended as decisions are made. Each entry is tagged with its category:
 - **ATHENA next action:** revise ADR-010 to r8 on PR #226 applying ZEUS-2026-12-10-07a–e, keep
   §10/§12 blocked on Z-2, then obtain fresh APOLLO and THEMIS review of the new head before any merge
   decision.
+
+## D-048 — ZEUS adjudication: ADR-010 §10 team value, W7 owner scope, and the owner-scoped denial code (2026-12-10)
+
+- **Category:** ED (architecture adjudication)
+- **Decision ID:** `ZEUS-2026-12-10-08`
+- **Authority:** within ZEUS's delegated adjudication authority. It interprets and applies accepted
+  invariants (ADR-005 §2 denial codes, ADR-006 §4, ADR-010 §11's own mechanism, the `AGENTS.md`
+  "Denial codes are a stable API contract" rule) and corrects ADR-010's own draft text. It changes no
+  accepted ADR, governance rule, or security policy; it authorizes no merge, deployment, or
+  destructive action; it does not replace APOLLO verification or THEMIS review and cannot alter
+  either verdict. ADR-010 acceptance remains owner-reserved on issue #12.
+- **Context:** ADR-010 at r8 on **PR #226**, head `edbdb6f14909a7c41df085fbe72302282ccdc974`. Fresh
+  independent review of that head returned THEMIS `APPROVE_WITH_NOTES` (three MEDIUMs, four LOWs,
+  stated as "not integration blockers") and APOLLO `VERIFIED` with no unresolved gap. ATHENA framed
+  each finding as a bounded technical question rather than deciding it.
+- **Governing sources examined:** ADR-005 §2 (a same-squadron scope denial returns `403` with the
+  ADR-004 code, `forbidden_ownership` for personal scope); ADR-006 §4 (`forbidden_ownership` for
+  personal-scope denials, `404` for any id in another squadron) and §5 (mailbox/calendar capture is
+  `personal`); ADR-010 §11 (cross-squadron `404`; in-squadron scope denial `403` with its stable
+  code); `AGENTS.md` ("Denial codes are a stable API contract"); `D-045` (Z-3 decided within
+  delegated authority); `D-047` §07a/§07b.
+
+### ZEUS-2026-12-10-08a — the team value comes from an `input_json` reference; the scope kind never does
+
+- **Question:** §10 still said the read boundary is built from the fixed scope "and from nothing in
+  the run's `input_json`", contradicting §2.1's per-type team derivation for all three `team`-scope
+  types.
+- **Decision:** §10 now states the boundary is built from the installation's squadron, the type's
+  fixed `scope` constant, and — for a `team`-scope type — the team *value* derived from the validated
+  `input_json` **resource reference**. The scope *kind* is never run input; only the team value is
+  resolved from a reference, and it can only narrow the read. The r8 revision note and D-047 §07b are
+  corrected to say "reworded in §2.1", not "removed": the §10 twin survived r8.
+- **Rationale:** the two sentences described different things (kind vs value) but read as
+  contradictory. Stating both explicitly keeps the r6 invariant (no run field chooses the scope)
+  without asserting something false about `team`-scope types.
+- **Conditions:** no change to §11's mechanism or to the §10 text blocked on Z-2.
+
+### ZEUS-2026-12-10-08b — W7 records the `owner` scope
+
+- **Question:** W7 still answered that every type's fixed scope is `team`/`squadron`, which r8's
+  `owner`-scoped type made false.
+- **Decision:** W7 now separates personal-scope *task* data (still excluded, still requiring an
+  ADR-008 delegation) from the owner's own personal mailbox/calendar resources (in scope for the
+  single `owner`-scoped type, readable by nobody else).
+- **Rationale:** the open-questions table must not contradict the catalog; the distinction is the
+  same one D-047 §07a drew.
+
+### ZEUS-2026-12-10-08c — another user's owner-scoped source returns `403` `forbidden_ownership`
+
+- **Question:** §2.1 said another owner's source is a `404`; ADR-005 §2 and ADR-006 §4 map a
+  same-squadron personal-scope denial to `403` `forbidden_ownership`, and ADR-010 §11 already states
+  that split.
+- **Decision:** align §2.1 to the accepted contract: a same-squadron source owned by another user is
+  a personal-scope denial and returns `403` `forbidden_ownership`; a source id in another squadron
+  returns `404`. D-047 §07a's parenthetical (`404`, not `403`) is superseded by this decision and
+  left in place as history.
+- **Rationale:** changing a stable denial code refines an accepted ADR (ADR-005 §2), which ZEUS
+  cannot do without owner approval; and ADR-010 §11 already implements the `403`/`404` split, so §2.1
+  was internally inconsistent as well as cross-ADR inconsistent. Aligning costs nothing in
+  disclosure: a `403` is returned only for a row the scoped read actually returned.
+- **Rejected alternative:** record a deliberate `404` refinement for owner-scoped tables — correct in
+  spirit, but it edits an accepted ADR's denial contract and therefore needs the owner, not ZEUS.
+
+### ZEUS-2026-12-10-08d — record-hygiene corrections (LOWs)
+
+- **Decision:** D-046 no longer lists Z-3 as owner-reserved (Z-3 was decided within delegated
+  authority in `D-045`); D-046's ID-hygiene sentence now says D-046 follows D-045, both introduced by
+  PR #226; the §1 `scope_team_id` note covers `owner`-scoped runs and says "`team`-scope type"
+  rather than "`team` artifact".
+- **Rationale:** each is a checkable factual statement, and each misstated it.
+
+### Conditions, limits, and follow-up
+
+- This decision authorizes no merge. ADR-010 acceptance remains owner-reserved; r9 keeps `Status:
+  Proposed`.
+- §10's execution principal and §12's scheduler sentence remain blocked on `ZEUS-2026-12-10-02`
+  (Z-2, issue #12); this decision does not touch them.
+- **ID hygiene:** `D-048` follows `D-047`; all of `D-045`–`D-048` are introduced by PR #226.
+- **ATHENA next action:** push r9 on PR #226, then obtain fresh APOLLO and THEMIS review of the new
+  head before any merge decision.

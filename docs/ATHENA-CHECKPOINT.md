@@ -129,6 +129,51 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   review sessions; if they are gone, re-dispatch rather than trusting a
   transcript.
 
+### U66 outcome (appended 2026-12-10T04:08Z — review round 2)
+
+- **PR #217 head moved to `4ff6d45876e7efa97daac54efaa8ec4b116923c8`** by the
+  C-012 decision record (docs-only). `a943df8` is superseded for review purposes.
+- **APOLLO — `VERIFIED_WITH_GAPS` at `a943df8`** (comment 03:43:31Z). Adapter:
+  not accepted. G1 P5-08 is #81, not #80; G2 the §4 readable ceiling contradicts
+  its own complement definition over `delegations:read`; G3 §9 misattributes the
+  no-principal-identifier property to ADR-005; G4 the Validation parenthetical
+  calls scope→ownership sequential when they are alternatives; G5 §7
+  "destructive verbs". All twelve code claims were reproduced true.
+- **THEMIS — `REJECT` at `a943df8`** (comment 03:44:33Z). B1 blocking (no
+  per-grant scope ceiling, so a team-ceilinged permission can be delegated at
+  squadron scope), M1 fail-open complement ceiling, M2 delegator may approve a
+  proposal made under their own delegation, M3 `delegations:grant` is `sq-only`
+  versus "hold it at the delegation's scope"; m1–m7 minor. All eight `1afa5e6`
+  findings are resolved in intent.
+- **Merge gate: closed** — conditions 3 and 4 unmet. Nothing merged.
+- **ZEUS adjudication `ZEUS-2026-12-10-U66-02` / `C-012`** recorded on PR #217
+  (`4ff6d45`): B1 and M1–M3 upheld as contract-shape decisions; G1–G5 and
+  m1–m7 adopted as specified; one further bounded revision authorized because no
+  open design question remains; a further `REJECT` on a new SHA without a new
+  technical question escalates to the owner.
+- **Correction to the "State" bullet above.** It says the binding
+  interpretations were logged as "C-010 and C-011". The actual entries in
+  `docs/WINGMAN/DECISIONS.md` are **C-011** (`ZEUS-2026-12-10-U66-01`) and
+  **C-012** (`ZEUS-2026-12-10-U66-02`). C-009/C-010 exist only on PR #216's
+  branch (`athena/checkpoint-u62`); the numbering gap is recorded in C-012 and is
+  closed by the next checkpoint PR if #217 merges first.
+  `ZEUS-2026-12-09-U66-01` and `ZEUS-2026-12-10-D01` are the earlier entries
+  cited by C-008 and C-011.
+- **ATHENA comment on PR #217:** `issuecomment-7574326880` — verdicts, gate
+  status, and the three owner-reserved questions.
+
+### Exact next safe action (supersedes the numbered list above)
+
+1. Apply ADR-008 revision 3 per C-012 as append-only commits on
+   `athena/adr-008-agent-identity` (HEPHAESTUS): B1 per-grant ceiling term plus
+   its falsifiable test; M1 allow-list ceiling plus the exhaustiveness-test
+   requirement; M2 delegator self-approval bar; M3 grant at squadron scope;
+   m1–m7; APOLLO G1–G5.
+2. Dispatch fresh APOLLO and THEMIS reviews in new workspaces at the new SHA.
+3. Do not merge PR #217 until condition 8 (owner `Proposed`-vs-`Accepted`) is
+   answered and fresh verdicts are clean.
+
+
 ## Current checkpoint (U65 — 2026-12-10T03:25Z)
 
 > **Writer note.** Additive. Records the U65 run: single-writer reconciliation,

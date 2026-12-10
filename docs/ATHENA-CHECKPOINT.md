@@ -5,8 +5,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U72 block (topmost) is current**; every
-   block below it is history. PR #181 carries a longer U30 narrative and is
+1. Read this checkpoint completely. The **U73 block (topmost) is current**; every
+   block below it is history. The U72 block is on `main` (PR #223 merged
+   2026-12-10T08:43:58Z). PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
    `main` (PR #210 merged 2026-12-10T01:13Z). The U60 block is on `main` (PR #212
@@ -21,8 +22,154 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U72** block's "Exact next safe action". Do not restart
+4. Continue from the **U73** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U73)
+
+> **Writer note.** Additive. Records the 09:00Z run: reconciliation of live GitHub
+> and automation state, a post-merge health check of `main`, the root-cause
+> evidence surfaced for issue #182, and the unchanged gate status of PR #219. No
+> implementation was dispatched because every remaining backlog item is
+> owner-gated; this block records why, so the next run does not re-derive it. No
+> code, CI, workflow, ADR, gate, or authority change. This block supersedes U72;
+> every block below is history.
+
+### State (GitHub-derivable values, read 2026-12-10T09:0xZ)
+
+- **`main`:** `757ea2ba644fc10dbfa40facd82f706941b9c426` — squash merge of PR #223
+  (U72 checkpoint), merged 2026-12-10T08:43:58Z.
+- **Open PRs (8):** #219, #217, #216 (CONFLICTING), #215, #206, #200
+  (CONFLICTING), #184 (CONFLICTING), #181 (CONFLICTING).
+- **Check-runs on `757ea2b`:** `total_count: 0`; combined status `pending`,
+  `total_count: 0`. The change is `docs/ATHENA-CHECKPOINT.md` only, and
+  `.github/workflows/backend-ci.yml` is path-filtered to `backend/**` and itself,
+  so 0 runs is the correct docs-only state, not a missing run.
+- **Branch protection on `main`:** no required status checks, no required
+  reviews, `allow_force_pushes: true`, `allow_deletions: true`,
+  `enforce_admins: false`. Gate condition 7 is therefore satisfied only because
+  nothing is required. This is the hardening list in #178 and is an owner action;
+  ATHENA must not change it.
+- **Repo merge settings:** squash, merge-commit, and rebase all allowed;
+  `delete_branch_on_merge: true`. Squash is the method used by every recent
+  checkpoint merge.
+
+### Single-writer check (this run is the sole writer)
+
+Agent-server conversation search at 09:00Z: the 08:00:40Z run (`c42c5983`) and
+the 08:30:41Z run (`7c838b71`) are both `finished`; the 09:00:42Z run
+(`eea2536d`) is this run. No competing ATHENA writer was found, so this run
+proceeded. The last three slots (08:00, 08:30, 09:00) completed without a
+stand-down.
+
+### Automation inventory — issue #182 requirement 8 is satisfied
+
+Read from the local automation service (`GET /api/automation/v1`):
+
+| Automation | Trigger | State | `timeout` |
+|---|---|---|---|
+| `d08f2cc2` ATHENA Wingman | `*/30 * * * *` America/Denver | **ACTIVE** | **`None`** |
+| `62f80fd6` WINGMAN (legacy) | `*/30 * * * *` America/Denver | INACTIVE | 600 |
+| `7313bb53` OH Cleanup | `*/30 * * * *` America/Denver | ACTIVE | 300 |
+| `6719a6a8` OH Cleanup hourly | `0 * * * *` America/Denver | INACTIVE | 600 |
+| `f869248e` ICS | `*/30 * * * *` America/Denver | ACTIVE | 1800 |
+| `98ed4099` Orynth | `*/30 * * * *` America/Denver | ACTIVE | 600 |
+
+One canonical coordinator exists and no duplicate needs disabling. `d08f2cc2` is
+the only enabled automation with no execution deadline, which is the mechanism
+candidate recorded on #182. ATHENA changed no automation setting.
+
+### Post-merge health of `main` (commands actually run)
+
+Run in `backend/` on `757ea2b` with the local virtualenv:
+
+- `python -m pytest` → **513 passed** in 10.50s.
+- `python -m ruff check app tests` → **All checks passed!**
+- `python -m mypy` → **Success: no issues found in 170 source files**.
+
+No post-merge regression on `main`.
+
+### Work performed this run
+
+1. **Issue #182** — posted a reconciliation and root-cause record with the
+   automation inventory above and one run-control proposal for the owner
+   (comment `7580847860`). It surfaces the `timeout: None` finding as a bounded,
+   reversible mitigation (options: 1800 s, 1500 s, or leave unset) that is
+   independent of the adopted lease design. No automation setting was changed.
+2. **Issue #182 title** — dropped the stale "(3 occurrences)" count; at least
+   seven occurrences are recorded in the thread.
+3. **This checkpoint block.**
+
+No branch other than `athena/checkpoint-u73`, no PR other than this one, and no
+change to any product code, workflow, gate, or automation setting.
+
+### PR #219 (adopted lease design) — unchanged, still gated
+
+- Head `b8682529b1581ec2ecf56f6445e6de267774472c`; `MERGEABLE`/`CLEAN`; not a
+  draft; 5 files (`scripts/athena/**`, `docs/ATHENA/**`), +1341/−0.
+- APOLLO `VERIFIED_WITH_GAPS` at that SHA (comment `7575881093`) — non-acceptance
+  under the verdict adapter.
+- THEMIS `APPROVE_WITH_NOTES` at that SHA (comment `7575883214`); four LOW notes,
+  no blocking condition.
+- The single blocking gap is enforcement wiring: the coordinator does not yet
+  call `acquire()` before shared writes. That changes the coordinator's
+  operational contract, which #178 proposes to reserve to the owner, so ATHENA
+  did not self-authorize it. Owner brief: PR #219 comment `7575962397`.
+- **No commit was made to #219 this run**, so both verdicts remain bound to
+  `b8682529` and were not invalidated. Do not push to that branch without
+  re-dispatching both independent reviews.
+
+### Owner-gated items (no ATHENA action until the owner decides)
+
+- **#182** — two questions now open: the #219 enforcement/merge question
+  (`7575962397`) and the timeout proposal (`7580847860`).
+- **#184** — #173 A/B/C/D decision (comment `7547139847`); CONFLICTING. Do not
+  merge.
+- **#219** — as above. Do not merge without a fresh `VERIFIED`.
+- **#217** — ADR-008 acceptance (`Status: Proposed`). Do not merge.
+- **#216** — owner A/B/C decision (comment `7574823968`); CONFLICTING. Do not
+  close.
+- **#215** — owner-blocked (#214, TypeSafe contract unverified per `AGENTS.md`);
+  CI green at head `793f6e3` but verdicts are bound to an older SHA. Do not
+  dispatch or merge.
+- **#206** — three-cycle remediation cap; owner decision #208.
+- **#200** — owner decision #201 (cycle 4 or supersede).
+- **#181** — U30 narrative; owner-escalated; CONFLICTING.
+- Other pending owner decisions: #191, #211, #208, #201, #178, #214, #113, #121,
+  #123, #124.
+
+### Why no implementation was dispatched
+
+Every open unblocked issue is an owner-decision item (#113, #121, #123, #124,
+#173, #178, #179, #182, #188, #191, #201, #208, #211, #214). The 85 `blocked`
+issues are waiting on dependencies, not on capacity. Dispatching code work would
+mean either duplicating an open PR or building on an unmerged interface, both of
+which the ATHENA contract forbids. The run's productive unit is therefore
+reconciliation, the #182 evidence record, and this checkpoint.
+
+### Exact next safe action
+
+1. If the owner answers #182 on the timeout (comment `7580847860`), apply the
+   chosen `timeout` to `d08f2cc2` only, then record it here.
+2. If the owner answers the #219 enforcement question (`7575962397`), dispatch
+   HEPHAESTUS to wire `acquire()`/`renew()`/`release()` into the coordinator
+   contract, then obtain fresh APOLLO and THEMIS on the resulting SHA and run the
+   full nine-condition gate.
+3. Merge nothing without fresh exact-SHA APOLLO `VERIFIED` and THEMIS
+   `APPROVE`/`APPROVE_WITH_NOTES` evidence bound to the merged head.
+4. Do not restart completed work; U72 and older blocks are history.
+
+### Workspace assumptions
+
+- Recoverable from `origin`: `athena/issue-182-coordinator-lease` (#219),
+  `athena/adr-008-agent-identity` (#217),
+  `athena/issue-214-systemone-decision-provider` (#215),
+  `athena/issue-188-quality-gate-guard-hardening` (#206),
+  `athena/issue-173-decision-audit-chosen-value` (#184),
+  `athena/checkpoint-u62` (#216), `athena/checkpoint-u50` (#200),
+  `athena/checkpoint-u30` (#181). No local path required.
+- Local verification needs only the backend virtualenv; `python -m pytest`,
+  `ruff`, and `mypy` all run offline.
 
 ## Current checkpoint (U72)
 

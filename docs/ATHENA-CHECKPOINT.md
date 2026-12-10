@@ -26,10 +26,112 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U78-close** block's "Exact next safe action". Do not
+4. Continue from the **U80** block's "Exact next safe action". Do not
    restart completed work.
 
-## Current checkpoint (U78 close — merge of PR #229)
+## Current checkpoint (U80 — ADR-010 r6 revision and fresh independent review)
+
+> **Writer note.** Additive. Records the ADR-010 r6 revision pushed to PR #226 and the fresh
+> independent review/verification dispatched against it. No code, schema, migration, CI, workflow,
+> gate, or authority changed. The U78-close block below is now history.
+
+### State (GitHub-derivable, read 2026-12-10T08:4xZ UTC)
+
+- **`main`:** `0b0364e` — squash merge of PR #230 ("U78 close checkpoint").
+- **PR #226 (ADR-010):** OPEN, not draft, `MERGEABLE`, head
+  `127be92935a82de31635c9dbea9dac691ff6326b` (r6). Docs-only. Base `main`.
+- **Branch:** `athena/adr-010-workflow-persistence` at `127be92`.
+
+### Work completed this unit
+
+- Pushed ADR-010 **r6** to `athena/adr-010-workflow-persistence` (`127be92`, force-update from r5
+  `f1d0fe9`). r6 resolves the r5 THEMIS `REJECT` and APOLLO wording notes:
+  - HIGH (M3): task-centric run content capped by the referenced task's own ADR-006 §8 policy,
+    joined in SQL; `primary_task_id` is a resource reference, not a filter key; fixed type scope is
+    a ceiling only; both-column case is the conjunction (`ZEUS-2026-12-10-05`).
+  - MEDIUM (M2): §4 lists `step_key`/`input_digest`/`proposal_digest` as required ADR-008 amendments;
+    the gate binds the gated step's own action parameters.
+  - MEDIUM (tenancy): `owner_id` on `workflow_runs` and `workflow_run_steps`
+    (`ZEUS-2026-12-10-04`).
+  - MEDIUM (M4): `waiting_approval` entry atomic with approval-request creation; missing/purged
+    approval -> `approval_expired`.
+  - LOWs: reachability qualified to the full ADR-008-gated machine; §12 applies both predicates in
+    SQL; types route includes `output_schema`; Validation records the docs-only exemption.
+  - ZEUS record: `AI-DECISIONS.md` D-045.
+- Updated the PR #226 body to the r6 diff (`AI-DECISIONS.md` + `docs/adr/**`) and the r6 change
+  summary (APOLLO note (c)).
+
+### Independent assurance for `127be92` (both posted on PR #226, neither authored by ATHENA)
+
+- **THEMIS — `REJECT`** (comment posted `2026-12-10T15:47:30Z`), bound to
+  `127be92935a82de31635c9dbea9dac691ff6326b`. Findings:
+  - **HIGH:** aggregate run content is not bounded by task/source visibility — the M3 failure mode
+    remains reachable for 3 of 7 types. `readiness_attention_scan`, `task_capture_classification`,
+    and `daily_briefing_preparation` produce task-describing `output_json` with both
+    `scope_team_id` and `primary_task_id` null, so the "*Non-task content*" bullet filters by
+    `squadron_id` + fixed scope only. Since `output_json` is written once and never re-filtered
+    per viewer, any `workflows:read` holder reads the aggregate. Contradicts §11's own opening
+    requirement and AGENTS.md ("every read path uses the same policy").
+  - **MEDIUM:** `scope_team_id` is resolved from run input, contradicting §2.1's "never derived
+    from run data".
+  - **MEDIUM:** "suspended" `deadline_at` during `waiting_approval` is not representable with the §1
+    columns (no `waiting_since`/remaining-budget field); latent for the first slice but blocks the
+    ADR-008-gated slice.
+  - **LOW:** "ADR-008 §7 as merged" is inaccurate (ADR-008 is `Pending`, PR #217);
+    `workflow_run_steps` index guidance omits the `squadron_id`-leading rule; `deadline_at` is
+    nullable with no stated requirement that creation always sets it.
+- **APOLLO — `VERIFIED_WITH_GAPS`** (comment posted `2026-12-10T15:47:43Z`), bound to the same SHA.
+  Material gap **G-1**: the run-level terminal error code (`deadline_exceeded`, `approval_expired`,
+  `abandoned`) has no `workflow_runs.error_code` column — only `last_error` exists; this blocks
+  "implement directly". LOW gaps G-2..G-5 (CI path-filter wording; 404-vs-403 mechanism unstated;
+  per-type steps not enumerated; P5-10 ticket tension). ADR-008 unmerged is an environmental
+  limitation, correctly disclosed.
+- Adapter mapping: THEMIS `REJECT` → not mergeable; APOLLO `VERIFIED_WITH_GAPS` → **not accepted**.
+
+### Merge gate — evaluated at `127be92`: FAILS (fail closed, not merged)
+
+- Condition 3 (APOLLO `VERIFIED` → `ACCEPT`): **fail** — `VERIFIED_WITH_GAPS` is never acceptance.
+- Condition 4 (THEMIS `APPROVE`/`APPROVE_WITH_NOTES`): **fail** — `REJECT`.
+- Condition 8 (no unresolved owner decision): **fail** — ADR-010 is `Proposed`; owner acceptance is
+  reserved on issue #12.
+- **No merge was performed.**
+
+### Environment hazard observed this run
+
+- The per-run workspace `automation-runs/6798dd91-.../str-ready-room` was **deleted mid-run** by the
+  environment. No work was lost: r6 was already pushed to `origin` (`127be92`) and the PR body was
+  already updated on GitHub. Recovery: fresh clone at `/tmp/athena-u80`. Lesson: push early; do not
+  rely on the per-run workspace persisting for the whole unit.
+
+### Exact next safe action (U81)
+
+1. **r7 remediation of ADR-010** on `athena/adr-010-workflow-persistence`, addressing the `127be92`
+   findings. Scope, in priority order:
+   - HIGH (THEMIS): bound aggregate run content. The material choice is between (a) per-item
+     visibility keys / an SQL join so task-describing aggregates are filtered per viewer, and (b)
+     restrict such aggregate runs' read to `owner_id` (creator) and admit a type only if its output
+     carries no fact outside the viewer's visibility. This is a material read-model decision —
+     request a **ZEUS adjudication** (a `ZEUS-2026-12-10-*` decision) before writing r7, then
+     reconcile the §11 opening sentence with the "*Non-task content*" bullet.
+   - MEDIUM (THEMIS): state `scope_team_id` derivation per type and reword §2.1 (fixed scope *kind*
+     never from input; resolved team *value* is a resource reference).
+   - MEDIUM (THEMIS): make "suspended" `deadline_at` representable (add `waiting_since` or a
+     stated resume invariant through the clock port).
+   - MEDIUM (APOLLO G-1): add `workflow_runs.error_code` (and clarify `last_error` vs
+     `error_message`) so terminal reason codes are storable.
+   - LOWs: "as proposed in PR #217" (not "as merged"); `workflow_run_steps` indexes lead with
+     `squadron_id`; run creation always sets `deadline_at`; 404-vs-403 mechanism stated;
+     per-type steps enumerated; CI path-filter wording corrected.
+2. Push r7 (new head invalidates the r6 verdicts) and obtain **fresh** THEMIS + APOLLO on the new SHA.
+3. **Do not merge** until THEMIS `APPROVE`/`APPROVE_WITH_NOTES` (no blocking condition) **and**
+   APOLLO `VERIFIED` (complete, no gap) for the exact head **and** the owner has accepted ADR-010 on
+   issue #12. Three remediation cycles maximum before escalating.
+4. This U80 checkpoint lives on branch `athena/checkpoint-u80` (PR #232). It is
+   docs-only; it needs its own fresh APOLLO + THEMIS before merge, like #229/#230.
+5. Never hard-code the per-run workspace path; locate the repo from the current working directory and
+   clone fresh if it has vanished.
+
+## Checkpoint history (U78 close — merge of PR #229)
 
 > **Writer note.** Additive. Records the independent assurance and the merge of PR #229 (U77+U78
 > checkpoint), completed under the delegated gate. No code, schema, migration, CI, workflow, gate, or

@@ -218,9 +218,29 @@ contested.
 GitHub issues                  ticket status, dependencies, delivery evidence (PRs, commits)
 refs/wingman/*                 who is running, what they own, since when, until when
 docs/WINGMAN/runs/<RUN_ID>*    one run's own record (append-only, no shared file)
+docs/WINGMAN/logs/<RUN_ID>.md  one run's execution log (create-only, no shared tail)
 docs/WINGMAN/RUNS.md           generated snapshot of the registry (never hand-edited)
+docs/WINGMAN/EXECUTION_LOG.md  derived index of the per-run logs (never hand-edited)
 STATE.md / CHECKPOINT.json     derived summary, reconciled, never authoritative over a live claim
 ```
+
+A run writes only its own `logs/<RUN_ID>.md`; concurrent runs therefore never race a
+shared tail. Use `wingman.coordination.write_run_log`, which creates the file
+exclusively and raises `FileExistsError` rather than overwriting another run's log.
+`EXECUTION_LOG.md` is regenerated from those files by
+`python3 -m wingman.coordination index` and keeps the pre-index history verbatim below
+its archive marker. Regenerating it is idempotent; do not hand-edit it.
+
+`index` needs `GITHUB_TOKEN` (it reads the registry to render the snapshot) and accepts
+an optional `WINGMAN_RUN_ID` to label it. One invocation rewrites **two** files:
+`EXECUTION_LOG.md` and `RUNS.md`. Only `EXECUTION_LOG.md` is byte-stable across
+regenerations; `RUNS.md` carries a wall-clock header, so a second `index` can change it.
+To prove the execution-log index is idempotent, regenerate and diff `EXECUTION_LOG.md`
+alone.
+
+`write_run_log` is create-only. If a write is interrupted, the partial
+`logs/<RUN_ID>.md` remains and that run id is taken; recover by inspecting the file and
+continuing under a fresh run id — never overwrite or delete another run's log.
 
 A local workspace file is never authoritative for run ownership.
 

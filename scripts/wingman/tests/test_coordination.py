@@ -17,6 +17,7 @@ import pytest
 from wingman.coordination import (
     CLAIM_EPOCH_PREFIX,
     CLAIM_PREFIX,
+    EXECUTION_LOG_ARCHIVE_MARKER,
     LEASE_PREFIX,
     RECOVERY_INTENT_PREFIX,
     RELEASE_PREFIX,
@@ -36,6 +37,8 @@ from wingman.coordination import (
     RunStatus,
     StoreError,
     _iso,
+    render_execution_log_index,
+    write_run_log,
 )
 
 START = datetime(2026, 11, 24, 19, 0, tzinfo=UTC)
@@ -539,6 +542,151 @@ def test_index_snapshot_is_derived_and_stable() -> None:
     assert run.render_index() == run.render_index()
     assert "do not edit by hand" in run.render_index()
     assert "#5" in run.render_index() and "run-a" in run.render_index()
+
+
+def test_execution_log_index_lists_per_run_logs_and_preserves_archive(tmp_path) -> None:
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "20261209T0130Z-bbbb.md").write_text("# Run B\n\nbravo\n", encoding="utf-8")
+    (logs / "20261209T0100Z-aaaa.md").write_text("# Run A\n\nalpha\n", encoding="utf-8")
+    archive = "# WINGMAN Execution Log\n\nAppend-only record.\n\n## Session 1\n\nhistorical\n"
+
+    rendered = render_execution_log_index(logs, archive)
+
+    assert EXECUTION_LOG_ARCHIVE_MARKER in rendered
+    assert rendered.index("aaaa") < rendered.index("bbbb")  # deterministic sort by file name
+    assert "Run A" in rendered and "Run B" in rendered
+    assert "Append-only record." in rendered and "historical" in rendered
+
+
+def test_execution_log_index_is_idempotent(tmp_path) -> None:
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "run-a.md").write_text("# Run A\n", encoding="utf-8")
+
+    once = render_execution_log_index(logs, "# Original\n\nhistory\n")
+    twice = render_execution_log_index(logs, once)
+
+    assert once == twice
+
+
+def test_execution_log_index_preserves_history_across_regen(tmp_path) -> None:
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    first = render_execution_log_index(logs, "# Original\n\nhistory line\n")
+    (logs / "run-new.md").write_text("# New Run\n", encoding="utf-8")
+
+    second = render_execution_log_index(logs, first)
+
+    assert "history line" in second
+    assert "run-new" in second
+    assert second.count("history line") == 1  # archive is not duplicated on regen
+
+
+def test_two_runs_write_independent_log_files(tmp_path) -> None:
+    logs = tmp_path / "logs"
+    logs.mkdir()
+
+    def write(name: str, body: str) -> None:
+        (logs / f"{name}.md").write_text(body, encoding="utf-8")
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(pool.map(lambda pair: write(*pair), [("run-a", "# A\n\nalpha\n"), ("run-b", "# B\n\nbravo\n")]))
+
+    assert (logs / "run-a.md").read_text(encoding="utf-8") == "# A\n\nalpha\n"
+    assert (logs / "run-b.md").read_text(encoding="utf-8") == "# B\n\nbravo\n"
+    rendered = render_execution_log_index(logs, "")
+    assert "run-a" in rendered and "run-b" in rendered
+
+
+def test_execution_log_index_handles_missing_logs_dir(tmp_path) -> None:
+    rendered = render_execution_log_index(tmp_path / "missing", "# Original\n")
+    assert "no per-run logs yet" in rendered
+    assert "# Original" in rendered
+
+
+def test_archive_marker_mentioned_inline_never_truncates_history(tmp_path) -> None:
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    history = (
+        "# WINGMAN Execution Log\n"
+        "\n"
+        "## Session 1\n"
+        "\n"
+        f"The index keeps history below `{EXECUTION_LOG_ARCHIVE_MARKER}`.\n"
+        "\n"
+        "## Session 2\n"
+        "\n"
+        "later entry\n"
+    )
+
+    rendered = render_execution_log_index(logs, history)
+
+    assert "## Session 1" in rendered
+    assert "later entry" in rendered
+    assert rendered.count(EXECUTION_LOG_ARCHIVE_MARKER) == 2  # real marker + inline mention
+    assert render_execution_log_index(logs, rendered) == rendered
+
+
+def test_legacy_archive_marker_line_never_truncates_history(tmp_path) -> None:
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    # A one-time migration passes the raw pre-index log. If it happens to contain
+    # a whole line equal to the marker, that line is history, not a boundary.
+    history = (
+        "# WINGMAN Execution Log\n"
+        "\n"
+        "## Session 1\n"
+        "\n"
+        "before the marker\n"
+        "\n"
+        f"{EXECUTION_LOG_ARCHIVE_MARKER}\n"
+        "\n"
+        "after the marker\n"
+    )
+
+    rendered = render_execution_log_index(logs, history)
+
+    assert "## Session 1" in rendered
+    assert "before the marker" in rendered
+    assert "after the marker" in rendered
+    assert render_execution_log_index(logs, rendered) == rendered
+
+
+def test_write_run_log_is_create_only(tmp_path) -> None:
+    logs = tmp_path / "logs"
+
+    path = write_run_log(logs, "20261210T0000Z-aaaa", "# Run A\n\nalpha\n")
+
+    assert path == logs / "20261210T0000Z-aaaa.md"
+    assert path.read_text(encoding="utf-8") == "# Run A\n\nalpha\n"
+    with pytest.raises(FileExistsError):
+        write_run_log(logs, "20261210T0000Z-aaaa", "# Run A\n\nclobber\n")
+    assert path.read_text(encoding="utf-8") == "# Run A\n\nalpha\n"
+
+
+def test_write_run_log_rejects_path_traversal(tmp_path) -> None:
+    for bad in ("", "..", "../escape", "a/b", "a\\b"):
+        with pytest.raises(ValueError):
+            write_run_log(tmp_path / "logs", bad, "# Run\n")
+    assert not (tmp_path / "escape.md").exists()
+
+
+def test_two_runs_write_independent_logs_through_the_writer(tmp_path) -> None:
+    logs = tmp_path / "logs"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        list(
+            pool.map(
+                lambda pair: write_run_log(logs, *pair),
+                [("run-a", "# A\n\nalpha\n"), ("run-b", "# B\n\nbravo\n")],
+            )
+        )
+
+    assert (logs / "run-a.md").read_text(encoding="utf-8") == "# A\n\nalpha\n"
+    assert (logs / "run-b.md").read_text(encoding="utf-8") == "# B\n\nbravo\n"
+    rendered = render_execution_log_index(logs, "")
+    assert "run-a" in rendered and "run-b" in rendered
 
 
 # ------------------------------------------------------------- legacy transition

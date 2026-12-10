@@ -40,14 +40,15 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   (U74 checkpoint), merged 2026-12-10T11:07:49Z at head `435765acde7160eef96053946a9fa2379dc109de`.
 - **PR #225 is MERGED.** The "PR #225 merge gate" carried as pending by the prior session's
   context is closed. Live state wins over that stale item: nothing about #225 remains actionable.
-- **Open PRs (9, excluding this one):** #226 (this run's ADR-010, `MERGEABLE`; THEMIS
-  `APPROVE_WITH_NOTES` with open findings, APOLLO absent), #219, #217, #216
+- **Open PRs (9, excluding this one):** #226 (this run's ADR-010, `MERGEABLE`, review pending at
+  this read; see "Review status for PR #226" below for the later verdict), #219, #217, #216
   (CONFLICTING), #215, #206, #200 (CONFLICTING), #184 (CONFLICTING), #181 (CONFLICTING).
 - **Issue #12:** OPEN, labels `wingman`, `ready`, `architecture`, `P1-high`. No open duplicate PR;
   the earlier draft **#147 is CLOSED**.
 - **Required checks:** none apply to this run's diff. `.github/workflows/backend-ci.yml` is
   path-filtered to `backend/**` and itself; the U75 diff is `docs/**` only, so no check-run is
-  created or expected. Recorded as an exemption on PR #226, not treated as a passing run.
+  created or expected. Recorded as an exemption on PR #226 and on this PR, not treated as a
+  passing run.
 
 ### Work performed this run
 
@@ -86,14 +87,17 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   safe action; it is open, `ready`, dependency-free, and had no competing branch or PR. No ZEUS
   adjudication was needed: the ADR documents a technical design inside an existing approved
   direction and raised no disagreement between specialists.
-- **No merge was attempted.** Three of the nine gate conditions are unsatisfied: APOLLO
-  verification does not exist for `31387b1`, THEMIS returned `APPROVE_WITH_NOTES` with findings
-  still open, and ADR acceptance is an owner-reserved decision. A `Proposed` ADR is not merged as
-  accepted by ATHENA.
+- **No merge was attempted.** Two of the nine gate conditions are unsatisfied: APOLLO
+  verification does not exist for `31387b1` (condition 3), and ADR acceptance is an
+  owner-reserved decision (condition 8). Condition 4 is satisfied by THEMIS's
+  `APPROVE_WITH_NOTES`, whose three MEDIUM findings THEMIS labelled non-blocking caveats to
+  adjudicate, not automatic merge conditions. A `Proposed` ADR is not merged as accepted by
+  ATHENA.
 
 ### Review status for PR #226
 
-Read again at **2026-12-10T12:20Z UTC**, after this block's state snapshot:
+Re-read immediately before this commit was written; the verdict's own timestamp is in its
+comment. This is a snapshot, not a standing claim:
 
 - **THEMIS: `APPROVE_WITH_NOTES`** bound to `31387b1acce0dc929a0d5aa477869acfa563ef0a`, posted on
   PR #226 as comment `7585420282` at 2026-12-10T12:07:49Z. Three MEDIUM and four LOW findings.
@@ -103,18 +107,20 @@ THEMIS's MEDIUM findings are design gaps in the ADR, not formatting: a `queued` 
 deadline has no legal transition and is never recovered; the execution principal for a
 background/scheduled run is unspecified (the safety hinge for "can a model-driven step gain
 authority"); and R-WF-02's "proposed actions"/"outputs" are not durably inspectable when only an
-`output_digest` is stored. Per gate condition 5, `APPROVE_WITH_NOTES` is not acceptance while any
-finding remains, so **#226 fails closed**.
+`output_digest` is stored. They are unresolved caveats to adjudicate, not a gate failure:
+condition 5 fails closed on a **blocking** finding, and THEMIS recorded these as non-blocking.
+**#226 fails closed today on condition 3 (APOLLO absent) and condition 8 (ADR acceptance is
+owner-reserved).**
 
 This subsection is a snapshot, not a standing claim. Re-derive it from live GitHub before acting;
 a verdict is valid only for the head SHA it names, and any commit invalidates it.
 
 ### Blockers and risks
 
-- **#226 needs APOLLO verification.** None exists for any head. THEMIS reviewed `31387b1` with
-  `APPROVE_WITH_NOTES`; its three MEDIUM findings must be remediated first, and remediation changes
-  the head, which invalidates that verdict — so APOLLO verification and a THEMIS re-review both
-  follow the fix, not precede it.
+- **#226 needs APOLLO verification.** None exists as of the review-status snapshot above. THEMIS
+  reviewed `31387b1` with `APPROVE_WITH_NOTES`; its three MEDIUM findings are unresolved caveats
+  to adjudicate, and any remediation changes the head, which invalidates that verdict — so APOLLO
+  verification and a THEMIS re-review both follow the fix, not precede it.
 - **#226 needs owner acceptance of ADR-010.** Until the owner accepts (or redirects) the ADR, the
   document stays `Proposed` and P5-03/P5-10 remain undispatched.
 - Unchanged from U74: **#219** awaits owner authorization for the enforcement wiring (APOLLO

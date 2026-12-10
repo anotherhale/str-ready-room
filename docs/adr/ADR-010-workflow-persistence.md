@@ -9,25 +9,28 @@
   ADR-009 (Jev provider and context), ADR-011 (notification channels and audit retention — pending),
   ADR-013 (decision intelligence)
 - **Reconciled against:** `main` at `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f`
-- **Revision:** r5 (2026-12-10 UTC) — resolves the five MEDIUM THEMIS findings (M1–M5) and the LOW
-  findings from the independent review of r4, and closes the APOLLO gaps that were traceability
-  artefacts of the branch base. r5 is rebased onto current `main`, so the governing decision record
-  (`AI-DECISIONS.md` §D-044) is present at this revision's own tree. **M1:** the catalog's `risk`
-  column now follows the enum definition — a type that produces an artifact a human applies is
-  `proposes_writes`, and only a pure report is `read_only`. **M2:** the two gated moments have
-  explicit, separate bindings (moment 1 = the five-field binding; moment 2 = `(run_id,
-  proposal_digest)`), and the absolute "no second binding scheme" claim is removed. **M3:** run
-  content visibility is made SQL-expressible by `scope_team_id` and `primary_task_id` columns that
-  carry the ADR-006 §8 filter keys. **M4:** the `waiting_approval` cancel and approval-expiry exits
-  get named drivers (the cancel route for a parked run; a bounded approval-expiry sweep distinct from
-  the recovery pass). **M5:** the governing decision is cited at `AI-DECISIONS.md` §D-044. The LOW
-  findings are closed: type-level `approval_required` with a named gated step, `deadline_at`
-  described as a total budget suspended during `waiting_approval`, `output_schema` and per-step
-  `max_attempts` in the catalog entry, the ADR-004 citation corrected to §4/§6, `scope` and
-  `approval_required` in the types route, the unused `event` trigger removed from the first release,
-  and the sensitive-payload/proposal distinction in §9. §10's execution-principal text and §12's
-  scheduler sentence remain **blocked** on the owner decision ZEUS-2026-12-10-02 (Z-2), unchanged.
-  Prior revisions: r4 applied D-044 (`ZEUS-2026-12-10-01/02/03`) and the three THEMIS
+- **Revision:** r6 (2026-12-10 UTC) — resolves the r5 THEMIS HIGH (M3) and MEDIUMs (M2, tenancy,
+  M4), the four LOWs, and APOLLO's three wording notes, applying ZEUS adjudication `D-045`
+  (`ZEUS-2026-12-10-04/05`). Both governing decision records (`AI-DECISIONS.md` §D-044 and §D-045)
+  are present at this revision's own tree. **HIGH (M3):** §1/§11 now state that a task-centric run's
+  content is capped by the referenced task's own ADR-006 §8 policy, joined in SQL; `primary_task_id`
+  is a resource reference, not a filter key; the type's fixed scope is a ceiling only and never
+  widens the task's visibility; and when both `scope_team_id` and `primary_task_id` are set the
+  effective predicate is their conjunction (`ZEUS-2026-12-10-05`). **MEDIUM (M2):** §4 lists
+  `step_key`, `input_digest`, and `proposal_digest` as required ADR-008 amendments and binds the
+  consequential step's action parameters, not only the run input. **MEDIUM (tenancy):** §1 renames
+  `workflow_runs.initiated_by_user_id` to `owner_id` and adds `owner_id` to `workflow_run_steps`, so
+  both squadron-scoped tables satisfy the AGENTS.md `owner_id` invariant (`ZEUS-2026-12-10-04`).
+  **MEDIUM (M4):** §8 requires the `waiting_approval` transition to be atomic with creation of the
+  ADR-008 approval request, and treats a missing or purged approval as `approval_expired` rather than
+  a permanent park. **LOWs:** the `waiting_approval` reachability claim is qualified to the full
+  ADR-008-gated state machine; §12's list wording states both predicates are applied in the SQL
+  `WHERE`; the types route includes `output_schema`; and the Validation section replaces the
+  non-existent CI claim with the docs-only path-filter exemption. **APOLLO wording notes:** the
+  valid-approval driver is cited to §4, the `run_id` attribution is corrected, and the PR body is
+  updated to this head. §10's execution-principal text and §12's scheduler sentence remain
+  **blocked** on the owner decision ZEUS-2026-12-10-02 (Z-2), unchanged. Prior revisions: r5 resolved
+  the r4 THEMIS M1–M5; r4 applied D-044 (`ZEUS-2026-12-10-01/02/03`) and the three THEMIS
   carry-forwards; r3 closed the earlier review findings (deadline edge, aged-`queued` sweep,
   execution principal, proposal storage in `output_json`, `invokes` example, ADR-004 citations,
   ADR-008 §7 contingency, append-only step rows); r2 added the per-type catalog, durable
@@ -76,8 +79,8 @@ mutable head plus append-only history, so a later revision can never reinterpret
 | `id` | text PK | opaque id (`IdGenerator`) |
 | `squadron_id` | text, not null | tenant key; every index leads with it |
 | `scope_team_id` | text, null | the team the type's fixed `team` scope resolved to at creation; indexed `(squadron_id, scope_team_id)`; `null` for a `squadron`-scope type (§2.1, §11) |
-| `primary_task_id` | text, null | the single task a task-centric type is about; indexed `(squadron_id, primary_task_id)`; carries the ADR-006 §8 filter keys for run-content visibility (§11) |
-| `initiated_by_user_id` | text, not null | "whose record" (ADR-005). For a scheduled run this is the accountable operator recorded at creation |
+| `primary_task_id` | text, null | the single task a task-centric type is about; indexed `(squadron_id, primary_task_id)`. It is a **resource reference**, not an ADR-006 §8 filter key: the referenced task's own visibility policy is joined into the run-content filter in SQL (§11, `ZEUS-2026-12-10-05`) |
+| `owner_id` | text, not null | "whose record" (ADR-005): the accountable human whose run this is — the manual creator, or, for a scheduled run, the recorded accountable operator. Satisfies the AGENTS.md `owner_id` invariant (`ZEUS-2026-12-10-04`) |
 | `workflow_type` | text, not null | catalog key (§2) |
 | `workflow_version` | integer, not null | catalog version at creation |
 | `trigger` | text, not null | `manual` \| `scheduled` (`event` is deferred, §12) |
@@ -101,6 +104,7 @@ terminal value — "never rewritten" means the row is never deleted, reinterpret
 | Column | Notes |
 |---|---|
 | `id`, `squadron_id`, `run_id` | `run_id` references `workflow_runs.id`; no cascade delete |
+| `owner_id` | text, not null — the parent run's `owner_id`, copied at append in the same transaction, so this squadron-scoped table satisfies the AGENTS.md `owner_id` invariant without a join (`ZEUS-2026-12-10-04`) |
 | `step_key`, `step_index` | catalog step identity and order |
 | `attempt` | 1-based |
 | `invokes` | the application use case the step calls, e.g. `task_service.list_tasks` |
@@ -165,6 +169,14 @@ No first-release type is `personal`. A type that needs personal-scope data would
 ADR-008 delegation, which no first-release type uses. This keeps least privilege structural: a
 read-only capability bound to its type's own fixed scope cannot be widened by any run field.
 
+**Task-centric types are capped by the referenced task's own policy.** Two catalog types take a
+`task_id` input and record it as `primary_task_id`: `deadline_follow_up_draft` (fixed scope
+`squadron`) and `task_owner_recommendation` (fixed scope `team`). For these, the fixed `scope` is a
+**ceiling only**. The run's content visibility is further bounded by the referenced task's full
+ADR-006 §8 policy, joined in SQL (§11). A `squadron`-scope type therefore cannot expose a team- or
+share-scoped task's draft, and the `team`-scope type cannot expose a task the team cannot see. The
+fixed scope never widens the referenced task's visibility (`ZEUS-2026-12-10-05`).
+
 An unknown `workflow_type` is a `422`; a known type at an older `workflow_version` may finish, but
 new runs always use the catalog's current version.
 
@@ -186,7 +198,7 @@ Terminal states are `succeeded`, `failed`, `cancelled`.
 | `running` | step denied | `failed` | `forbidden*`, validation error |
 | `running` | cancel observed at a step boundary | `cancelled` | `cancel_requested_at` set |
 | `running` | deadline passed | `failed` | `deadline_exceeded` |
-| `waiting_approval` | valid approval | `running` | moment-1 binding holds: `run_id`, `step_key`, `input_digest`, `agent_id`, `agent_version` (§4) |
+| `waiting_approval` | valid approval | `running` | moment-1 binding holds: `run_id`, `step_key`, `parameters_hash` (the gated step's action parameters), `input_digest`, `agent_id`, `agent_version` (§4) |
 | `waiting_approval` | approval expired | `failed` | `approval_expired`, driven by the approval-expiry sweep (§8) |
 | `waiting_approval` | cancel | `cancelled` | `cancel_requested_at` set; the cancel route moves a parked run directly (§7) |
 
@@ -202,11 +214,18 @@ Rules:
 - `waiting_approval` is left only by a valid approval (→ `running`, re-entering the same step),
   cancellation (→ `cancelled`), or approval expiry (→ `failed`, `approval_expired`). Each exit has a
   named driver, because a parked run holds no worker (§7, §8): the cancel route moves a parked run
-  directly, and a bounded approval-expiry sweep fails one whose ADR-008 approval has expired. A
-  parked run is **never** failed by `deadline_at`, which is suspended while the run waits on a human
-  (T6). Approval expiry is ADR-008's rule; ADR-010 adds no second expiry clock.
-- Every state is reachable from `queued` and every terminal state is absorbing. There is no
-  `succeeded → running` and no `failed → running` transition; a retry is a new run.
+  directly, and a bounded approval-expiry sweep fails one whose ADR-008 approval has **expired or is
+  missing**. Entry into `waiting_approval` is atomic with creation of the ADR-008 approval request
+  (one transaction, §4/§8), so a run cannot be parked without a corresponding approval; if the
+  approval is nonetheless absent at sweep time — never created by an earlier bug, or purged under
+  ADR-011 retention — the run fails as `approval_expired` rather than parking forever. A parked run
+  is **never** failed by `deadline_at`, which is suspended while the run waits on a human (T6).
+  Approval expiry is ADR-008's rule; ADR-010 adds no second expiry clock.
+- Every state is reachable from `queued` **in the full state machine including ADR-008-gated types**,
+  and every terminal state is absorbing. In the first release no type sets `approval_required`, so
+  `waiting_approval` is unreachable until an ADR-008-gated type lands (§2, §4); that is a deliberate
+  consequence of the closed gate, not a dead state. There is no `succeeded → running` and no
+  `failed → running` transition; a retry is a new run.
 - A step named by its type's `approval_step_key` (the type sets `approval_required`) moves the run
   to `waiting_approval` before it executes; it
   never reaches a denial edge for approval. That denial applies only to a consequential action
@@ -235,22 +254,31 @@ A run whose catalog entry sets `approval_required` (moment 1), or whose step is 
 ADR-004 §6, cannot execute that step until a valid approval exists.
 
 - **Each moment has its own binding, stated explicitly (M2).**
-  - *Moment 1 (pre-execution)* binds the exact action about to run. ADR-008 §7 defines
-    `parameters_hash` as the SHA-256 of the action's canonical **parameters**; the run id, agent
-    identity, and agent version are ADR-008's invalidation conditions, not hash inputs. ADR-010
-    therefore requires the moment-1 approval record to carry `run_id`, `step_key`, `input_digest`,
-    `agent_id`, and `agent_version`, and changing any of them invalidates the approval. This is
-    contingent on ADR-008 §7 as merged: until ADR-008 is accepted, those five fields are ADR-010's
-    minimum binding set, and changing that set is a change to this ADR.
+  - *Moment 1 (pre-execution)* binds the exact action about to run, not merely the run's input.
+    ADR-008 §7 defines `parameters_hash` as the SHA-256 of the action's canonical **parameters**, so
+    the moment-1 approval record carries `parameters_hash` over the gated step's own action
+    parameters. It additionally carries `run_id` (recorded in ADR-008's `proposed_by` for an agent
+    proposal, not one of ADR-008 §7's invalidation conditions), `step_key`, `input_digest` (the run
+    input digest), `agent_id`, and `agent_version`. Changing any of these — the step's parameters,
+    the run input, the step, or the agent identity/version — invalidates the approval. ADR-008 §7
+    as merged defines none of `step_key`, `input_digest`, or `proposal_digest`, so **these three
+    fields are required ADR-008 amendments** (see the cross-document condition below); until ADR-008
+    is amended and accepted, this six-field set is ADR-010's minimum binding, and changing it is a
+    change to this ADR.
   - *Moment 2 (proposal)* binds the produced output: the ADR-008 approval references `(run_id,
     proposal_digest)`, where `proposal_digest` is the SHA-256 of the canonical `output_json`.
     Without it an approved proposal could be swapped for different output before apply. This is a
     second, deliberately different binding over a different artifact, not a competing scheme over
     the same one.
-- **Cross-document condition (M2, ADR-008).** ADR-008 §7 permits the delegating human to approve a
-  proposal their own delegation produced, barring only the proposing agent. ADR-010 is stricter for
-  moment 1: initiator and approver must differ when a delegated agent produced the proposal. The two
-  must be reconciled before either ADR is accepted; ADR-010 does not silently override ADR-008.
+- **Cross-document condition (M2, ADR-008).** Two changes to ADR-008 §7 are required before either
+  ADR is accepted, and ADR-010 does not silently override ADR-008:
+  1. **Binding fields.** ADR-008 §7 must add `step_key`, `input_digest`, and `proposal_digest` to its
+     `Approval` record so the two moment bindings above have fields to bind. ADR-008 §7 currently
+     defines `parameters_hash` but none of these three; an implementer must not assume ADR-008
+     already supplies the binding.
+  2. **Separation of duty.** ADR-008 §7 permits the delegating human to approve a proposal their own
+     delegation produced, barring only the proposing agent. ADR-010 is stricter for moment 1:
+     initiator and approver must differ when a delegated agent produced the proposal.
 - Deciding an approval requires the human permission `approvals:decide`. That permission is never
   conferred by a duty position and never delegated (ADR-004 §6, ADR-008), so **no agent can decide
   an approval** — including an approval for its own run.
@@ -326,10 +354,14 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
   restarts.
 - **A separate, bounded approval-expiry sweep drives the parked-run expiry exit (M4).** On the same
   startup-plus-interval schedule as the recovery pass but as a distinct pass, the runner scans
-  `waiting_approval` runs whose ADR-008 approval has expired and moves each to `failed` with
-  `approval_expired`. It never abandons a run for age alone and never touches a run whose approval is
-  still valid. With the cancel route (§7) this gives every `waiting_approval` exit a named actor even
-  though the run holds no worker.
+  `waiting_approval` runs whose ADR-008 approval has **expired or is missing** and moves each to
+  `failed` with `approval_expired`. A "missing" approval — one never created, or purged under ADR-011
+  retention — is treated exactly like an expired one, so a parked run can never become permanently
+  stuck. The transition into `waiting_approval` is atomic with creation of the ADR-008 approval
+  request (one transaction, §3/§4), so the missing case is a defence against an earlier fault or a
+  purge, not an expected state. The sweep never abandons a run for age alone and never touches a run
+  whose approval is still valid. With the cancel route (§7) this gives every `waiting_approval` exit
+  a named actor even though the run holds no worker.
 - Recovery never resumes a step automatically: resuming could double-execute a side effect whose
   commit status is unknown. The operator re-runs deliberately, which creates a new run.
 - Recovery is bounded (a page of runs per pass), logged, and never blocks API readiness.
@@ -379,12 +411,12 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
 
 - A background or scheduled step has no live request, so the runner executes it under a dedicated
   `WorkflowSystemPrincipal` built once by the composition root at startup — the same single place
-  request principals are resolved — not per run and not from `initiated_by_user_id`. It has kind
+  request principals are resolved — not per run and not from `owner_id`. It has kind
   `system`, holds no role and no human permission, and its capability set is fixed at construction
   to the catalog's `read_only` and proposal-producing use cases. It can never invoke a mutating use
   case, so a model-driven step cannot acquire write authority.
-- `initiated_by_user_id` is an accountability record only. The runner never impersonates the
-  initiator and never inherits the initiator's permissions, which keeps agent steps inside ADR-004
+- `owner_id` is an accountability record only. The runner never impersonates the
+  owner and never inherits the owner's permissions, which keeps agent steps inside ADR-004
   ("agents hold no roles") and spec §10 ("agent permission is not automatically equivalent to the
   initiating user's permission").
 - **Fixed per-type scope — decided (ZEUS-2026-12-10-01).** Whatever execution principal the owner
@@ -404,15 +436,28 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
   entities. Reads take application-owned criteria built once from the resolved principal, and are
   filtered by `squadron_id` in SQL — never post-fetch.
 - **Run content follows task visibility, and the filter is SQL-expressible (T3, M3,
-  ZEUS-2026-12-10-03).** `input_json` and `output_json` describe tasks, so a read of run content is
-  returned only through the **same ADR-006 §8 visibility policy** as every other task read path.
-  Squadron filtering in SQL is necessary but not sufficient: a `read_only` member must not read run
-  content describing tasks outside its visibility. ADR-006 §8's filter keys are carried on the row
-  itself — `scope_team_id` for a `team`-scope type and `primary_task_id` for a task-centric type
-  (§1) — so they are part of the `WHERE` clause and the list path never fetches rows and filters them
-  in Python. A run with neither column set is squadron-scope content and is filtered by
-  `squadron_id` alone. The run list and the run detail both build the criteria once from the resolved
-  principal and apply the one pure policy; no second visibility path is added.
+  ZEUS-2026-12-10-03, ZEUS-2026-12-10-05).** `input_json` and `output_json` describe tasks, so a read
+  of run content is returned only through the **same ADR-006 §8 visibility policy** as every other
+  task read path. Squadron filtering in SQL is necessary but not sufficient: a `read_only` member must
+  not read run content describing tasks outside its visibility. The list and detail paths build the
+  criteria once from the resolved principal and apply the one pure policy in the SQL `WHERE`; no
+  second visibility path is added, and nothing is filtered in Python after fetch.
+  - *Non-task content.* A run with neither `scope_team_id` nor `primary_task_id` set is
+    squadron-scope content and is filtered by `squadron_id` plus the type's fixed `scope` alone.
+  - *`team`-scope content.* A `team`-scope run is additionally filtered by `scope_team_id` (indexed,
+    §1).
+  - *Task-centric content is capped by the referenced task (Z-4).* `primary_task_id` is a **resource
+    reference, not an ADR-006 §8 filter key**. When it is set, the run-content predicate includes the
+    referenced task's own full ADR-006 §8 visibility policy, applied through a SQL `EXISTS`/join
+    subquery to `tasks` in the same `WHERE` clause — never post-fetch. The type's fixed scope is a
+    **ceiling only**: it never widens the referenced task's visibility. A `squadron`-scope
+    task-centric type (`deadline_follow_up_draft`) therefore exposes only a draft about a task the
+    principal can already see under ADR-006 §8; it cannot leak a team- or share-scoped task's draft to
+    every squadron member.
+  - *Both columns set (`task_owner_recommendation`).* When `scope_team_id` and `primary_task_id` are
+    both set, the effective predicate is their **conjunction**: `scope_team_id` narrows to the type's
+    team, `primary_task_id` adds the referenced task's own policy, and the narrower (task) policy
+    governs. A conflict yields the intersection, never the union.
 - Repository methods never commit. A run transition and its step row are written in one transaction
   through the existing unit of work (`DatabasePort`).
 - `save` copies every mapped column through the single mapper; no hand-written field list.
@@ -427,8 +472,8 @@ ADR-004 §6, cannot execute that step until a valid approval exists.
 
 | Method | Path | Permission | Notes |
 |---|---|---|---|
-| `GET` | `/api/workflows/types` | `workflows:read` | the catalog: key, version, steps, trigger kinds, risk, fixed `scope`, and `approval_required` |
-| `GET` | `/api/workflows/runs` | `workflows:read` | squadron-scoped list, then the ADR-006 §8 visibility policy (§11); filters by status/type |
+| `GET` | `/api/workflows/types` | `workflows:read` | the catalog: key, version, steps (including each step's `max_attempts`), `output_schema`, trigger kinds, risk, fixed `scope`, and `approval_required` |
+| `GET` | `/api/workflows/runs` | `workflows:read` | squadron-scoped list with the ADR-006 §8 visibility policy applied in the same SQL `WHERE` (§11); filters by status/type |
 | `GET` | `/api/workflows/runs/{id}` | `workflows:read` | run plus step history, subject to the same visibility policy (§11) |
 | `POST` | `/api/workflows/runs` | `workflows:manage` | create a run; `Idempotency-Key` honored |
 | `POST` | `/api/workflows/runs/{id}/cancel` | `workflows:manage` | idempotent |
@@ -533,21 +578,26 @@ depends on wall-clock timing that a test cannot inject through the clock port.
 
 ## Validation
 
-This revision changes documentation only: one ADR file and one row in the ADR index. It adds no code,
-no schema, and no route, so no runtime check can be exercised beyond the repository's existing
-suites. The r5 resolutions were checked mechanically where possible: the §3 transition table was
-re-parsed (every non-terminal state has an exit; each of the three `waiting_approval` exits names a
-driver in §7/§8; no `succeeded → running` or `failed → running` edge); the §2 `risk` column was
-checked against the enum definition (every type producing a human-applied artifact is
-`proposes_writes`); and every relative link and `§N` cross-reference in this file resolves at this
-revision.
+This revision changes documentation only: the ADR file, one row in the ADR index, and the governing
+decision record `AI-DECISIONS.md` §D-045. It adds no code, no schema, and no route, so no runtime
+check can be exercised beyond the repository's existing suites. The r6 resolutions were checked
+mechanically where possible: the §3 transition table was re-parsed (every non-terminal state has an
+exit; each of the three `waiting_approval` exits names a driver — valid approval in §4, cancellation
+in §7, approval expiry in §8 — with no `succeeded → running` or `failed → running` edge); §1 was
+checked for the `owner_id` invariant on both tables; §4 was checked to bind the gated step's
+`parameters_hash` as well as `run_id`/`step_key`/`input_digest`/agent identity; §11 was checked to
+join the referenced task's ADR-006 §8 policy for task-centric runs; and every relative link and `§N`
+cross-reference in this file resolves at this revision.
 
-- **State machine reachability:** every state in §3 is reachable from `queued`; `succeeded`, `failed`
-  and `cancelled` are absorbing; every non-terminal state has an exit to a terminal state, including
-  `queued → failed` when the deadline passes, so a never-claimed run cannot linger;
-  `waiting_approval` has exactly three exits (approval, cancellation, approval expiry) and is
-  excluded from the recovery pass in §8. Checked line by line against the §3 transition table, including the absence
-  of any `succeeded → running` or `failed → running` edge.
+- **State machine reachability:** every state in §3 is reachable from `queued` **in the full state
+  machine including ADR-008-gated types**; in the first release `waiting_approval` is unreachable
+  because no type sets `approval_required` (§2, §3), which is a deliberate consequence of the closed
+  gate, not a dead state. `succeeded`, `failed` and `cancelled` are absorbing; every non-terminal
+  state has an exit to a terminal state, including `queued → failed` when the deadline passes, so a
+  never-claimed run cannot linger; `waiting_approval` has exactly three exits (approval,
+  cancellation, approval expiry) and is excluded from the recovery pass in §8. Checked line by line
+  against the §3 transition table, including the absence of any `succeeded → running` or
+  `failed → running` edge.
 - **Acceptance criteria:** each of the five criteria in issue #12 maps to a section in
   "Requirements and acceptance mapping" above; none is left to implementation inference.
 - **Authority consistency:** `workflows:read`/`workflows:manage`/`approvals:decide` exist in
@@ -561,8 +611,12 @@ revision.
   free steps, guarded transitions, abandoned-not-resumed recovery) take effect when the ADR is
   accepted and implemented. Writing them into `AGENTS.md` now would assert an unaccepted decision.
 - **Baseline suites:** `cd backend && python -m pytest -q && ruff check app tests && mypy` and
-  `cd frontend && npm test -- --run && npm run build` are unchanged by a docs-only diff; the CI run
-  for this PR records the actual result.
+  `cd frontend && npm test -- --run && npm run build` are unchanged by a docs-only diff. **No workflow
+  applies to this change:** the backend CI workflow is path-filtered to `backend/**` and
+  `.github/workflows/**`, and this diff touches only `docs/adr/**` and `AI-DECISIONS.md`, so
+  `gh pr checks` reports zero check-runs. That is a recorded path-filter exemption, not an inferred
+  passing run; an absent run is never treated as a passing run. APOLLO and THEMIS review are still
+  required.
 
 ## References
 
@@ -570,6 +624,10 @@ revision.
   applies. This is the canonical record; `docs/ATHENA-CHECKPOINT.md` only summarises it. Note:
   unmerged PR #216 uses a different, local "D-044" numbering that is not on `main`; the ID that
   governs this ADR is the `AI-DECISIONS.md` one.
+- `AI-DECISIONS.md` §D-045 — ZEUS adjudication `ZEUS-2026-12-10-04` (Z-3: both tables carry the
+  `owner_id` tenancy column) and `ZEUS-2026-12-10-05` (Z-4: task-centric run content is capped by the
+  referenced task's ADR-006 §8 policy), the r6 revisions this ADR applies. D-045 authorizes no merge;
+  acceptance of ADR-010 remains an owner decision.
 - `docs/SQUADRON_PLATFORM_EXPANSION.md` §10 (agent identity and delegation), §11 (agentic workflows),
   §13 (audit and activity history)
 - `AGENTS.md` — persistence, time, authorization, and seed/reset invariants
@@ -578,7 +636,9 @@ revision.
 - ADR-007 — mutable head plus append-only history; occurrence snapshots
 - ADR-008 — agent identity, delegation, approval binding (Proposed, PR #217); its §7
   `parameters_hash` and separation-of-duties rule are reconciled with §4 above before either ADR is
-  accepted
+  accepted. r6 adds a required ADR-008 §7 amendment: `step_key`, `input_digest`, and
+  `proposal_digest` join the `Approval` record so the moment-1 and moment-2 bindings have fields
+  (§4)
 - ADR-009 — Jev provider and context assembly; proposals never write
 - ADR-013 — decision intelligence, abstention, context minimization
 - Issue [#12](https://github.com/anotherhale/str-ready-room/issues/12) — this ADR

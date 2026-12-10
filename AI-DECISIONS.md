@@ -1028,3 +1028,125 @@ appended as decisions are made. Each entry is tagged with its category:
   Z-2 owner decision; then obtain fresh APOLLO and THEMIS evidence on the new
   head. Do not describe r4 as gate-ready while §10 is unresolved.
 
+
+## D-045 — ZEUS adjudication: ADR-010 tenancy column and task-centric run visibility (2026-12-10)
+
+- **Category:** ED (architecture adjudication)
+- **Decision IDs:** `ZEUS-2026-12-10-04` (tenancy column, Z-3), `ZEUS-2026-12-10-05`
+  (task-centric run visibility cap, Z-4)
+- **Context:** ADR-010 (workflow persistence) is at r5 on **PR #226**, head
+  `8f81ad69fd39116047a3f667bfaa6ac7400b7801`, `Status: Proposed`. The independent
+  THEMIS review `7590654482` bound to that head returned `REJECT` with one HIGH
+  (M3: a task-centric run's content is not capped by the referenced task's own
+  ADR-006 §8 policy, so a squadron-scope type taking a `task_id` can expose
+  team/share-scoped task content) and a MEDIUM (the `initiated_by_user_id`
+  column and the owner-less `workflow_run_steps` do not visibly satisfy the
+  AGENTS.md `owner_id` invariant). ATHENA queued the two architectural questions
+  (Z-3, Z-4) rather than deciding them; APOLLO returned `VERIFIED` for the same
+  head, but a `VERIFIED` does not resolve a THEMIS `REJECT`.
+- **Governing sources examined:** `AGENTS.md` — "A task's visibility is computed
+  once by a single pure policy that also emits the repository filter keys … List
+  paths filter in SQL, never post-fetch"; "Every squadron-scoped table carries
+  `squadron_id` **and** keeps `owner_id` ('whose record' is not 'which
+  tenant')", with `decision_audit_records` the one documented exception; ADR-006
+  §8 (one pure visibility policy emitting the owner/assignee/share/team/squadron
+  filter keys); ADR-005 (`ScopeCriteria`, squadron as a data-access boundary).
+  Code at `0b0364e`: no workflow table/runner/route exists; `ScopeCriteria` does
+  not yet exist under `backend/`.
+
+### ZEUS-2026-12-10-04 — the accountability column is `owner_id`; step rows carry it too
+
+- **Question (Z-3, from the tenancy MEDIUM):** may `workflow_runs.initiated_by_user_id`
+  satisfy the AGENTS.md `owner_id` invariant as an alias, or must the column be
+  named `owner_id`? What is the owner column for `workflow_run_steps`?
+- **Decision:** **Rename `workflow_runs.initiated_by_user_id` to `owner_id`
+  (text, not null). Add `owner_id` (text, not null) to `workflow_run_steps`,
+  copied from the parent run at append time.** `owner_id` holds the accountable
+  human whose record the run is — the manual creator, or, for a scheduled run,
+  the recorded accountable operator. It is "whose record", never "which
+  tenant"; `squadron_id` remains the tenant key.
+- **Rationale:** The invariant is a durable, accepted repository rule and names
+  the column explicitly. `decision_audit_records` is the only documented
+  exception, and it is justified (append-only evidence with no principal id);
+  workflow runs are ordinary squadron-scoped rows and are not that exception.
+  `initiated_by_user_id` is also semantically narrower than the invariant: it
+  conflates "owner of the record" with "who triggered it", and for a scheduled
+  run the accountable operator *is* the record's owner. Naming it `owner_id`
+  makes the invariant visibly satisfied and removes an implementer's need to
+  infer an alias. Denormalising `owner_id` onto step rows keeps the invariant
+  literally true for a second squadron-scoped table and lets step reads filter
+  by owner without a join to the run; the write happens in the same transaction
+  as the step append, so the copy cannot drift.
+- **Alternatives rejected:** (a) keep `initiated_by_user_id` and record an
+  "alias" exception — the invariant admits one documented exception, and adding
+  a second for a column that can simply be named correctly is drift; (b) keep
+  both `owner_id` and a separate `initiated_by_user_id` "trigger" column — for a
+  manual run they are the same human, and for a scheduled run there is no human
+  trigger (the scheduler is the blocked Z-2 component), so the second column
+  would be null in every first-release case and would invite exactly the
+  initiator-versus-owner confusion the invariant exists to prevent.
+- **Consequences for §10:** §10's "the accountable operator recorded as
+  `initiated_by_user_id`" becomes "recorded as `owner_id`". `owner_id` remains an
+  accountability record only; the runner never impersonates it and never
+  inherits its permissions (unchanged).
+- **Authority:** within ZEUS delegated authority — interpretation and application
+  of an accepted `AGENTS.md` invariant to a Proposed ADR's schema. No governance
+  change; the exception list is not amended.
+
+### ZEUS-2026-12-10-05 — task-centric run content is capped by the referenced task's policy, joined in SQL
+
+- **Question (Z-4, from the HIGH M3):** what rule caps the visibility of a
+  task-centric run's content, given `primary_task_id` is not one of ADR-006 §8's
+  filter keys, and which of `scope_team_id` / `primary_task_id` governs when both
+  are set?
+- **Decision:** **A run's content visibility is the conjunction of (a) the run
+  row's own scope keys and (b) when `primary_task_id` is set, the referenced
+  task's full ADR-006 §8 visibility policy, applied through a SQL join/subquery
+  to `tasks` in the same `WHERE` clause — never post-fetch.** The type's fixed
+  scope is a ceiling only; it never widens the referenced task's visibility. When
+  both `scope_team_id` and `primary_task_id` are set (`task_owner_recommendation`),
+  the effective predicate is the **AND** of both: `scope_team_id` narrows to the
+  type's team, and `primary_task_id` adds the referenced task's own policy; the
+  narrower (task) policy governs, and a conflict between them yields the
+  intersection, never the union. For a task-centric type whose fixed scope is
+  `squadron` (`deadline_follow_up_draft`), `scope_team_id` is null and the only
+  content cap is the referenced task's policy — which is the fix for the HIGH.
+- **Rationale:** `AGENTS.md` requires one pure visibility policy, applied in SQL
+  on every read path. `primary_task_id` is a resource reference, not a filter
+  key; the correct way to honour the referenced task's policy is to join the
+  task's own §8 predicate, not to trust the type's fixed scope. Treating the
+  fixed scope as a ceiling that the task policy can only narrow preserves least
+  privilege: a `squadron`-scope type cannot expose a team- or share-scoped task's
+  draft. The conjunction rule removes the "no stated precedence" ambiguity the
+  review found for the team case.
+- **Alternatives rejected:** (b) forbid a task-centric type whose fixed scope is
+  wider than the task's scope — the task's scope is runtime data, so this cannot
+  be enforced at catalog-authoring time; (c) split the catalog so `squadron`-scope
+  types cannot take a `task_id` input — arbitrarily narrows the catalog and does
+  not fix the general task-centric case (`task_owner_recommendation` is `team` and
+  still needs the join).
+- **Consequences for §1/§11:** §1's claim that `primary_task_id` "carries the
+  ADR-006 §8 filter keys" is corrected: it references a task whose policy is
+  joined. §11 states the join, the ceiling rule, and the conjunction precedence.
+  `scope_team_id` stays a real indexed pre-filter; it is never the sole cap for a
+  task-centric type.
+- **Authority:** within ZEUS delegated authority — application of accepted
+  `AGENTS.md`/ADR-006 §8 invariants to a Proposed ADR.
+
+### Conditions, limits, and follow-up
+
+- This decision authorizes no merge. ADR-010 acceptance remains owner-reserved
+  and r6 keeps `Status: Proposed`.
+- The §10 execution principal and the §12 scheduler sentence remain blocked on
+  the earlier owner decision `ZEUS-2026-12-10-02` (Z-2, issue #12); these two
+  decisions do not touch them.
+- **ID hygiene:** `D-045` is the next free identifier on `main` after `D-044`.
+  Unmerged PR #216 carries its own branch-local `D-044` (a different record); if
+  it merges, the identifier must be reconciled then. This record uses the ZEUS
+  decision-ID namespace `ZEUS-2026-12-10-04/05`, distinct from D-044's `-01/02/03`.
+- **ATHENA next action:** revise ADR-010 to r6 on PR #226 applying
+  ZEUS-2026-12-10-04 (rename/add `owner_id`) and ZEUS-2026-12-10-05 (task-centric
+  visibility join), resolve the THEMIS M2/M4 MEDIUMs and the four LOWs and
+  APOLLO's three wording notes, keep §10/§12 blocked on Z-2, then obtain fresh
+  APOLLO and THEMIS on the new head.
+

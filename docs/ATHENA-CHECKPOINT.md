@@ -37,7 +37,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 > code, CI, workflow, ADR, gate, or authority change. This block supersedes U73;
 > every block below is history.
 
-### State (GitHub-derivable values, read 2026-12-10T09:4xZ)
+### State (GitHub-derivable values, read 2026-12-10T09:45Z; PR #225 review state read through 10:45Z)
 
 - **`main`:** `de0ee4aed7f8b21a01800df31b04557917c86025` — squash merge of PR #224
   (U73 checkpoint), merged 2026-12-10T09:42:29Z.
@@ -83,17 +83,21 @@ All verdicts are bound to their own SHA and none is reused:
 
 | Rev | Head | APOLLO | THEMIS |
 |---|---|---|---|
-| 1 | `df74e77` | not run | `REJECT` (`7582108997`) — #215 described as dispatchable while owner-blocked |
+| 1 | `df74e77` | `VERIFIED` (`7582187238`) | `REJECT` (`7582108997`) — #215 described as dispatchable while owner-blocked |
 | 2 | `a95b3be` | `VERIFIED` (`7582517131`) | `APPROVE_WITH_NOTES` (`7582533244`) — F1 backlog scope, F2 #219 Option B wording |
 | 3 | `f6276b8` | `VERIFIED` (`7582918925`) | `REJECT` (`7583079081`) — F1 residual: #12/#13 omitted from "Next eligible backlog" |
-| 4 | this head | fresh review required | fresh review required |
 
-Revision 4 answers the rev-3 `REJECT` by naming #12 (ADR-010) and #13 (ADR-011) as
-the owner-directed, `ready`, unblocked, no-PR items, adding #10 and #121 as tracked
-elsewhere, dropping the unqualified "nothing is ATHENA-actionable" claim from the
-writer note, and making the #12 dispatch the first next safe action. The finding
-was correct: two `ready` issues carrying an owner resubmit directive were missing
-from the backlog list.
+Later revisions are recorded by the next block (U75) together with their exact-SHA
+verdicts and this PR's merge; no verdict is asserted here for a head that has not
+been reviewed.
+
+Revision 4 answered the rev-3 `REJECT` by naming #12 (ADR-010) and #13 (ADR-011) as
+owner-directed, unblocked, no-PR items, adding #10 and #121 as tracked elsewhere,
+dropping the unqualified "nothing is ATHENA-actionable" claim, and making the #12
+dispatch the first next safe action. The rev-3 finding was correct: two
+owner-directed issues were missing from the backlog list. Revision 4 then overstated
+#13's labels — it claimed `ready` for #13, which the owner removed on
+2026-11-24T23:38:02Z. Only #12 and #10 carry `ready` today.
 
 ### Decisions
 
@@ -172,7 +176,11 @@ checkpoint and its review cycle. In priority order:
 - **#13** (ADR-011: notification channels/preferences, audit retention) follows the
   same owner directive — the stale PR #150 was closed with "Issue #13 remains open.
   Reconcile the ADR and its invariants against current main, then submit a fresh PR"
-  (`7540068283`, 2026-12-09T04:12:29Z). It is `ready`, unblocked, and has no open PR.
+  (`7540068283`, 2026-12-09T04:12:29Z). It is open, carries no `blocked` label, and
+  has no open PR. It does **not** carry the `ready` label: the owner removed it on
+  2026-11-24T23:38:02Z, so only #12 and #10 are `ready` today. Dispatch it on the
+  strength of the owner directive, or ask the owner to re-apply `ready` if the label
+  is the dispatch criterion.
 - **#123** (ADR-012 coordination authority) and **#124** (startup handshake and
   claim-aware selection) are open, P0-critical, carry no `blocked` label, and have no
   open PR. They are `wingman`-scoped and overlap the #219 durable-lease work, so they

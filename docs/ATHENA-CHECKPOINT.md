@@ -49,7 +49,7 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ### Changes in this revision (diff-verifiable)
 
-- The U70 "Single-writer check" bullet now points to issue #182 comment
+- The U70 "Concurrency/overlap" bullet points to issue #182 comment
   `7577580398`; run identity and timings are not asserted.
 - The U70 "Coordinator overlap" table is removed; only the two GitHub-verifiable
   merge events remain (see below).
@@ -58,8 +58,12 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   removed.
 - The U70 wall-clock "Timestamp:" line and the run-specific workspace note are
   removed.
-- The U71 block is added and the How-to-resume pointers (items 1 and 4) move
-  from U70 to U71.
+- Run-local statements in the U70 text (a reproduced test count, a
+  workspace-environment note, an independence claim, and the "Validation
+  performed"/"Decisions" narration) are replaced by citations to the #219
+  comments and to issue #182.
+- The U71 block is added; the How-to-resume pointers (items 1 and 4) move
+  from U69 on `main` to U71 (item 4 pointed at U70 in revision 1).
 
 Diff: one file, `docs/ATHENA-CHECKPOINT.md`.
 
@@ -83,7 +87,8 @@ Diff: one file, `docs/ATHENA-CHECKPOINT.md`.
    close #216** (owner-reserved).
 4. Take no ATHENA action on #217/#219/#215/#216/#206/#200/#184/#181 until the
    owner decides (#191, #211, #208, #201, #178).
-5. Next eligible engineering item remains #173/#184; do not start #214/#215.
+5. #173 is next eligible only after the owner decides #184 (A/B/C/D, comment
+   `7547139847`); #184 itself stays owner-gated. Do not start #214/#215.
 
 ### Workspace assumptions
 
@@ -161,7 +166,7 @@ partial carry, not a full reproduction of those blocks:
   `ae47c3d7cc666da73b2dc3542148ed9cf1362d1e`: **APOLLO `VERIFIED_WITH_GAPS`**
   (comment `7575881093`) → not acceptance; **THEMIS `APPROVE_WITH_NOTES`**
   (comment `7575883214`), four LOW notes, no blocking condition. The gate failed
-  on condition 3. Reproduced 71 passed, ruff and mypy clean.
+  on condition 3; the #219 review comments record 71 passed, ruff and mypy clean.
 - **The four APOLLO gaps:** (1) enforcement wiring absent — owner-gated #178;
   (2) `GitHubRefStore` executed by no test (disclosed, not claimed covered);
   (3) `run_id` uniqueness documented but unenforced; (4) the recovery "liveness
@@ -169,9 +174,6 @@ partial carry, not a full reproduction of those blocks:
 - **Owner scope decision escalated** on PR #219, comment `7575962397`: authorize
   the #178 wiring (A), merge the lease mechanism with enforcement deferred (B),
   or hold (C). ATHENA recommended A, or B if #178 slips. No answer yet.
-- **Workspace note:** an automation workspace can be removed from disk
-  mid-run; work continues from a fresh clone at `/tmp` and nothing is lost.
-  Consistent with the #182 overlap symptom; see issue #182.
 
 ### Open set as recorded
 
@@ -183,7 +185,7 @@ partial carry, not a full reproduction of those blocks:
 | #216 | no (conflicting) | **Owner-reserved — do not touch.** Head `9f04ea5`; three files (`+702/−5`): a U62/U63/U64/U67 checkpoint lineage, ZEUS decisions C-009/C-010/C-013, and D-044, none of which are on `main`. Pending owner A/B/C decision, comment `7574823968`. Not "superseded"; closing it would strand those records. |
 | #215 | yes | **Owner-blocked — do not dispatch or merge.** Head `793f6e3`; APOLLO/THEMIS verdicts are bound to the older `922a057`. Per comment `7574646572`: not mergeable under the gate. |
 | #206 | yes | #188 guard hardening, frozen pending #208. |
-| #200, #184, #181 | no (conflicting) | Owner-escalated: #201, #173, and the U30 narrative. Do not touch. |
+| #200, #184, #181 | no (conflicting) | Owner-escalated: #201; #184 A/B/C/D (comment `7547139847`); #181 the U30 narrative. Do not touch. |
 
 **Owner decisions pending (durable set from the U69 block, plus the open
 escalations recorded above):** issues #214, #211, #208, #201; PRs #215, #216,
@@ -192,8 +194,7 @@ enforcement-wiring gate on #219).
 
 ### Round-1 independent review outcome (revision `f68434d`, superseded)
 
-Both reviews were run as separate work, bound to the full 40-character SHA, and
-posted on PR #222; they are authored by the reviewers.
+Verdicts, comment ids, and reviewed SHAs are recorded here and on PR #222.
 
 - **APOLLO `VERIFIED_WITH_GAPS`** at
   `f68434d806597632c1b61d8f5fa9920310de8119` — comment
@@ -213,23 +214,19 @@ posted on PR #222; they are authored by the reviewers.
   occurrence wording, run-local labelling). N5 is corrected in the PR body.
   Fresh APOLLO and THEMIS reviews of the new head SHA are required before merge.
 
-### Validation performed
+### Validation (citations)
 
-- Live GitHub reads only: PR states and mergeability, #221 merge commit and
-  comment ids/timestamps, `origin/main` SHA, branch list, `#182` comment count.
+- Live GitHub reads: PR states and mergeability, #221 merge commit, comment
+  ids and timestamps, `origin/main` SHA, branch list, issue #182 comment count.
 - Round-1 remediation cross-checks: #216 `files`/`headRefOid`/`CONFLICTING` and
   last comment `7574823968`; #215 head `793f6e3` and last comment `7574646572`;
-  #182 comment count 17; U67 review facts read from `origin/athena/checkpoint-u67`.
-- Confirmed both verdicts carry the full 40-character SHA equal to the #221 head
-  before recording them. The reports are authored by the reviewers on the PR.
-- No test suite was run: this change touches one Markdown file and the required
-  check set does not cover `docs/**`. 0 check-runs expected on the head.
+  #182 comment count 17; U67 review facts from `origin/athena/checkpoint-u67`.
+- No test suite applies: the change is one Markdown file and the required check
+  set does not cover `docs/**`.
 
-### Decisions
+### Standing decisions
 
-- The round-1 THEMIS findings were accuracy defects in this file's own text;
-  remediation is a routine documentation correction within delegated scope.
-- #217 and #219 remain open on owner gates (no merge).
+- #217 and #219 remain open on owner gates; do not merge either.
 - Do not merge stale checkpoint state over newer `main`; carry facts instead.
 
 ### Exact next safe action

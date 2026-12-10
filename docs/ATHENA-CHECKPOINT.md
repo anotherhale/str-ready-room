@@ -5,8 +5,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U73 block (topmost) is current**; every
-   block below it is history. The U72 block is on `main` (PR #223 merged
+1. Read this checkpoint completely. The **U74 block (topmost) is current**; every
+   block below it is history. The U73 block is on `main` (PR #224 merged
+   2026-12-10T09:42:29Z). The U72 block is on `main` (PR #223 merged
    2026-12-10T08:43:58Z). PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
    `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
@@ -22,8 +23,108 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U73** block's "Exact next safe action". Do not restart
+4. Continue from the **U74** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U74)
+
+> **Writer note.** Additive. Records this run: the merge of the U73 checkpoint
+> (PR #224) under the nine-condition gate with independent exact-SHA evidence, and
+> the post-merge verification of `main`. No implementation was dispatched; every
+> remaining backlog item is owner-gated or already has an open PR. No code, CI,
+> workflow, ADR, gate, or authority change. This block supersedes U73; every block
+> below is history.
+
+### State (GitHub-derivable values, read 2026-12-10T09:4xZ)
+
+- **`main`:** `de0ee4aed7f8b21a01800df31b04557917c86025` — squash merge of PR #224
+  (U73 checkpoint), merged 2026-12-10T09:42:29Z.
+- **Open PRs (8):** #219, #217, #216 (CONFLICTING), #215, #206, #200 (CONFLICTING),
+  #184 (CONFLICTING), #181 (CONFLICTING).
+- **Check-runs on `de0ee4ae`:** `total_count: 0`, and
+  `actions/runs?head_sha=de0ee4ae` → `total_count: 0`. Expected: the only workflow,
+  `.github/workflows/backend-ci.yml`, is path-filtered to `backend/**` and itself,
+  and the merge changed `docs/ATHENA-CHECKPOINT.md` only. No failure occurred; the
+  last three `main` push runs of Backend CI are `success`.
+- **Backend unchanged by the merge:** `git diff --stat 757ea2ba..de0ee4ae --
+  backend/` is empty, so the U73 post-merge health triple (`pytest` 513 passed,
+  `ruff` clean, `mypy` clean over 170 files) still describes `main`.
+
+### Work performed this run
+
+Merged **PR #224** (`athena/checkpoint-u73` → `main`), the U73 checkpoint block,
+after it cleared three review cycles. Revision 3 head was
+`947478cd2db3f8bd5187ce43c68bda873bcbe4b8`; the diff was one file, +175/−3.
+
+Review history, all bound to their own SHA:
+
+| Rev | Head | APOLLO | THEMIS |
+|---|---|---|---|
+| 1 | `6d7de84` | `VERIFIED_WITH_GAPS` (`7581032621`) | `APPROVE_WITH_NOTES` (`7581080405`) |
+| 2 | `cab98cac` | `VERIFIED_WITH_GAPS` (`7581342317`) | `APPROVE_WITH_NOTES` (`7581384821`) |
+| 3 | `947478cd` | `VERIFIED` (`7581762581`) | `APPROVE_WITH_NOTES` (`7581592435`) |
+
+Revision 3 removed the last run-local facts from the single-writer paragraph and
+kept the #182 correction on comment `7580847860`. THEMIS's one required,
+non-blocking item was a stale diff size in the PR description (`+162/−3` for a
+`+175/−3` diff); the description was corrected to `+175/−3` before merge, which
+left the head SHA unchanged and so did not invalidate either verdict. The gate
+check and its nine conditions are recorded on the PR (`7581790459`).
+
+Post-merge: merge commit `de0ee4ae` is `main`; `athena/checkpoint-u73` was deleted
+by `delete_branch_on_merge`; no CI run was created (docs-only path filter) and no
+run failed.
+
+### Decisions
+
+- **ATHENA merge decision, within delegated authority.** PR #224 satisfied all
+  nine conditions: repo and scope, recorded path-filter exemption for the required
+  check, APOLLO `VERIFIED` → `ACCEPT` at `947478cd`, THEMIS `APPROVE_WITH_NOTES`
+  at `947478cd` with its required item resolved, no unresolved thread or blocking
+  comment, `MERGEABLE`/`CLEAN` and not a draft, no owner hold, squash merge with
+  branch protection untouched.
+- No ZEUS adjudication was required this run: no technical disagreement arose and
+  no architecture or interface choice was in play.
+- No owner-reserved question was decided. The #182 `timeout` proposal and the #219
+  enforcement-wiring question remain open to the owner.
+
+### Blockers and risks
+
+- **#219** (durable single-writer lease) is `MERGEABLE`/`CLEAN` at `b8682529` but
+  not mergeable under the gate: APOLLO `VERIFIED_WITH_GAPS` (`7575881093`) and
+  THEMIS `APPROVE_WITH_NOTES` (`7575883214`), and the enforcement-wiring change
+  needs owner authorization (brief `7575962397`).
+- **#217** (ADR-008) carries an ADR at `Status: Proposed`; acceptance is an owner
+  decision.
+- **#215** has owner authorization for an Option B live-credential verification run
+  (`7574473804`), but its APOLLO and THEMIS verdicts are bound to `922a057` while
+  the head is `793f6e34`; any merge needs fresh exact-SHA evidence.
+- **#216, #200, #184, #181** are `CONFLICTING`; #200 is owner-escalated through
+  #201 and must not be touched without that decision.
+- Four open PRs are drafts or awaiting owner input; none is blocked on ATHENA.
+
+### Exact next safe action
+
+1. Obtain fresh APOLLO and THEMIS reviews bound to the current head of **#215**
+   (`793f6e34`), since the existing verdicts are stale for that SHA, then run the
+   nine-condition gate on the result.
+2. If the owner answers the #219 enforcement question (`7575962397`), dispatch
+   HEPHAESTUS to wire `acquire()`/`renew()`/`release()` into the coordinator
+   contract, then obtain fresh APOLLO and THEMIS on the resulting SHA.
+3. If the owner answers #182 on the timeout (`7580847860`), apply the chosen
+   `timeout` to the single enabled coordinator automation and record it here.
+4. Merge nothing without fresh exact-SHA APOLLO `VERIFIED` and THEMIS
+   `APPROVE`/`APPROVE_WITH_NOTES` evidence bound to the merged head.
+5. Do not restart completed work; U73 and older blocks are history.
+
+### Workspace assumptions
+
+- Recoverable from `origin`: `athena/issue-182-coordinator-lease` (#219),
+  `athena/adr-008-agent-identity` (#217),
+  `athena/issue-214-systemone-decision-provider` (#215), and the branches behind
+  #206, #216, #200, #184, #181. `athena/checkpoint-u73` is merged and deleted.
+- The gate, the verdict adapter, and the required-check derivation are as recorded
+  in U73 and `AGENTS.md`; nothing in this run changed them.
 
 ## Current checkpoint (U73)
 

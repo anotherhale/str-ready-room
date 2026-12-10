@@ -5,10 +5,12 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U84 block (topmost) is current**; every
-   block below it is history. The U84, U83, U82, U81, U80 and U79 blocks are carried on the
+1. Read this checkpoint completely. The **U87 block (topmost) is current**; every
+   block below it is history. The U87, U84, U83, U82, U81, U80 and U79 blocks are carried on the
    open checkpoint PR #233 (`athena/checkpoint-u82`); PR #231 and PR #232 are closed as
-   superseded, their blocks copied here. The U77 and U78 blocks are on `main` (PR #229 merged
+   superseded, their blocks copied here. **No U85 or U86 block was ever committed** - those two
+   runs recorded their state only in their automation-run context; the U87 block carries it
+   forward. The U77 and U78 blocks are on `main` (PR #229 merged
    2026-12-10T14:17:07Z). The U75 block is on `main` (PR #227 merged
    2026-12-10T13:02:32Z). The U74 block is on `main` (PR #225 merged
    2026-12-10T11:07:49Z). The U73 block is on `main` (PR #224 merged
@@ -28,10 +30,140 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U84** block's "Exact next safe action". Do not
+4. Continue from the **U87** block's "Exact next safe action". Do not
    restart completed work.
 
-## Current checkpoint (U84 — ADR-010 r11 pointer fix after APOLLO `VERIFIED_WITH_GAPS`, fresh review dispatched)
+## Current checkpoint (U87 — ADR-010 r14 closes the §3 `approval_rejected` enumerations; fresh reviews dispatched)
+
+> **Writer note.** Additive. Records runs U85-U87. U85 pushed r12 and dispatched its reviews; U86 took
+> the r13 follow-up; neither committed a checkpoint block, so this block records both from their run
+> context plus the live repository state re-read at U87. U87 pushes **r14**, the revision that closes
+> the two §3 enumerations that three independent runs (r12 THEMIS, r13 THEMIS, r13 APOLLO) converged
+> on, records ZEUS `D-050`, and dispatches fresh independent review. No code, schema, migration, CI,
+> workflow, gate, or authority changed.
+
+### State (read 2026-12-10T17:20Z)
+
+- **`main`:** `0b0364e03ef020ca547d8dcf4e6f2fe8d0e75a8f` - unchanged since U78.
+- **PR #226 (ADR-010):** OPEN, not draft, docs-only, `mergeable: true`, base `main`, head
+  **`10e6e395d66c91b8a6856bedbeda42322498a818`** (r14). No CI checks are reported - the path-filter
+  exemption (`.github/workflows/` holds only `backend-ci.yml`, filtered to `backend/**`) is recorded
+  on the PR.
+- **PR #233 (this checkpoint PR):** OPEN, not draft, `mergeable: true`, head `e50109c`; now carries
+  U87, U84, U83, U82, U81, U80 and the salvaged U79 block.
+- **PR #217 (ADR-008):** unchanged, still not merged; ADR-010 cites it as *proposed*.
+- **PR #219, #215, #206, #200, #184, #181:** unchanged; #200/#184/#216 stay `CONFLICTING` and
+  owner-escalated history, not work items.
+
+### Evidence chain for this cycle (all on PR #226)
+
+| Run | SHA | Verdict | Comment |
+|---|---|---|---|
+| r12 THEMIS | `1c6650d` | **`REJECT`** - one MEDIUM: `approval_rejected` absent from the §3 `error_code` enumeration and the §3 suspension arithmetic | `7594059863` |
+| r13 THEMIS | `4c2fbe8` | `APPROVE_WITH_NOTES` - restated that omission as F1 (LOW) + F2, O1 nits; no blocking conditions | `7594121157` |
+| r13 APOLLO | `4c2fbe8` | `VERIFIED_WITH_GAPS` - the same §3 enumerations were the only gap | `7594147322` |
+
+Three independent runs converged on the same two lines, so r14 is a correctness fix, not a review
+chase.
+
+### Work completed this unit (U87)
+
+- **ADR-010 r14 committed and pushed** (`10e6e395`), diff `4c2fbe8..10e6e39` = `AI-DECISIONS.md`
+  +53, `docs/adr/ADR-010-workflow-persistence.md` +49/−10:
+  - §3 `error_code` list now names all seven non-success terminal codes, including `approval_rejected`;
+    the §3 suspension arithmetic names all four `waiting_approval` exits (approval, cancel, expiry,
+    rejection/invalidation).
+  - §7 gains the cancel predicate; §11 lists cancellation as an `owner`-scoped entry point under the
+    same `403 forbidden_ownership` / `404` split and states that `workflows:manage` never widens
+    visibility.
+  - §2.1's cross-ADR sentence is a checkable obligation; §10 states the artifact enum is closed with
+    three values; the approval-sweep sentence names the r10 review; §1 and §12 both say "removed".
+- **ZEUS `D-050` recorded** (`ZEUS-2026-12-10-10`, sub-decisions `10a`-`10d`) covering the
+  `approval_rejected` value, the cancel predicate, the §2.1 cross-ADR obligation, and the wording
+  corrections. Authority classification: **within delegated authority** - it interprets accepted
+  ADR-005/006/008 and corrects the ADR's own text; it creates no architecture and **authorizes no
+  merge**. Validation and References cite it.
+- **PR #226 body updated** to r14 (revision table, new r14 findings table, gate text bound to
+  `10e6e39`).
+- **Fresh independent evidence dispatched** for the r14 SHA, because a new commit invalidates both
+  prior verdicts: APOLLO `9beaf0fa-5d3b-4752-a720-e9a4e77500da`, THEMIS
+  `385dd4a2-1e92-41af-8689-9ead334290ff` (both confirmed `running`).
+
+### Specialist assignments (this unit)
+
+| Agent | Task | State |
+|---|---|---|
+| HEPHAESTUS | n/a - docs-only revision authored by ATHENA | — |
+| ZEUS | `D-050` adjudication recorded in `AI-DECISIONS.md` | complete (`ZEUS-2026-12-10-10`) |
+| APOLLO | Independent verification of `10e6e39…` (r14) | dispatched, conversation `9beaf0fa-5d3b-4752-a720-e9a4e77500da` |
+| THEMIS | Independent adversarial review of `10e6e39…` (r14) | dispatched, conversation `385dd4a2-1e92-41af-8689-9ead334290ff` |
+
+### Merge gate - PR #226 at `10e6e39…` (all nine required)
+
+| # | Condition | State |
+|---|---|---|
+| 1 | In scope, correct repo | met (docs-only ADR revision, issue #12) |
+| 2 | Required checks pass for the head SHA | met via recorded path-filter exemption; no workflow covers docs |
+| 3 | APOLLO `VERIFIED` -> `ACCEPT` for `10e6e39…` | **pending** - r14 run dispatched |
+| 4 | THEMIS `APPROVE`/`APPROVE_WITH_NOTES` for `10e6e39…` | **pending** - r14 run dispatched |
+| 5 | All `APPROVE_WITH_NOTES` conditions resolved | pending (depends on 4) |
+| 6 | Acceptance criteria satisfied, no blocking comment | pending (depends on 3, 4) |
+| 7 | Mergeable, not draft, protections satisfied | met (`mergeable: true`, not draft) |
+| 8 | No owner hold or dependency restriction | met - ADR-010 acceptance is owner-reserved, but merging a `Status: Proposed` ADR is not acceptance |
+| 9 | Approved merge method, protections preserved | met (squash, no protection bypass) |
+
+**Gate is closed.** Fail closed until conditions 3-6 are satisfied by reports bound to `10e6e39…`.
+
+### Validation performed
+
+- `git rev-parse HEAD` in `/tmp/adr010-r10` = `10e6e395d66c91b8a6856bedbeda42322498a818`; `git ls-remote`
+  agrees; PR #226 head agrees.
+- `git diff --stat 4c2fbe8..10e6e39` = 2 files, +92/−10 (ADR +49/−10, decisions +53).
+- Spot-read the edited §3, §7, §10, §11 regions after the patch; all four render as intended.
+- `main` re-read from the API: `0b0364e…` unchanged.
+
+### Decisions and authoritative sources
+
+- ZEUS `D-050` (`ZEUS-2026-12-10-10`) - within delegated authority; **not** a merge authorization.
+- r13 verdicts `APPROVE_WITH_NOTES` and `VERIFIED_WITH_GAPS` are **not** acceptance (ATHENA prompt
+  §7/§8); r14 does not reuse them, it invalidates them by moving the head.
+- ADR-010 remains `Status: Proposed`; **acceptance is owner-reserved** on issue #12.
+
+### Blockers, risks, open owner decisions
+
+- **Owner decision outstanding (unchanged):** acceptance of ADR-010 (issue #12) - not required to
+  merge a Proposed ADR, but the ADR cannot move past Proposed without it.
+- **Z-2** (workflow execution principal) still blocks run execution; ADR-010 records this limit.
+- **Risk:** if r14's THEMIS run finds a *new* finding in the r14 additions (the cancel predicate is
+  the most likely target: a run whose owner's membership is no longer `ACTIVE` may now be
+  uncancellable by a non-admin), the cycle continues at r15. That question is flagged in the r14
+  THEMIS prompt so it is answered explicitly rather than discovered late.
+- **Watch:** checkpoint PR #233 still needs its own independent review before merge; it is docs-only
+  and shares the same path-filter exemption.
+
+### Exact next safe action
+
+1. Poll APOLLO `9beaf0fa…` and THEMIS `385dd4a2…`; confirm each posts one report on PR #226
+   containing the full SHA `10e6e395d66c91b8a6856bedbeda42322498a818`.
+2. If APOLLO is `VERIFIED` (complete evidence, no gap) **and** THEMIS is `APPROVE` or
+   `APPROVE_WITH_NOTES` with every note resolved, re-check all nine conditions at that exact SHA and
+   squash-merge PR #226; then verify the merge commit, the new `main` SHA, and post-merge CI.
+3. If either returns a finding, adjudicate the disposition (routine vs. ZEUS), push the next
+   revision, and obtain fresh evidence - never reuse evidence from an older SHA.
+4. Then obtain independent review of PR #233 and merge it so this checkpoint reaches `main`.
+
+### Workspace assumptions to resume
+
+- Worktree `/tmp/adr010-r10` holds branch `athena/adr-010-workflow-persistence` at `10e6e39`.
+- Worktree `/tmp/ckpt-u83` holds branch `athena/checkpoint-u82` (PR #233).
+- Launch scripts `/tmp/u87_dispatch.py` (r14 prompts `u87_apollo_prompt.txt`, `u87_themis_prompt.txt`);
+  earlier `/tmp/u86_dispatch.py` (r13) and `/tmp/launch_reviews_strr_r11.py` (r11).
+- Review workspaces `/tmp/apollo-r14`, `/tmp/themis-r14` (and r13 counterparts).
+- ASU agent service at `http://127.0.0.1:18000`; `OPENHANDS_AUTOMATION_API_KEY` in the environment.
+
+---
+
+## Checkpoint U84 (history — ADR-010 r11 pointer fix after APOLLO `VERIFIED_WITH_GAPS`, fresh review dispatched)
 
 > **Writer note.** Additive. Records run U84: the APOLLO verdict on r10 was **`VERIFIED_WITH_GAPS`**
 > (not acceptance), so r11 corrects the one cited gap — a revision-header cross-reference — and fresh

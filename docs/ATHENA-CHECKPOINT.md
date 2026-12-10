@@ -5,20 +5,123 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U59 block is current**; every block
-   below it is history. PR #181 carries a longer U30 narrative and is
+1. Read this checkpoint completely. The **U60 block (topmost) is current**; every
+   block below it is history. PR #181 carries a longer U30 narrative and is
    owner-escalated; it is not required reading for recovery. The U56 block is on
-   `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are
-   carried by **PR #210** and are not on `main` until it merges. One older block
-   exists but is **not on `main`**: the U50 block lives in **PR #200**, which is
+   `main` (PR #209 merged 2026-12-09T23:51Z). The U57, U58, and U59 blocks are on
+   `main` (PR #210 merged 2026-12-10T01:13Z). One older block exists but is
+   **not on `main`**: the U50 block lives in **PR #200**, which is
    owner-escalated through **#201** (three remediation cycles used, THEMIS
    `REJECT`), and no U51-U54 block was ever committed - those runs recorded
    their state only in their automation-run context. Read #200 only as history;
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U59** block's "Exact next safe action". Do not restart
+4. Continue from the **U60** block's "Exact next safe action". Do not restart
    completed work.
+
+## Current checkpoint (U60 — 2026-12-10T01:15Z)
+
+> **Writer note.** Additive. Records the U60 run: independent review of the
+> U57/U58/U59 checkpoint PR (#210), remediation of the two documentation-accuracy
+> gaps that APOLLO and THEMIS both found, fresh independent APOLLO + THEMIS
+> evidence on the corrected head, and the nine-condition merge of PR #210.
+> Documentation only; no code, CI, workflow, gate, or authority change. This block
+> supersedes U59; the U59 header retains its original "Current checkpoint" label
+> as landed history and is not rewritten.
+
+### State
+
+- **Timestamp:** 2026-12-10T01:15Z (observed). **`main`:**
+  `cd84737a3e7cd269337c0b5d5ed81a3bd965ef01` - the merge commit of PR #210.
+  This run merged PR #210 only.
+- **Open PRs:** #206 (`athena/issue-188-quality-gate-guard-hardening`, MERGEABLE/
+  CLEAN, **frozen pending owner-decision issue #208**), #200 (U50, CONFLICTING,
+  owner-escalated through #201 - do not touch), #184 (#173, owner-gated A/B/C/D),
+  #181 (`athena/checkpoint-u30`, CONFLICTING, owner-escalated). #210 is now
+  MERGED; #171 merged in U59.
+- **Issue states (live):** #157 CLOSED; #211, #208, #206, #201, #200, #191, #188,
+  #184, #182, #181, #179, #178 OPEN.
+
+### What this run did
+
+- **Reviewed PR #210 (docs-only checkpoint, U57/U58/U59).** Round 1 independent
+  reviews on head `250c422` returned APOLLO `VERIFIED_WITH_GAPS` (comment
+  `7571276817`; gaps G1/G2) and THEMIS `APPROVE_WITH_NOTES` (comment
+  `7571286644`; findings F1-F5). Both flagged the same two documentation-accuracy
+  defects plus wording notes.
+- **Remediated on head `fc5d061`** (commit "docs(checkpoint): correct PR #210
+  review findings (U59 block)"):
+  - G1/F1: nonexistent post-merge comment id `7570910187` -> the real `7570941557`.
+  - G2/F3: PR #209 merge time `23:48Z` -> `23:51Z` (actual `2026-12-09T23:51:29Z`).
+  - F2: named `7570924364` as the nine-condition gate summary; `7570888832` as the
+    APOLLO `VERIFIED` report.
+  - F4: noted that U57/U58/U59 were carried by PR #210 and unmerged until it lands.
+  - F5: annotated the U57 header timestamp as a later revision.
+- **Fresh independent reviews on `fc5d061`:** APOLLO `VERIFIED` (comment
+  `7571383210`; full 40-char SHA, all six criteria PASS, all five prior
+  corrections confirmed resolved) and THEMIS `APPROVE_WITH_NOTES` (comment
+  `7571384168`; "Blocking conditions / required changes: None"; one non-blocking
+  LOW below).
+- **Merged PR #210** under the nine-condition gate with the merge-commit method,
+  pinned `--match-head-commit fc5d061`: merge commit
+  `cd84737a3e7cd269337c0b5d5ed81a3bd965ef01`, `mergedAt 2026-12-10T01:13:26Z`.
+  Parents `aab503b` (old main) + `fc5d061` (reviewed head) - a true merge commit of
+  the exact reviewed SHA. Branch `athena/checkpoint-u57` auto-deleted
+  (`delete_branch_on_merge`). Post-merge check-runs on the new `main` head: **0**
+  (expected; docs-only path filter).
+
+### Merge gate (PR #210)
+
+| # | Condition | Evidence |
+|---|---|---|
+| 1 | In-scope, in-repo | PR #210 in anotherhale/str-ready-room; docs-only |
+| 2 | Required CI passes / valid exemption | docs-only; `backend-ci.yml` path-filtered to `backend/**`+itself; 0 check-runs on `fc5d061`; exemption recorded on PR body |
+| 3 | APOLLO `VERIFIED` for exact SHA -> ACCEPT | comment `7571383210` at `fc5d06186b6b8188cf123d3cbbe2c594d0a51f42` |
+| 4 | THEMIS `APPROVE_WITH_NOTES` for exact SHA | comment `7571384168` at `fc5d06186b6b8188cf123d3cbbe2c594d0a51f42` |
+| 5 | Notes conditions resolved, no blocking change | THEMIS: "Blocking conditions / required changes: None" |
+| 6 | Acceptance criteria met, no unresolved finding | APOLLO all criteria PASS; THEMIS no blocking finding |
+| 7 | Mergeable, not draft, protection satisfied | MERGEABLE/CLEAN, not draft, base main, no required reviews/checks |
+| 8 | No owner hold / decision / dependency | none on #210 |
+| 9 | Approved merge method, protections preserved | merge-commit via `--match-head-commit`; branch protections unchanged |
+
+### Findings carried forward (non-blocking)
+
+- **THEMIS LOW (F5 residual).** The U57 block body still reads
+  "**Timestamp:** 2026-12-10T00:50Z (observed)" while its header now says the
+  timestamp is a later revision and the U58 block above it is stamped 00:35Z. A
+  recovery reader could read U57 as later than U58. Non-blocking (no current-state
+  fact is affected). Disposition: acknowledged here additively rather than
+  rewriting the landed U57 body, preserving append-only history. U57 content
+  precedes U58; its 00:50Z figure is a later revision time, not its run time.
+
+### Validation evidence
+
+- `gh pr view 210` -> `MERGED`; merge commit `cd84737...`; `mergedAt
+  2026-12-10T01:13:26Z`.
+- `gh api .../commits/cd84737...` parents -> `[aab503b..., fc5d061...]`.
+- `gh api .../commits/cd84737.../check-runs` -> `total_count 0`.
+- `git ls-remote --heads origin athena/checkpoint-u57` -> empty (deleted).
+
+### Blockers / risks / owner decisions
+
+- **No owner decision required this run.** Owner-gated items are unchanged:
+  #184 (A/B/C/D), #200 via #201, #181, #206 pending #208, and #211 (the
+  `VERIFIED_WITH_GAPS` merge-policy question; moot for #171 which merged clean).
+- **Process note.** This run performed its own documentation edit and then obtained
+  independent APOLLO + THEMIS reviews on the resulting exact head before merging.
+  The reviewers ran in separate conversations from distinct clones and posted their
+  own reports; ATHENA did not author, edit, or paraphrase them.
+
+### Exact next safe action
+
+- Reconcile live state, then select the next eligible backlog item. No owner-cleared
+  implementation item is currently open: #206 is frozen pending owner-decision
+  issue #208; #200/#181 are owner-escalated; #184 is owner-gated; #211 is an owner
+  policy question. If the owner has not decided #208/#211, take only a bounded,
+  non-owner-gated engineering-quality item if one is genuinely open and unowned;
+  otherwise surface the pending owner decisions rather than starting owner-gated
+  work. Do not restart #171/#157 or #210 (both merged).
 
 ## Current checkpoint (U59 — 2026-12-10T00:52Z)
 

@@ -35,7 +35,7 @@ def _assert_no_secret(exc: BaseException) -> None:
 
 @pytest.fixture
 def secret_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("READY_ROOM_DECISION_SYSTEMONE_API_KEY", CANARY_KEY)
+    monkeypatch.setenv("READY_ROOM_SYSTEMONE_API_KEY", CANARY_KEY)
     monkeypatch.setenv("READY_ROOM_CALDAV_PASSWORD", CANARY_CALDAV)
     monkeypatch.setenv("READY_ROOM_IMAP_PASSWORD", CANARY_IMAP)
 
@@ -43,7 +43,7 @@ def secret_env(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_live_provider_without_a_key_never_prints_secrets(
     secret_env: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("READY_ROOM_DECISION_SYSTEMONE_API_KEY")
+    monkeypatch.delenv("READY_ROOM_SYSTEMONE_API_KEY")
     settings = Settings(
         decision_provider="typesafe",
         decision_systemone_endpoint="https://systemone.example.test/v1/systemone",

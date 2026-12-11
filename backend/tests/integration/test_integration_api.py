@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.application.services.calendar_service import CalendarService
+from app.application.services.demo_squadron_seed import SQUADRON_ID
 from app.application.services.email_service import EmailService
 from app.calendar.domain import CalendarEvent
 from app.config import Settings
@@ -136,6 +137,7 @@ def test_calendar_capture_creates_task_and_marks_event(client, providers):
     task = capture.json()
     assert task["title"] == "Detachment flight quarters"
     assert task["due_date"] == "2026-03-10"
+    assert task["squadron_id"] == SQUADRON_ID
 
     # Idempotent: capturing again returns the same task.
     again = client.post(f"/api/calendar/events/{event['id']}/tasks", json={})
@@ -185,6 +187,7 @@ def test_mail_capture_creates_task(client, providers):
     task = capture.json()
     assert task["title"] == "Tow bar inspection"
     assert task["category"] == "Maintenance"
+    assert task["squadron_id"] == SQUADRON_ID
 
     # Idempotent.
     again = client.post("/api/mail/messages/%3Cm1@x%3E/tasks", json={})

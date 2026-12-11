@@ -13,7 +13,9 @@ from app.application.commands import (
     UpdateTaskCommand,
 )
 from app.application.ports.persistence import TaskQuery
-from app.domain.tasks.enums import EndType, Frequency, TaskStatus
+from app.domain.tasks.entities import RecurrenceRule, Task
+from app.domain.tasks.enums import EndType, Frequency, TaskScope, TaskStatus
+from app.domain.tasks.value_objects import Assignee
 
 
 def _weekly(services, *, due=None, end_type=EndType.NEVER, end_count=None):
@@ -43,6 +45,60 @@ def test_completing_recurring_task_creates_one_successor(services):
     assert successor.series_id == dto.series_id
     assert successor.occurrence_number == 2
     assert successor.due_date == date(2026, 3, 16)  # next Monday
+
+
+def test_successor_preserves_scope_squadron_and_participation(services):
+    now = services["clock"].now_utc()
+    rule = RecurrenceRule(
+        id="rule-squadron",
+        owner_id="maverick",
+        name="Weekly squadron brief",
+        frequency=Frequency.WEEKLY,
+        interval=1,
+        anchor_date=date(2026, 3, 9),
+        created_at=now,
+        day_of_week=0,
+        next_occurrence=date(2026, 3, 16),
+        occurrences_generated=1,
+    )
+    task = Task.create(
+        id="recurring-squadron-task",
+        owner_id="maverick",
+        title="Weekly squadron brief",
+        category="Operations",
+        now=now,
+        due_date=date(2026, 3, 9),
+        series_id="series-squadron",
+        recurrence_rule_id=rule.id,
+        occurrence_number=1,
+        scope=TaskScope.TEAM,
+        squadron_id="squadron-1",
+        assignee=Assignee.duty_position("pos-1"),
+        collaborator_ids=["goose"],
+        watcher_ids=["iceman"],
+        team_id="team-a",
+        work_type="admin",
+        effort_hours=2.5,
+    )
+    with services["database"].create() as uow:
+        uow.recurrence_rules.save(rule)
+        uow.tasks.save(task)
+        uow.commit()
+
+    services["tasks"].complete_task(services["principal"], task.id)
+
+    with services["database"].create() as uow:
+        successor = uow.tasks.find_open_by_recurrence_rule(rule.id, "maverick")
+
+    assert successor is not None
+    assert successor.squadron_id == "squadron-1"
+    assert successor.scope is TaskScope.TEAM
+    assert successor.team_id == "team-a"
+    assert successor.assignee == Assignee.duty_position("pos-1")
+    assert successor.collaborator_ids == ["goose"]
+    assert successor.watcher_ids == ["iceman"]
+    assert successor.work_type == "admin"
+    assert successor.effort_hours == 2.5
 
 
 def test_completion_idempotent_no_duplicate_successor(services):

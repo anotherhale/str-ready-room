@@ -35,6 +35,7 @@ from .application.services.jev_decisions import JevDecisionService
 from .application.services.jev_proposals import JevProposalService
 from .application.services.recurrence_service import RecurrenceService
 from .application.services.settings_service import SettingsService
+from .application.services.squadron_view import SquadronViewService
 from .application.services.task_service import TaskService
 from .calendar.providers.base import CalendarProvider
 from .calendar.providers.registry import build_calendar_provider
@@ -60,6 +61,7 @@ class Container:
     ids: IdGenerator
     tasks: TaskService
     dashboard: DashboardService
+    squadron_view: SquadronViewService
     briefing: BriefingService
     settings_service: SettingsService
     categories: CategoryService
@@ -139,6 +141,7 @@ def build_container(settings: Settings | None = None) -> Container:
         ids=ids,
         tasks=TaskService(database, authorizer, clock, ids),
         dashboard=DashboardService(database, authorizer, clock),
+        squadron_view=SquadronViewService(database, authorizer, clock),
         briefing=BriefingService(database, authorizer, clock),
         settings_service=SettingsService(database, authorizer, clock, ids),
         categories=CategoryService(database, authorizer, clock, ids),

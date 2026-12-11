@@ -452,6 +452,7 @@ class JevConversationService:
                 title=item.title,
                 detail=detail,
                 task_id=item.id,
+                owner_id=data.get("accountable_owner_id"),
             )
         if item.kind == "member":
             detail = f"role: {data.get('role')} · teams: {', '.join(data.get('team_ids') or []) or 'none'}"

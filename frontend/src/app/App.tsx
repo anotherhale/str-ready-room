@@ -8,15 +8,25 @@ import { CalendarView } from "../features/calendar/CalendarView";
 import { DashboardView } from "../features/dashboard/DashboardView";
 import { MailboxView } from "../features/mailbox/MailboxView";
 import { SettingsView } from "../features/settings/SettingsView";
+import { SquadronView } from "../features/squadron/SquadronView";
 import { InventoryView } from "../features/tasks/InventoryView";
 import { api, ApiError } from "../services/apiClient";
 import { useAppData } from "../services/useAppData";
 import type { CalendarCaptureInput, EmailCaptureInput, Task, TaskCreateInput } from "../types";
 
-type View = "dashboard" | "askgoose" | "inventory" | "calendar" | "mailbox" | "briefing" | "settings";
+type View =
+  | "dashboard"
+  | "squadron"
+  | "askgoose"
+  | "inventory"
+  | "calendar"
+  | "mailbox"
+  | "briefing"
+  | "settings";
 
 const NAV: { id: View; label: string }[] = [
   { id: "dashboard", label: "Dashboard" },
+  { id: "squadron", label: "Squadron" },
   { id: "askgoose", label: "ASK GOOSE" },
   { id: "inventory", label: "Inventory" },
   { id: "calendar", label: "Calendar" },
@@ -195,7 +205,19 @@ export function App() {
           />
         )}
 
-        {view === "askgoose" && <AskGooseView onOpenTask={(taskId) => void openTaskById(taskId)} />}
+        {view === "askgoose" && (
+          <AskGooseView
+            currentUserId={data.principal?.id ?? ""}
+            onOpenTask={(taskId) => void openTaskById(taskId)}
+          />
+        )}
+
+        {view === "squadron" && (
+          <SquadronView
+            currentUserId={data.principal?.id ?? ""}
+            onOpenTask={(taskId) => void openTaskById(taskId)}
+          />
+        )}
 
         {view === "inventory" && (
           <InventoryView

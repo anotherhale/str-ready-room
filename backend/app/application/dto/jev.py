@@ -90,6 +90,7 @@ class Citation:
     title: str
     detail: str
     task_id: str | None = None
+    owner_id: str | None = None
 
 
 @dataclass(frozen=True)

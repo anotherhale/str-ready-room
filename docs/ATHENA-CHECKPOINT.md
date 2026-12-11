@@ -5,8 +5,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U78-close block (topmost) is current**; every
-   block below it is history. The U77 and U78 blocks are on `main` (PR #229 merged
+1. Read this checkpoint completely. The **Squadron View feature block (topmost) is
+   current for the `feature/squadron-view` branch**; the U78-close block remains
+   the latest `main` checkpoint. Every block below it is history. The U77 and U78
+   blocks are on `main` (PR #229 merged
    2026-12-10T14:17:07Z). The U75 block is on `main` (PR #227 merged
    2026-12-10T13:02:32Z). The U74 block is on `main` (PR #225 merged
    2026-12-10T11:07:49Z). The U73 block is on `main` (PR #224 merged
@@ -26,8 +28,86 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U78-close** block's "Exact next safe action". Do not
+4. Continue from the **topmost current block's** "Next safe action". Do not
    restart completed work.
+
+## Current checkpoint (Squadron View feature branch — 2026-12-11)
+
+> **Writer note.** Feature-branch checkpoint. Additive; no `main` state or
+> authority changed. This block records work that is not yet merged.
+
+### State
+
+- **Branch:** `feature/squadron-view`, based on `origin/main` `bcc3959`
+  (`feat(ask-goose): live OpenHands conversational provider (#234)`).
+- **PR:** [#236](https://github.com/anotherhale/str-ready-room/pull/236) is
+  OPEN, not draft, `MERGEABLE`. The feature commit is
+  `4ee848b3beb120ae0941943d19201949faae2ac1`; this checkpoint is a follow-up
+  docs commit on the same branch. CI run `48859635494` passed for the feature
+  commit (tests, Ruff, mypy); the final head is rechecked before merge.
+- **`main`:** unchanged at `bcc3959`; no merge has occurred from this branch.
+
+### Work completed
+
+- Read-only Squadron View end to end: `application/dto/squadron.py`,
+  `application/services/squadron_view.py`, `api/routers/squadron.py`, response
+  schemas, composition wiring.
+- SQL visibility read path: `TaskVisibilityCriteria`,
+  `TaskRepository.list_visible_in_squadron`, and the SQLAlchemy implementation.
+  Owner, share, team, squadron, and duty-position relationships are filtered in
+  SQL; shares apply to any scope. The member task read includes tasks assigned
+  to a duty position the member currently holds.
+- Shared visibility builder `application/services/_task_visibility.py`, used by
+  both the Squadron View and `JevContextAssembler`; ASK GOOSE context is now
+  scope-aware instead of owner-scoped.
+- Frontend Squadron tab: `features/squadron/SquadronView.tsx`, types, API client,
+  navigation, styles, fixtures, and tests.
+- Docs: `docs/architecture/SQUADRON-VIEW.md`, ADR-006 implementation note,
+  `AGENTS.md` scope-aware ASK GOOSE invariant.
+
+### Verification
+
+- Backend: 567 tests green; `ruff check app tests` clean; `mypy` clean (180
+  source files).
+- Frontend: `npm test -- --run` 52/52 passing; `npm run build` clean.
+- Seeded API exercise: `/api/squadron` returned 14 active members, 5 teams,
+  37 open tasks, 4 overdue, 4 unassigned; member task filters returned 200.
+- ASK GOOSE fake provider: the four supported demo questions are grounded and
+  cited with the scope-aware bundle. Unsupported questions (per-member overdue,
+  unassigned-owner list, due-soon list) still fall back to the ungrounded
+  overview; do not claim them as supported.
+- Live OpenHands inference: blocked. The prior live run returned HTTP 401; no
+  current `READY_ROOM_OPENHANDS_API_KEY` is present in the environment. A secure
+  secret request was issued. A mocked test is not live-inference evidence.
+
+### Independent assurance
+
+- THEMIS reviewed `ce25168ad9f8f4f9588f4ec2ce434512b8a1eef6` and returned
+  **REJECT** with one HIGH finding: the new scope-aware read path dropped every
+  task with `squadron_id = NULL`, including recurrence successors and
+  calendar/email captures. The finding is reproduced by the new regression
+  tests.
+- Remediation complete (final head is the commit containing this checkpoint;
+  see PR #236): successor creation now inherits `squadron_id`, `scope`,
+  assignee, team, shares, work type, and effort from the completed occurrence;
+  calendar/email capture resolve `squadron_id` from the actor's roster; the read
+  path keeps an actor's own legacy null-tenant rows visible until the #32
+  backfill; the share predicate now uses exact substring matching instead of
+  `LIKE` (no wildcard/case-folding over-grant) with compile coverage for both
+  SQLite and PostgreSQL; ASK GOOSE task citations carry `owner_id` and the UI
+  only links citations the viewer owns; the dead demo task builder was removed.
+  Fresh THEMIS and APOLLO reviews are required for the final head SHA.
+- APOLLO's first pass on the pre-remediation SHA is not merge evidence; its
+  verdict is invalidated by the new commit.
+
+### Next safe action
+
+1. Commit and push the THEMIS remediation; wait for Backend CI on the new head.
+2. Request fresh THEMIS review and APOLLO verification against the exact new
+   PR head SHA; do not merge without the nine-condition ATHENA gate.
+3. If the live key arrives, run the live ASK GOOSE check with sanitised evidence
+   only; otherwise record the blocker on the PR.
+4. Recheck CI and the exact SHA before any merge.
 
 ## Current checkpoint (U78 close — merge of PR #229)
 

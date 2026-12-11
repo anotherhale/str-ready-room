@@ -14,9 +14,10 @@ const CITATION_RE = /(\[(?:task|series|member|team|position|squadron):[A-Za-z0-9
 
 interface Props {
   onOpenTask: (taskId: string) => void;
+  currentUserId?: string;
 }
 
-export function AskGooseView({ onOpenTask }: Props) {
+export function AskGooseView({ onOpenTask, currentUserId = "" }: Props) {
   const [status, setStatus] = useState<JevStatus | null>(null);
   const [question, setQuestion] = useState("");
   const [history, setHistory] = useState<JevHistoryTurn[]>([]);
@@ -93,6 +94,12 @@ export function AskGooseView({ onOpenTask }: Props) {
     return "No AI provider configured";
   }
 
+  function canOpenTask(citation: JevCitation): boolean {
+    return Boolean(
+      citation.task_id && citation.owner_id && citation.owner_id === currentUserId,
+    );
+  }
+
   function renderAnswer(text: string) {
     const parts = text.split(CITATION_RE);
     return parts.map((part, index) => {
@@ -104,8 +111,8 @@ export function AskGooseView({ onOpenTask }: Props) {
           type="button"
           className="citation-chip"
           title={`${citation.title} — ${citation.detail}`}
-          onClick={() => citation.task_id && onOpenTask(citation.task_id)}
-          disabled={!citation.task_id}
+          onClick={() => canOpenTask(citation) && onOpenTask(citation.task_id!)}
+          disabled={!canOpenTask(citation)}
         >
           {citation.kind === "task" ? citation.title : part.slice(1, -1)}
         </button>
@@ -194,8 +201,8 @@ export function AskGooseView({ onOpenTask }: Props) {
                     <button
                       type="button"
                       className="citation-link"
-                      onClick={() => citation.task_id && onOpenTask(citation.task_id)}
-                      disabled={!citation.task_id}
+                      onClick={() => canOpenTask(citation) && onOpenTask(citation.task_id!)}
+                      disabled={!canOpenTask(citation)}
                     >
                       <strong>{citation.title}</strong>
                       <span>

@@ -80,6 +80,7 @@ class TaskService:
 
         with self._database.create() as uow:
             settings = self._settings(uow, principal)
+            roster = uow.squadron.get_roster(principal.id)
             task = Task.create(
                 id=self._ids.new_id(),
                 owner_id=principal.id,
@@ -89,6 +90,7 @@ class TaskService:
                 priority=command.priority,
                 description=command.description,
                 due_date=command.due_date,
+                squadron_id=roster.squadron_id if roster else None,
             )
             if command.recurrence is not None:
                 rule = self._build_rule(command.recurrence, principal, now, anchor=command.due_date)
@@ -331,6 +333,14 @@ class TaskService:
             series_id=task.series_id,
             recurrence_rule_id=rule.id,
             occurrence_number=task.occurrence_number + 1,
+            scope=task.scope,
+            squadron_id=task.squadron_id,
+            assignee=task.assignee,
+            collaborator_ids=list(task.collaborator_ids),
+            watcher_ids=list(task.watcher_ids),
+            team_id=task.team_id,
+            work_type=task.work_type,
+            effort_hours=task.effort_hours,
         )
         task.record_event(
             SuccessorTaskCreated(

@@ -9,6 +9,9 @@ import type {
   EmailSummary,
   MailboxStatus,
   Settings,
+  SquadronMember,
+  SquadronMemberTasks,
+  SquadronOverview,
   Task,
 } from "../types";
 
@@ -163,6 +166,124 @@ export function makeMailboxStatus(overrides: Partial<MailboxStatus> = {}): Mailb
     message_count: 0,
     captured_count: 0,
     detail: null,
+    ...overrides,
+  };
+}
+
+export function makeSquadronMember(overrides: Partial<SquadronMember> = {}): SquadronMember {
+  return {
+    user_id: "goose",
+    display_name: "Goose Bradshaw",
+    role: "officer",
+    membership_status: "active",
+    team_ids: ["team-ops"],
+    team_names: ["Operations"],
+    duty_position_ids: ["pos-duty-officer"],
+    duty_position_names: ["Duty Officer"],
+    open_task_count: 3,
+    overdue_task_count: 1,
+    owned_open_task_count: 1,
+    assigned_open_task_count: 2,
+    ...overrides,
+  };
+}
+
+export function makeSquadronOverview(overrides: Partial<SquadronOverview> = {}): SquadronOverview {
+  const goose = makeSquadronMember();
+  const iceman = makeSquadronMember({
+    user_id: "iceman",
+    display_name: "Iceman Kazansky",
+    role: "team_lead",
+    team_ids: ["team-mx"],
+    team_names: ["Maintenance"],
+    duty_position_ids: ["pos-maint-control"],
+    duty_position_names: ["Maintenance Control"],
+    open_task_count: 2,
+    overdue_task_count: 0,
+  });
+  return {
+    squadron_id: "sqn-vfa101",
+    squadron_name: "VFA-101 Detachment, Ready Room",
+    today: "2026-03-10",
+    timezone: "America/New_York",
+    warning_window_days: 3,
+    active_member_count: 2,
+    team_count: 2,
+    open_task_count: 5,
+    overdue_task_count: 1,
+    unassigned_task_count: 1,
+    summary: "5 open task(s), 1 overdue, 1 unassigned across 2 active member(s) in 2 team(s).",
+    members: [goose, iceman],
+    teams: [
+      { id: "team-ops", name: "Operations", member_count: 1, open_task_count: 3, overdue_task_count: 1 },
+      { id: "team-mx", name: "Maintenance", member_count: 1, open_task_count: 2, overdue_task_count: 0 },
+    ],
+    duty_positions: [
+      {
+        id: "pos-duty-officer",
+        name: "Duty Officer",
+        team_id: "team-ops",
+        team_name: "Operations",
+        holder_id: "goose",
+        holder_display_name: "Goose Bradshaw",
+        vacant: false,
+      },
+      {
+        id: "pos-safety-officer",
+        name: "Safety Officer",
+        team_id: "team-ops",
+        team_name: "Operations",
+        holder_id: null,
+        holder_display_name: null,
+        vacant: true,
+      },
+    ],
+    unassigned_tasks: [
+      makeTask({
+        id: "unassigned-1",
+        title: "Consolidate monthly readiness report",
+        assignee: null,
+        scope: "squadron",
+        team_id: "team-ops",
+        urgency: "up_next",
+        days_until_due: 5,
+      }),
+    ],
+    ...overrides,
+  };
+}
+
+export function makeSquadronMemberTasks(
+  overrides: Partial<SquadronMemberTasks> = {},
+): SquadronMemberTasks {
+  return {
+    member: makeSquadronMember(),
+    tasks: [
+      makeTask({
+        id: "ops-overdue",
+        title: "Prepare Monday morning detachment brief",
+        owner_id: "maverick",
+        assignee: { kind: "user", id: "goose" },
+        scope: "squadron",
+        team_id: "team-ops",
+        urgency: "overdue",
+        days_until_due: -2,
+        work_type: "mission_support",
+        effort_hours: 2.5,
+        description: "Weekly brief: flying schedule, maintenance status, and admin items.",
+      }),
+      makeTask({
+        id: "ops-open",
+        title: "Verify night-flying currency",
+        owner_id: "maverick",
+        assignee: { kind: "user", id: "goose" },
+        scope: "squadron",
+        team_id: "team-ops",
+        urgency: "up_next",
+        days_until_due: 2,
+      }),
+    ],
+    total: 2,
     ...overrides,
   };
 }

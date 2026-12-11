@@ -1,9 +1,11 @@
 """Authorised, bounded context assembly for ASK GOOSE (ADR-009 §4).
 
-The assembler is an ordinary read path.  It calls the same owner-scoped task
-repository the API uses, plus a roster projection that returns nothing without
-an ACTIVE squadron membership.  Denied records are never fetched, so they cannot
-leak through counts or citations.
+The assembler is an ordinary read path.  For an ACTIVE member it applies the
+same ADR-006 visibility criteria as the squadron view, in SQL, so the bundle
+includes personal, shared, team, and squadron work the asker may read without
+ever fetching a denied row.  A member with no roster projection falls back to
+owner-scoped tasks and reports that limitation.  Denied records are never
+fetched, so they cannot leak through counts or citations.
 """
 from __future__ import annotations
 
@@ -17,6 +19,7 @@ from ...domain.tasks.enums import TaskStatus, Urgency
 from ...domain.tasks.urgency import compute_urgency, days_until_due
 from ..dto.jev import ContextItem, JevContext
 from ..ports.persistence import DatabaseFactoryPort, TaskQuery
+from ._task_visibility import visibility_for
 
 OPEN_TASK_CAP = 30
 CLOSED_TASK_CAP = 10
@@ -48,9 +51,14 @@ class JevContextAssembler:
                 owner_id=principal.id, timezone=principal.timezone
             )
             today = self._clock.today(settings.timezone)
-            tasks = uow.tasks.list(TaskQuery(include_all_statuses=True), principal.id)
-            rules = uow.recurrence_rules.list_all(principal.id)
             roster = uow.squadron.get_roster(principal.id)
+            if roster is not None:
+                tasks = uow.tasks.list_visible_in_squadron(
+                    visibility_for(roster, principal), include_all_statuses=True
+                )
+            else:
+                tasks = uow.tasks.list(TaskQuery(include_all_statuses=True), principal.id)
+            rules = uow.recurrence_rules.list_all(principal.id)
 
         warnings: list[str] = []
         if roster is None:

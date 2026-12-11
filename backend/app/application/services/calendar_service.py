@@ -269,6 +269,7 @@ class CalendarService:
             if description is None:
                 description = self._event_digest(record)
 
+            roster = uow.squadron.get_roster(principal.id)
             task = Task.create(
                 id=self._ids.new_id(),
                 owner_id=principal.id,
@@ -278,6 +279,7 @@ class CalendarService:
                 priority=command.priority or Priority.NORMAL,
                 description=description,
                 due_date=due_date,
+                squadron_id=roster.squadron_id if roster else None,
             )
             uow.tasks.save(task)
             record.task_id = task.id

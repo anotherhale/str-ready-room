@@ -153,7 +153,8 @@ def test_fabricated_citations_and_urls_are_removed() -> None:
     provider = StaticProvider(
         "Real record [task:t1]. Fabricated [task:invented]. Invented kind [source:abc]. "
         "The cutoff was UTC:14:30 and ISO:8601 is the standard. "
-        "See https://example.invalid/record."
+        "See https://example.invalid/record, www.example.invalid/record, "
+        "and example.invalid/foo."
     )
     service = _service(provider)
 
@@ -165,8 +166,22 @@ def test_fabricated_citations_and_urls_are_removed() -> None:
     assert "UTC:14:30" in answer.answer
     assert "ISO:8601" in answer.answer
     assert "https://example.invalid" not in answer.answer
+    assert "www.example.invalid" not in answer.answer
+    assert "example.invalid/foo" not in answer.answer
     assert any("did not resolve to authorised context" in w for w in answer.warnings)
     assert any("unverified URL" in w for w in answer.warnings)
+    assert answer.grounded is True
+
+
+def test_fabricated_prefix_does_not_corrupt_a_valid_citation() -> None:
+    provider = StaticProvider("Fabricated [task:t]. Valid [task:t1].")
+    service = _service(provider)
+
+    answer = service.ask(PRINCIPAL, "What is due today?")
+
+    assert [citation.citation_id for citation in answer.citations] == ["task:t1"]
+    assert "[task:t1]" in answer.answer
+    assert "[task:t]" not in answer.answer
     assert answer.grounded is True
 
 

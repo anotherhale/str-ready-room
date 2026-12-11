@@ -117,6 +117,20 @@ describe("AskGooseView", () => {
     expect(await screen.findAllByText(/Live model: openhands\/deepseek-v4.1-flash/)).not.toHaveLength(0);
   });
 
+  it("reports no AI provider when the provider is disabled", async () => {
+    vi.mocked(api.getJevStatus).mockResolvedValue({
+      available: false,
+      provider: "none",
+      provider_kind: "none",
+      detail: null,
+    });
+
+    render(<AskGooseView onOpenTask={vi.fn()} />);
+
+    expect(await screen.findByText("No AI provider configured")).toBeInTheDocument();
+    expect(screen.getByText("No AI provider configured").className).toContain("unavailable");
+  });
+
   it("reports provider unavailable when the live call did not succeed", async () => {
     vi.mocked(api.getJevStatus).mockResolvedValue({
       available: true,

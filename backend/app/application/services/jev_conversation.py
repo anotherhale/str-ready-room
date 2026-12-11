@@ -35,7 +35,11 @@ _CITATION_RE = re.compile(
 _BRACKETED_CITATION_RE = re.compile(
     r"\[([A-Za-z][A-Za-z0-9_]*):([A-Za-z0-9_-]+)\]"
 )
-_URL_RE = re.compile(r"https?://[^\s)\]]+")
+_URL_RE = re.compile(
+    r"https?://[^\s)\]]+"
+    r"|\bwww\.[^\s)\]]+"
+    r"|\b(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?:/[^\s)\]]*)?"
+)
 
 SYSTEM_PROMPT = """You are ASK GOOSE, the bounded operations assistant inside READY ROOM.
 Answer only from the authorised CONTEXT envelope and the DETERMINISTIC ANALYSIS
@@ -307,7 +311,14 @@ class JevConversationService:
             if f"{match.group(1)}:{match.group(2)}" not in valid_ids
         )
         for citation_id in sorted(unknown):
-            text = text.replace(f"[{citation_id}]", "").replace(citation_id, "")
+            text = text.replace(f"[{citation_id}]", "")
+            # Boundary-aware removal keeps an unknown prefix from corrupting a
+            # longer valid citation (task:t must not match inside task:t1).
+            text = re.sub(
+                rf"(?<![A-Za-z0-9_-]){re.escape(citation_id)}(?![A-Za-z0-9_-])",
+                "",
+                text,
+            )
         if unknown:
             answer_warnings.append(
                 f"Removed {len(unknown)} citation(s) that did not resolve to authorised context."

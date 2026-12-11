@@ -10,6 +10,10 @@ dependencies = [
     "pydantic-settings>=2.3,<3.0",
     "sqlalchemy>=2.0,<3.0",
     "tzdata>=2024.1",
+    # Live ASK GOOSE adapter. Imported lazily, so the default offline provider
+    # never constructs an SDK client; installed so the live adapter is available
+    # in the runtime image.
+    "openhands-sdk>=1.66,<2.0",
 ]
 
 [project.optional-dependencies]

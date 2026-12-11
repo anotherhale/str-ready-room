@@ -31,6 +31,14 @@ class FakeJevProvider:
     def name(self) -> str:
         return "fake"
 
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def status_detail(self) -> str | None:
+        return None
+
     def complete(self, request: ChatRequest) -> ChatResponse:
         if request.max_output_tokens < 1 or request.timeout_seconds <= 0:
             raise ValueError("output token and timeout limits must be positive")

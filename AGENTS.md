@@ -190,8 +190,26 @@ here. Keep this file current when a durable invariant or boundary changes.
   repository, or connection string.
 - **Provider selection is registry-only, and the default is offline.** `fake`
   (deterministic, credential-free) is the default; `none` disables Jev without
-  affecting the app; an unknown name is a configuration error; a network provider
-  with missing credentials fails closed at construction.
+  affecting the app; an unknown name is a configuration error. A network
+  provider with missing credentials never makes a live call: the decision
+  providers fail closed at construction, while the conversational `openhands`
+  provider is constructed unavailable so ASK GOOSE can report it and fall back
+  to deterministic analysis.
+- **The live provider is a direct SDK completion, not an agent.** `openhands`
+  selects `OpenHandsJevProvider`, which calls the OpenHands SDK `LLM.completion`
+  with text messages only. It never constructs an agent, tool, workspace, or
+  shell. It requires an OpenHands LLM API key (`READY_ROOM_OPENHANDS_API_KEY`)
+  and a model id carrying the `openhands/` prefix. A bare model id fails closed
+  at construction; a missing key constructs the provider unavailable, and ASK
+  GOOSE reports it and falls back to deterministic analysis without attempting a
+  live call. The default model is `openhands/deepseek-v4.1-flash`. The adapter
+  defaults to `reasoning_effort=none` and a bounded output budget so reasoning
+  tokens do not consume the answer.
+- **A live failure falls back to the deterministic analyser.** On a provider
+  error the conversation service reruns `FakeJevProvider` and reports
+  `provider_kind=deterministic_fake`; the answer is never labelled live. The
+  model may not invent citations or URLs: unknown citation ids and URL-like
+  strings are stripped and warned about.
 - **Context assembly is a scoped read path.** It builds one `ScopeCriteria` from
   the resolved principal and calls the same scoped repository methods as the API,
   so post-filtering, unscoped queries, and leaking counts are not possible.

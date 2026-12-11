@@ -21,7 +21,8 @@ RUN pip install --no-cache-dir \
     "pydantic>=2.7,<3.0" \
     "pydantic-settings>=2.3,<3.0" \
     "sqlalchemy>=2.0,<3.0" \
-    "tzdata>=2024.1"
+    "tzdata>=2024.1" \
+    "openhands-sdk>=1.66,<2.0"
 
 COPY app ./app
 

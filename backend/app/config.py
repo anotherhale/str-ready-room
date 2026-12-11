@@ -6,8 +6,9 @@ defaults.  This is the only place environment values are read.
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
-from pydantic import Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 #: Curated shortlist of IANA zones offered in the Settings selector.  Validation
@@ -55,7 +56,55 @@ class Settings(BaseSettings):
     authorization_engine: str = "policy"
 
     # --- Jev AI (offline deterministic provider by default) ---------
+    # ``fake`` is the credential-free deterministic analyser. ``none`` disables
+    # ASK GOOSE without affecting the rest of the app. ``openhands`` selects the
+    # live OpenHands SDK adapter, which requires an OpenHands LLM API key and a
+    # model id carrying the ``openhands/`` proxy prefix. An unknown name is a
+    # configuration error.
     jev_provider: str = "fake"
+    jev_model: str = Field(
+        default="openhands/deepseek-v4.1-flash",
+        validation_alias=AliasChoices(
+            "jev_model",
+            "READY_ROOM_JEV_MODEL",
+            "READY_ROOM_CHAT_MODEL",
+        ),
+    )
+    #: OpenHands LLM API key (not an OpenHands Cloud API key). Kept as a
+    #: SecretStr and never echoed in status, diagnostics, or exceptions.
+    jev_openhands_api_key: SecretStr | None = Field(
+        default=None,
+        repr=False,
+        validation_alias=AliasChoices(
+            "jev_openhands_api_key",
+            "READY_ROOM_JEV_OPENHANDS_API_KEY",
+            "READY_ROOM_OPENHANDS_API_KEY",
+            "OPENHANDS_LLM_API_KEY",
+            "LLM_API_KEY",
+        ),
+    )
+    jev_timeout_seconds: float = Field(
+        default=30.0,
+        gt=0,
+        le=120.0,
+        validation_alias=AliasChoices(
+            "jev_timeout_seconds",
+            "READY_ROOM_JEV_TIMEOUT_SECONDS",
+            "READY_ROOM_CHAT_TIMEOUT_SECONDS",
+        ),
+    )
+    jev_max_output_tokens: int = Field(default=4000, ge=1, le=8192)
+    #: Summarisation does not need chain-of-thought; reasoning tokens compete
+    #: with the answer for the output budget.  ``none`` keeps the response
+    #: bounded and makes the model explain the supplied analysis rather than
+    #: re-derive it.
+    jev_reasoning_effort: Literal["none", "low", "medium", "high", "xhigh"] = Field(
+        default="none",
+        validation_alias=AliasChoices(
+            "jev_reasoning_effort",
+            "READY_ROOM_JEV_REASONING_EFFORT",
+        ),
+    )
 
     # --- decision intelligence (structured, advisory; off by default) ---
     # Decisioning is independent of the conversational provider.  It is off by

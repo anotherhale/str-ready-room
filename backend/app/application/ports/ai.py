@@ -70,4 +70,14 @@ class JevProvider(Protocol):
     @property
     def name(self) -> str: ...
 
+    @property
+    def available(self) -> bool:
+        """Whether the provider is configured and can serve a request."""
+        ...
+
+    @property
+    def status_detail(self) -> str | None:
+        """A safe, human-readable reason when ``available`` is false."""
+        ...
+
     def complete(self, request: ChatRequest) -> ChatResponse: ...

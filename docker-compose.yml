@@ -43,6 +43,21 @@ services:
       READY_ROOM_IMAP_PASSWORD: readyroom
       READY_ROOM_SMTP_HOST: greenmail
       READY_ROOM_SMTP_PORT: "3025"
+      # --- ASK GOOSE conversational provider (offline fake by default) ----
+      # fake (default, deterministic, credential-free), none/off (disabled), or
+      # openhands (live model through the OpenHands LLM proxy). The live adapter
+      # requires an OpenHands LLM API key (sk-...) and a model id with the
+      # openhands/ prefix. Keep the key in your shell or a root .env file; never
+      # commit it. Without a key the provider is reported unavailable and ASK
+      # GOOSE falls back to deterministic analysis.
+      #   READY_ROOM_JEV_PROVIDER=openhands \
+      #   READY_ROOM_OPENHANDS_API_KEY=sk-... docker compose up --build
+      READY_ROOM_JEV_PROVIDER: ${READY_ROOM_JEV_PROVIDER:-fake}
+      READY_ROOM_JEV_MODEL: ${READY_ROOM_JEV_MODEL:-openhands/deepseek-v4.1-flash}
+      READY_ROOM_OPENHANDS_API_KEY: ${READY_ROOM_OPENHANDS_API_KEY:-}
+      READY_ROOM_JEV_TIMEOUT_SECONDS: ${READY_ROOM_JEV_TIMEOUT_SECONDS:-30}
+      READY_ROOM_JEV_MAX_OUTPUT_TOKENS: ${READY_ROOM_JEV_MAX_OUTPUT_TOKENS:-4000}
+      READY_ROOM_JEV_REASONING_EFFORT: ${READY_ROOM_JEV_REASONING_EFFORT:-none}
     volumes:
       - ready_room_data:/data
     expose:

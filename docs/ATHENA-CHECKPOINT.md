@@ -40,12 +40,13 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 - **Branch:** `feature/squadron-view`, based on `origin/main` `bcc3959`
   (`feat(ask-goose): live OpenHands conversational provider (#234)`).
-- **PR:** [#236](https://github.com/anotherhale/str-ready-room/pull/236) is
-  OPEN, not draft, `MERGEABLE`. The feature commit is
-  `4ee848b3beb120ae0941943d19201949faae2ac1`; this checkpoint is a follow-up
-  docs commit on the same branch. CI run `48859635494` passed for the feature
-  commit (tests, Ruff, mypy); the final head is rechecked before merge.
-- **`main`:** unchanged at `bcc3959`; no merge has occurred from this branch.
+- **PR:** [#236](https://github.com/anotherhale/str-ready-room/pull/236) was
+  OPEN, not draft, `MERGEABLE` at final head
+  `fdcb9a99f2d494c54f301afef77136aeb969b58f`; it was squash-merged on
+  2026-12-11T20:34:39Z.
+- **`main`:** PR #236 merged as
+  `67d4a2dfa70d51716ec1d3f2372f4d550c36c293` (2026-12-11T20:34:39Z); the remote
+  feature branch was deleted; post-merge Backend CI run `48870266009` passed.
 
 ### Work completed
 
@@ -67,9 +68,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ### Verification
 
-- Backend: 567 tests green; `ruff check app tests` clean; `mypy` clean (180
+- Backend: 572 tests green; `ruff check app tests` clean; `mypy` clean (180
   source files).
-- Frontend: `npm test -- --run` 52/52 passing; `npm run build` clean.
+- Frontend: `npm test -- --run` 53/53 passing; `npm run build` clean.
 - Seeded API exercise: `/api/squadron` returned 14 active members, 5 teams,
   37 open tasks, 4 overdue, 4 unassigned; member task filters returned 200.
 - ASK GOOSE fake provider: the four supported demo questions are grounded and
@@ -96,18 +97,25 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   `LIKE` (no wildcard/case-folding over-grant) with compile coverage for both
   SQLite and PostgreSQL; ASK GOOSE task citations carry `owner_id` and the UI
   only links citations the viewer owns; the dead demo task builder was removed.
-  Fresh THEMIS and APOLLO reviews are required for the final head SHA.
+  Fresh THEMIS and APOLLO reviews were obtained for the final head SHA.
+- Final independent evidence at `fdcb9a99f2d494c54f301afef77136aeb969b58f`:
+  THEMIS **APPROVE_WITH_NOTES** (no CRITICAL/HIGH; notes recorded as
+  follow-ups) and APOLLO **VERIFIED** (F1 dialect coverage and F2 foreign
+  citation linking closed; no regression). Backend CI run `48867870630`
+  passed. The nine-condition gate was satisfied and PR #236 was squash-merged.
 - APOLLO's first pass on the pre-remediation SHA is not merge evidence; its
   verdict is invalidated by the new commit.
 
 ### Next safe action
 
-1. Commit and push the THEMIS remediation; wait for Backend CI on the new head.
-2. Request fresh THEMIS review and APOLLO verification against the exact new
-   PR head SHA; do not merge without the nine-condition ATHENA gate.
-3. If the live key arrives, run the live ASK GOOSE check with sanitised evidence
-   only; otherwise record the blocker on the PR.
-4. Recheck CI and the exact SHA before any merge.
+1. Track THEMIS's non-blocking notes as follow-ups: assignee-read semantics vs
+   ADR-006 §4, personal-scope wording, overdue/status filter UX, a backend
+   assertion for foreign citation `owner_id`, a PostgreSQL-executed visibility
+   test, a frontend CI workflow, and explicit roster-read permission checks in
+   ASK GOOSE context.
+2. If the live key arrives, run the live ASK GOOSE check with sanitised evidence
+   only; otherwise record the blocker.
+3. Do not re-open PR #236; open bounded follow-up issues/PRs.
 
 ## Current checkpoint (U78 close — merge of PR #229)
 

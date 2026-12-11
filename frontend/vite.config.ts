@@ -36,6 +36,15 @@ export default defineConfig(({ mode }) => {
     build: {
       outDir: "dist",
       sourcemap: false,
+      rollupOptions: {
+        output: {
+          // Keep the Markdown renderer's parser/highlighter in its own chunk so
+          // the core app bundle stays small and the vendor code caches well.
+          manualChunks: {
+            markdown: ["react-markdown", "remark-gfm", "rehype-highlight"],
+          },
+        },
+      },
     },
   };
 });

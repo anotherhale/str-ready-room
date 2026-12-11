@@ -91,8 +91,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   `scope`, assignee, team, shares, work type, and effort from the completed
   occurrence; calendar/email capture resolve `squadron_id` from the actor's
   roster; the read path keeps an actor's own legacy null-tenant rows visible
-  until the #32 backfill; the dead demo task builder was removed. Fresh THEMIS
-  and APOLLO reviews are required for the new head SHA.
+  until the #32 backfill; the share predicate now uses exact substring matching
+  instead of `LIKE` (no wildcard/case-folding over-grant); the dead demo task
+  builder was removed. Fresh THEMIS and APOLLO reviews are required for the new
+  head SHA.
 - APOLLO's first pass on the pre-remediation SHA is not merge evidence; its
   verdict is invalidated by the new commit.
 

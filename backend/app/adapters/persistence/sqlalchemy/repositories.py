@@ -129,14 +129,24 @@ class SqlAlchemyTaskRepository:
         team-scoped work, and every active squadron member for squadron-scoped
         work.  A team-scoped task is never widened to the whole squadron.
         """
-        quoted_actor = f'%"{visibility.actor_id}"%'
+        quoted_actor = f'"{visibility.actor_id}"'
+        dialect = self._session.get_bind().dialect.name
+        # Exact substring match avoids LIKE's wildcard and case-folding
+        # semantics (SQLite folds ASCII case, PostgreSQL does not).
+        if dialect == "sqlite":
+            share_clause = or_(
+                func.instr(TaskRow.collaborator_ids, quoted_actor) > 0,
+                func.instr(TaskRow.watcher_ids, quoted_actor) > 0,
+            )
+        else:
+            share_clause = or_(
+                func.strpos(TaskRow.collaborator_ids, quoted_actor) > 0,
+                func.strpos(TaskRow.watcher_ids, quoted_actor) > 0,
+            )
         clauses = [
             TaskRow.owner_id == visibility.actor_id,
             TaskRow.scope == TaskScope.SQUADRON.value,
-            or_(
-                TaskRow.collaborator_ids.like(quoted_actor),
-                TaskRow.watcher_ids.like(quoted_actor),
-            ),
+            share_clause,
             and_(
                 TaskRow.assignee_kind == AssigneeKind.USER.value,
                 TaskRow.assignee_id == visibility.actor_id,

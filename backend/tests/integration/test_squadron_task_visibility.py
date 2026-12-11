@@ -182,6 +182,22 @@ def test_unassigned_filter_returns_only_tasks_without_an_assignee(engine: Engine
     assert {"squadron", "team-a", "personal-alice", "shared-alice", "watched-alice"} <= visible
 
 
+def test_share_predicate_does_not_treat_wildcards_as_matches(engine: Engine) -> None:
+    with Session(engine) as session:
+        repository = SqlAlchemyTaskRepository(session)
+        repository.save(_task("shared-alice", "bob", collaborators=("alice",)))
+        repository.save(_task("watched-carol", "bob", watchers=("carol",)))
+        session.commit()
+
+    with Session(engine) as session:
+        repository = SqlAlchemyTaskRepository(session)
+        tasks = repository.list_visible_in_squadron(
+            TaskVisibilityCriteria(squadron_id="squadron-1", actor_id="%")
+        )
+
+    assert {task.id for task in tasks} == set()
+
+
 def test_actor_owned_legacy_null_squadron_task_remains_visible(engine: Engine) -> None:
     with Session(engine) as session:
         repository = SqlAlchemyTaskRepository(session)

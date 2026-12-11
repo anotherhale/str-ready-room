@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { MarkdownRenderer, type MarkdownCitationContext } from "../../components/MarkdownRenderer/MarkdownRenderer";
 import { api, ApiError } from "../../services/apiClient";
 import type { JevAnswer, JevCitation, JevHistoryTurn, JevStatus } from "../../types";
 
@@ -9,8 +10,6 @@ const SAMPLE_QUESTIONS = [
   "What tasks can I delegate to members of my squad?",
   "Who appears to have capacity to take on more work this week?",
 ];
-
-const CITATION_RE = /(\[(?:task|series|member|team|position|squadron):[A-Za-z0-9_-]+\])/g;
 
 interface Props {
   onOpenTask: (taskId: string) => void;
@@ -94,31 +93,22 @@ export function AskGooseView({ onOpenTask, currentUserId = "" }: Props) {
     return "No AI provider configured";
   }
 
-  function canOpenTask(citation: JevCitation): boolean {
-    return Boolean(
-      citation.task_id && citation.owner_id && citation.owner_id === currentUserId,
-    );
-  }
+  const canOpenTask = useCallback(
+    (citation: JevCitation): boolean =>
+      Boolean(citation.task_id && citation.owner_id && citation.owner_id === currentUserId),
+    [currentUserId],
+  );
 
-  function renderAnswer(text: string) {
-    const parts = text.split(CITATION_RE);
-    return parts.map((part, index) => {
-      const citation = citationsById.get(part.slice(1, -1));
-      if (!citation) return <span key={index}>{part}</span>;
-      return (
-        <button
-          key={index}
-          type="button"
-          className="citation-chip"
-          title={`${citation.title} — ${citation.detail}`}
-          onClick={() => canOpenTask(citation) && onOpenTask(citation.task_id!)}
-          disabled={!canOpenTask(citation)}
-        >
-          {citation.kind === "task" ? citation.title : part.slice(1, -1)}
-        </button>
-      );
-    });
-  }
+  const citationContext = useMemo<MarkdownCitationContext>(
+    () => ({
+      citationsById,
+      canOpen: canOpenTask,
+      onOpen: (citation) => {
+        if (citation.task_id) onOpenTask(citation.task_id);
+      },
+    }),
+    [citationsById, canOpenTask, onOpenTask],
+  );
 
   return (
     <section className="ask-goose" aria-label="ASK GOOSE">
@@ -190,7 +180,13 @@ export function AskGooseView({ onOpenTask, currentUserId = "" }: Props) {
           </div>
 
           {!answer.available && <p className="answer-unavailable">{answer.answer}</p>}
-          {answer.available && <p className="answer-body">{renderAnswer(answer.answer)}</p>}
+          {answer.available && (
+            <MarkdownRenderer
+              content={answer.answer}
+              citationContext={citationContext}
+              className="answer-body"
+            />
+          )}
 
           {answer.citations.length > 0 && (
             <div className="answer-citations">

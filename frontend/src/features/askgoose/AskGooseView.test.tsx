@@ -182,4 +182,68 @@ describe("AskGooseView", () => {
     expect(screen.getAllByText("Provider unavailable")[0].className).toContain("unavailable");
     expect(screen.queryByText(/Live model: openhands/)).not.toBeInTheDocument();
   });
+
+  it("renders a Markdown briefing with headings, lists, tables, and citations", async () => {
+    vi.mocked(api.askGoose).mockResolvedValue({
+      ...answer,
+      provider: "openhands/deepseek-v4.1-flash",
+      provider_kind: "live",
+      answer: [
+        "## Administrative Workload",
+        "",
+        "**Administrative and mission-support work accounts for 5 of 12 open tasks (42%).**",
+        "",
+        "- Open tasks analysed: 12",
+        "- Administrative work: 5",
+        "",
+        "### Where the load concentrates",
+        "",
+        "1. Flight Administration — 3 open tasks. [task:t1]",
+        "2. Supply — 2 open tasks.",
+        "",
+        "| Category | Open |",
+        "| --- | --- |",
+        "| Flight Admin | 3 |",
+        "",
+        "> Recommendation, not a fact: protect mission hours.",
+      ].join("\n"),
+    });
+
+    const onOpenTask = vi.fn();
+    render(<AskGooseView currentUserId="maverick" onOpenTask={onOpenTask} />);
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /Where is my squadron spending the most time on administrative work/,
+      }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Administrative Workload" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Where the load concentrates" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getAllByRole("list").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText(/## Administrative Workload/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getAllByRole("button", { name: /Reconcile fuel card receipts/ })[0]);
+    expect(onOpenTask).toHaveBeenCalledWith("t1");
+  });
+
+  it("keeps the answer card and provider indicator with an empty Markdown answer", async () => {
+    vi.mocked(api.askGoose).mockResolvedValue({ ...answer, answer: "" });
+    render(<AskGooseView onOpenTask={vi.fn()} />);
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /Where is my squadron spending the most time on administrative work/,
+      }),
+    );
+
+    expect(await screen.findByText(/Grounded in cited records/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Deterministic offline analysis/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("article")).toBeInTheDocument();
+  });
 });

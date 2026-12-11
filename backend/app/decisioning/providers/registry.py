@@ -34,13 +34,13 @@ def build_decision_provider(settings: Settings) -> DecisionProvider | None:
         if not api_key:
             raise ValueError(
                 "decision_provider selects the TypeSafe/System One service but "
-                "READY_ROOM_DECISION_SYSTEMONE_API_KEY is not set"
+                "READY_ROOM_SYSTEMONE_API_KEY is not set"
             )
         endpoint = (settings.decision_systemone_endpoint or "").strip()
         if not endpoint:
             raise ValueError(
                 "decision_provider selects the TypeSafe/System One service but "
-                "READY_ROOM_DECISION_SYSTEMONE_ENDPOINT is not set; an explicit "
+                "READY_ROOM_SYSTEMONE_ENDPOINT is not set; an explicit "
                 "https endpoint is required"
             )
         if not endpoint.lower().startswith("https://"):

@@ -13,6 +13,24 @@ from app.decisioning.providers.systemone import (
     SystemOneDecisionProvider,
 )
 
+#: Every environment name the contract accepts.  ``READY_ROOM_DECISION_SYSTEMONE_*``
+#: is the documented name; the others are aliases for an existing deployment.
+_API_KEY_ENV_NAMES = (
+    "READY_ROOM_DECISION_SYSTEMONE_API_KEY",
+    "READY_ROOM_SYSTEMONE_API_KEY",
+    "DECISIONING_SYSTEMONE_API_KEY",
+)
+_ENDPOINT_ENV_NAMES = (
+    "READY_ROOM_DECISION_SYSTEMONE_ENDPOINT",
+    "READY_ROOM_SYSTEMONE_ENDPOINT",
+    "DECISIONING_SYSTEMONE_ENDPOINT",
+)
+_MODEL_ENV_NAMES = (
+    "READY_ROOM_DECISION_SYSTEMONE_MODEL",
+    "READY_ROOM_SYSTEMONE_MODEL",
+    "DECISIONING_SYSTEMONE_MODEL",
+)
+
 _ENDPOINT = "https://systemone.example.test/v1/systemone"
 
 
@@ -97,3 +115,47 @@ def test_decision_timeout_is_bounded_at_startup() -> None:
         Settings(decision_timeout_seconds=0)
     with pytest.raises(PydanticValidationError):
         Settings(decision_timeout_seconds=121)
+
+
+@pytest.mark.parametrize("env_name", _API_KEY_ENV_NAMES)
+def test_api_key_is_read_from_every_documented_environment_name(
+    env_name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(env_name, "sk-from-env")
+
+    settings = Settings()
+
+    assert settings.decision_systemone_api_key is not None
+    assert settings.decision_systemone_api_key.get_secret_value() == "sk-from-env"
+
+
+@pytest.mark.parametrize("env_name", _ENDPOINT_ENV_NAMES)
+def test_endpoint_is_read_from_every_documented_environment_name(
+    env_name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(env_name, _ENDPOINT)
+
+    assert Settings().decision_systemone_endpoint == _ENDPOINT
+
+
+@pytest.mark.parametrize("env_name", _MODEL_ENV_NAMES)
+def test_model_is_read_from_every_documented_environment_name(
+    env_name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv(env_name, "jev-test-model")
+
+    assert Settings().decision_systemone_model == "jev-test-model"
+
+
+def test_live_provider_is_built_from_the_documented_environment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("READY_ROOM_DECISION_PROVIDER", "systemone")
+    monkeypatch.setenv("READY_ROOM_SYSTEMONE_API_KEY", "sk-from-env")
+    monkeypatch.setenv("READY_ROOM_SYSTEMONE_ENDPOINT", _ENDPOINT)
+    monkeypatch.setenv("READY_ROOM_SYSTEMONE_MODEL", "jev-test-model")
+
+    provider = build_decision_provider(Settings())
+
+    assert isinstance(provider, SystemOneDecisionProvider)
+    assert provider.name == "systemone"

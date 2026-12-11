@@ -96,13 +96,14 @@ class Settings(BaseSettings):
     # no vendor default endpoint, so a key is never sent to a host the operator
     # did not choose.  The cross-field check runs in ``build_decision_provider``
     # (a message-only startup error) so no secret can reach a pydantic error
-    # surface.  The un-prefixed ``DECISIONING_SYSTEMONE_*`` aliases are accepted
-    # so the reference deployment's environment maps across without renaming
-    # secrets.
+    # surface.  ``READY_ROOM_DECISION_SYSTEMONE_*`` is the documented name; the
+    # shorter ``READY_ROOM_SYSTEMONE_*`` and un-prefixed ``DECISIONING_SYSTEMONE_*``
+    # aliases are accepted so a deployment maps across without renaming secrets.
     decision_systemone_endpoint: str = Field(
         default="",
         validation_alias=AliasChoices(
             "decision_systemone_endpoint",
+            "READY_ROOM_SYSTEMONE_ENDPOINT",
             "READY_ROOM_DECISION_SYSTEMONE_ENDPOINT",
             "DECISIONING_SYSTEMONE_ENDPOINT",
         ),
@@ -111,6 +112,7 @@ class Settings(BaseSettings):
         default="jev-1.13-free",
         validation_alias=AliasChoices(
             "decision_systemone_model",
+            "READY_ROOM_SYSTEMONE_MODEL",
             "READY_ROOM_DECISION_SYSTEMONE_MODEL",
             "DECISIONING_SYSTEMONE_MODEL",
         ),
@@ -120,6 +122,7 @@ class Settings(BaseSettings):
         repr=False,
         validation_alias=AliasChoices(
             "decision_systemone_api_key",
+            "READY_ROOM_SYSTEMONE_API_KEY",
             "READY_ROOM_DECISION_SYSTEMONE_API_KEY",
             "DECISIONING_SYSTEMONE_API_KEY",
         ),

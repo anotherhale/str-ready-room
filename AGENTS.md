@@ -277,7 +277,10 @@ here. Keep this file current when a durable invariant or boundary changes.
   assumed dependency.** The adapter lives in
   `decisioning/providers/systemone.py` and is selected only by
   `READY_ROOM_DECISION_PROVIDER=typesafe|systemone`. It requires **both** a
-  credential and an explicit `https` endpoint; selecting a live provider without
+  credential (`READY_ROOM_DECISION_SYSTEMONE_API_KEY`, also accepted as the
+  shorter `READY_ROOM_SYSTEMONE_API_KEY` and un-prefixed
+  `DECISIONING_SYSTEMONE_API_KEY`) and an explicit `https` endpoint
+  (`READY_ROOM_DECISION_SYSTEMONE_ENDPOINT`); selecting a live provider without
   either is a startup configuration error (no silent fallback, and no vendor
   default endpoint — a key is never sent to a host the operator did not choose).
   Its wire contract (HTTPS `POST` → `{"answers": {...}}` with `choice`/`score`
@@ -288,6 +291,11 @@ here. Keep this file current when a durable invariant or boundary changes.
   (`decision_systemone_api_key`, `caldav_password`, `imap_password`) are
   `SecretStr`, and the cross-field check runs in the provider registry as a
   message-only error so no secret can appear in a startup traceback.
+- **A live verification run uses operator-supplied credentials and leaves
+  nothing behind.** The key is read from the environment at run time; it is
+  never committed, echoed, written to evidence, or pasted into a PR comment.
+  Record only the sanitised outcome (endpoint host, model, reply shape,
+  decision/abstention) — never the credential or verbatim vendor output.
 
 ## Seed and reset
 

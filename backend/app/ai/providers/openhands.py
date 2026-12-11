@@ -54,7 +54,7 @@ def _prepare_sdk_environment() -> None:
     # default). That would inject unrelated application settings into this
     # process; the adapter is configured explicitly, so keep the environment
     # authoritative.
-    os.environ.setdefault("LITELLM_MODE", "PRODUCTION")
+    os.environ["LITELLM_MODE"] = "PRODUCTION"
 
 
 def _default_llm_factory() -> LLMFactory:

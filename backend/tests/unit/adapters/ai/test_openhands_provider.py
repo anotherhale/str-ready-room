@@ -6,13 +6,14 @@ network call.  The live SDK spike is recorded separately.
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
-from app.ai.providers.openhands import OpenHandsJevProvider
+from app.ai.providers.openhands import OpenHandsJevProvider, _prepare_sdk_environment
 from app.application.ports.ai import (
     ChatMessage,
     ChatRequest,
@@ -168,6 +169,14 @@ def test_completion_preserves_length_finish_reason() -> None:
     response = _provider(llm).complete(_request())
 
     assert response.finish_reason == "length"
+
+
+def test_prepare_sdk_environment_forces_production(monkeypatch) -> None:
+    monkeypatch.setenv("LITELLM_MODE", "DEV")
+
+    _prepare_sdk_environment()
+
+    assert os.environ["LITELLM_MODE"] == "PRODUCTION"
 
 
 def test_completion_reads_usage_from_metrics_snapshot(monkeypatch) -> None:

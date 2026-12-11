@@ -19,7 +19,7 @@ from ...domain.settings.entities import (
 )
 from ...domain.shared.clock import Clock
 from ...domain.shared.errors import AuthorizationError
-from ...domain.tasks.entities import RecurrenceRule, Task
+from ...domain.tasks.entities import RecurrenceRule
 from ...domain.tasks.enums import EndType, Frequency
 from ...domain.tasks.recurrence import first_occurrence
 from ..commands import CalendarEventCreateCommand
@@ -380,28 +380,6 @@ class DemoService:
         from ...domain.tasks.recurrence import plan_next
 
         return plan_next(rule, current).date
-
-    def _task(
-        self, principal, now, *, title, category, due_date, priority, description, rule=None, occurrence_number=1
-    ) -> Task:
-        series_id = None
-        rule_id = None
-        if rule is not None:
-            series_id = self._ids.new_id()
-            rule_id = rule.id
-        return Task.create(
-            id=self._ids.new_id(),
-            owner_id=principal.id,
-            title=title,
-            category=category,
-            now=now,
-            priority=priority,
-            description=description,
-            due_date=due_date,
-            series_id=series_id,
-            recurrence_rule_id=rule_id,
-            occurrence_number=occurrence_number,
-        )
 
 
 # --- live demo arrival catalog ------------------------------------------------

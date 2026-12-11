@@ -247,6 +247,13 @@ here. Keep this file current when a durable invariant or boundary changes.
   read. A member with no roster projection falls back to owner-scoped tasks and
   reports that limitation. The bundle is still bounded and reports `omitted`
   counts; do not describe it as an unbounded squadron dump.
+- **Every task-creation path tags `squadron_id`.** Plain creation resolves it
+  from the actor's roster; a recurrence successor inherits it (with scope,
+  assignee, team, shares, work type, and effort) from the completed occurrence;
+  calendar and email capture resolve it from the actor's roster. Do not add a
+  new `Task.create` call without a tenant tag. Until the #32 backfill lands, the
+  scope-aware read path keeps an actor's own null-`squadron_id` rows visible;
+  other users' null-tenant rows stay hidden.
 - **Proposals never write.** `POST /api/jev/proposals` returns reviewable,
   non-persisted proposals (`persisted: false`, `requires_approval: true`); a
   human applies the change through the normal workflow.

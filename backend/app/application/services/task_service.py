@@ -333,6 +333,14 @@ class TaskService:
             series_id=task.series_id,
             recurrence_rule_id=rule.id,
             occurrence_number=task.occurrence_number + 1,
+            scope=task.scope,
+            squadron_id=task.squadron_id,
+            assignee=task.assignee,
+            collaborator_ids=list(task.collaborator_ids),
+            watcher_ids=list(task.watcher_ids),
+            team_id=task.team_id,
+            work_type=task.work_type,
+            effort_hours=task.effort_hours,
         )
         task.record_event(
             SuccessorTaskCreated(

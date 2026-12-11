@@ -80,13 +80,30 @@ This file is the authoritative handoff between scheduled runs. Read it first.
   current `READY_ROOM_OPENHANDS_API_KEY` is present in the environment. A secure
   secret request was issued. A mocked test is not live-inference evidence.
 
+### Independent assurance
+
+- THEMIS reviewed `ce25168ad9f8f4f9588f4ec2ce434512b8a1eef6` and returned
+  **REJECT** with one HIGH finding: the new scope-aware read path dropped every
+  task with `squadron_id = NULL`, including recurrence successors and
+  calendar/email captures. The finding is reproduced by the new regression
+  tests.
+- Remediation in progress: successor creation now inherits `squadron_id`,
+  `scope`, assignee, team, shares, work type, and effort from the completed
+  occurrence; calendar/email capture resolve `squadron_id` from the actor's
+  roster; the read path keeps an actor's own legacy null-tenant rows visible
+  until the #32 backfill; the dead demo task builder was removed. Fresh THEMIS
+  and APOLLO reviews are required for the new head SHA.
+- APOLLO's first pass on the pre-remediation SHA is not merge evidence; its
+  verdict is invalidated by the new commit.
+
 ### Next safe action
 
-1. Request fresh THEMIS review and APOLLO verification against the exact PR head
-   SHA; do not merge without the nine-condition ATHENA gate.
-2. If the live key arrives, run the live ASK GOOSE check with sanitised evidence
+1. Commit and push the THEMIS remediation; wait for Backend CI on the new head.
+2. Request fresh THEMIS review and APOLLO verification against the exact new
+   PR head SHA; do not merge without the nine-condition ATHENA gate.
+3. If the live key arrives, run the live ASK GOOSE check with sanitised evidence
    only; otherwise record the blocker on the PR.
-3. Recheck CI and the exact SHA before any merge.
+4. Recheck CI and the exact SHA before any merge.
 
 ## Current checkpoint (U78 close — merge of PR #229)
 

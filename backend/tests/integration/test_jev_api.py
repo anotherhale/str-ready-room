@@ -146,6 +146,60 @@ def test_squadron_scoped_task_owned_by_another_user_is_assembled(client):
     assert "task:squadron-visible-task" in context.citation_ids
 
 
+def test_recurrence_successor_is_in_scope_aware_jev_context(client):
+    from datetime import date
+
+    from app.domain.tasks.entities import RecurrenceRule, Task
+    from app.domain.tasks.enums import Frequency, TaskScope
+
+    container = client.app.state.container
+    now = container.clock.now_utc()
+    rule = RecurrenceRule(
+        id="rule-context",
+        owner_id="maverick",
+        name="Weekly context brief",
+        frequency=Frequency.WEEKLY,
+        interval=1,
+        anchor_date=date(2026, 3, 9),
+        created_at=now,
+        day_of_week=0,
+        next_occurrence=date(2026, 3, 16),
+        occurrences_generated=1,
+    )
+    task = Task.create(
+        id="recurring-context-task",
+        owner_id="maverick",
+        title="Weekly context brief",
+        category="Operations",
+        now=now,
+        due_date=date(2026, 3, 9),
+        series_id="series-context",
+        recurrence_rule_id=rule.id,
+        occurrence_number=1,
+        scope=TaskScope.SQUADRON,
+        squadron_id=SQUADRON_ID,
+    )
+    with container.database.create() as uow:
+        uow.recurrence_rules.save(rule)
+        uow.tasks.save(task)
+        uow.commit()
+
+    container.tasks.complete_task(
+        container.auth_provider.resolve_current_principal(None), task.id
+    )
+
+    with container.database.create() as uow:
+        successor = uow.tasks.find_open_by_recurrence_rule(rule.id, "maverick")
+    assert successor is not None
+    assert successor.squadron_id == SQUADRON_ID
+
+    assembler = JevContextAssembler(container.database, container.clock)
+    context = assembler.assemble(
+        container.auth_provider.resolve_current_principal(None), "all tasks"
+    )
+    assert f"task:{successor.id}" in context.citation_ids
+
+
 def test_provider_unavailable_degrades_without_breaking_app(client, monkeypatch):
     container = client.app.state.container
     provider = container.jev._provider

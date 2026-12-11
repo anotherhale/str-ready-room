@@ -67,6 +67,14 @@ by someone else are not fetched. Cross-squadron rows are excluded by the
 assembler, so the view and the conversational context cannot disagree about
 what the operator may read.
 
+Every task-creation path tags `squadron_id`: plain creation resolves it from the
+actor's roster, a recurrence successor inherits it from the completed
+occurrence, and calendar/email capture resolves it from the actor's roster.
+Legacy rows created before the squadron backfill (#32) have a null
+`squadron_id`; the read path keeps an actor's **own** null-tenant rows visible
+so they do not disappear, while other users' null-tenant rows stay hidden.
+That compatibility clause is temporary and is removed when the backfill lands.
+
 ## Counts
 
 The overview counts are computed from the same visible-task set:

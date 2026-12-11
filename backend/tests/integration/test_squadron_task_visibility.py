@@ -35,7 +35,7 @@ def _task(
     task_id: str,
     owner_id: str,
     *,
-    squadron_id: str = "squadron-1",
+    squadron_id: str | None = "squadron-1",
     scope: TaskScope = TaskScope.PERSONAL,
     team_id: str | None = None,
     assignee: Assignee | None = None,
@@ -180,6 +180,21 @@ def test_unassigned_filter_returns_only_tasks_without_an_assignee(engine: Engine
     assert "team-assigned" not in visible
     assert "position-assigned" not in visible
     assert {"squadron", "team-a", "personal-alice", "shared-alice", "watched-alice"} <= visible
+
+
+def test_actor_owned_legacy_null_squadron_task_remains_visible(engine: Engine) -> None:
+    with Session(engine) as session:
+        repository = SqlAlchemyTaskRepository(session)
+        repository.save(_task("legacy-alice", "alice", squadron_id=None))
+        repository.save(_task("legacy-bob", "bob", squadron_id=None))
+        repository.save(_task("squadron-bob", "bob", scope=TaskScope.SQUADRON))
+        session.commit()
+
+    visible = _visible(engine)
+
+    assert "legacy-alice" in visible
+    assert "legacy-bob" not in visible
+    assert "squadron-bob" in visible
 
 
 def test_status_and_due_before_filters_apply_in_sql(engine: Engine) -> None:

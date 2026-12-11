@@ -156,6 +156,7 @@ class EmailService:
 
             title = (command.title or message.subject or "Email").strip() or "Email"
             description = self._describe(message)
+            roster = uow.squadron.get_roster(principal.id)
             task = Task.create(
                 id=self._ids.new_id(),
                 owner_id=principal.id,
@@ -165,6 +166,7 @@ class EmailService:
                 priority=command.priority or Priority.NORMAL,
                 description=description,
                 due_date=command.due_date,
+                squadron_id=roster.squadron_id if roster else None,
             )
             uow.tasks.save(task)
 

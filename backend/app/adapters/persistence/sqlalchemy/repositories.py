@@ -167,7 +167,16 @@ class SqlAlchemyTaskRepository:
             )
 
         stmt = select(TaskRow).where(
-            TaskRow.squadron_id == visibility.squadron_id,
+            or_(
+                TaskRow.squadron_id == visibility.squadron_id,
+                # Compatibility for rows created before the squadron backfill
+                # (#32): an actor's own unassigned-tenant rows stay visible
+                # rather than disappearing from the scope-aware read path.
+                and_(
+                    TaskRow.squadron_id.is_(None),
+                    TaskRow.owner_id == visibility.actor_id,
+                ),
+            ),
             or_(*clauses),
         )
         if not include_all_statuses and status is not None:

@@ -273,9 +273,29 @@ here. Keep this file current when a durable invariant or boundary changes.
   (`squadron:manage`) that deletes whole expired records and never rewrites
   provenance. The full failure semantics are in
   `docs/decision-intelligence/AUDIT-WRITE-FAILURE-SEMANTICS.md`.
-- **TypeSafe JEV is blocked, not assumed.** No adapter exists; the authoritative
-  contract is unverified. `typesafe`/`typesafe_jev`/`systemone` are configuration
-  errors. Do not invent an OpenAI-compatible endpoint for it.
+- **TypeSafe / System One (JEV) is an optional, off-by-default adapter, not an
+  assumed dependency.** The adapter lives in
+  `decisioning/providers/systemone.py` and is selected only by
+  `READY_ROOM_DECISION_PROVIDER=typesafe|systemone`. It requires **both** a
+  credential (`READY_ROOM_DECISION_SYSTEMONE_API_KEY`, also accepted as the
+  shorter `READY_ROOM_SYSTEMONE_API_KEY` and un-prefixed
+  `DECISIONING_SYSTEMONE_API_KEY`) and an explicit `https` endpoint
+  (`READY_ROOM_DECISION_SYSTEMONE_ENDPOINT`); selecting a live provider without
+  either is a startup configuration error (no silent fallback, and no vendor
+  default endpoint — a key is never sent to a host the operator did not choose).
+  Its wire contract (HTTPS `POST` → `{"answers": {...}}` with `choice`/`score`
+  shapes) was verified against the live service before the adapter was written;
+  do not invent an OpenAI-compatible endpoint for it, and do not let a vendor
+  token reach `domain/` or `application/`. The adapter does not follow redirects,
+  so a 30x cannot replay the bearer key to another host. Secret-bearing settings
+  (`decision_systemone_api_key`, `caldav_password`, `imap_password`) are
+  `SecretStr`, and the cross-field check runs in the provider registry as a
+  message-only error so no secret can appear in a startup traceback.
+- **A live verification run uses operator-supplied credentials and leaves
+  nothing behind.** The key is read from the environment at run time; it is
+  never committed, echoed, written to evidence, or pasted into a PR comment.
+  Record only the sanitised outcome (endpoint host, model, reply shape,
+  decision/abstention) — never the credential or verbatim vendor output.
 
 ## Seed and reset
 

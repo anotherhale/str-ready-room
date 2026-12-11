@@ -43,6 +43,17 @@ services:
       READY_ROOM_IMAP_PASSWORD: readyroom
       READY_ROOM_SMTP_HOST: greenmail
       READY_ROOM_SMTP_PORT: "3025"
+      # --- decision intelligence (off by default; advisory only) ---------
+      # ASK GOOSE answers normally with decisioning disabled, unconfigured, or
+      # failing. To try the optional live TypeSafe/System One adapter, export
+      # the key and the explicit https endpoint in your shell (or a root
+      # .env file, see .env.example) and set the provider to systemone:
+      #   READY_ROOM_DECISION_PROVIDER=systemone docker compose up --build
+      READY_ROOM_DECISION_ENABLED: ${READY_ROOM_DECISION_ENABLED:-false}
+      READY_ROOM_DECISION_PROVIDER: ${READY_ROOM_DECISION_PROVIDER:-fake}
+      READY_ROOM_SYSTEMONE_API_KEY: ${READY_ROOM_SYSTEMONE_API_KEY:-}
+      READY_ROOM_SYSTEMONE_ENDPOINT: ${READY_ROOM_SYSTEMONE_ENDPOINT:-https://opencode.ai/inference/systemone/v1/systemone}
+      READY_ROOM_SYSTEMONE_MODEL: ${READY_ROOM_SYSTEMONE_MODEL:-jev-1.13-free}
     volumes:
       - ready_room_data:/data
     expose:

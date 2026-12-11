@@ -303,6 +303,10 @@ class Decision:
     score: float | None = None
     rationale: str = ""
     reason: AbstentionReason | None = None
+    #: Optional structured evidence: the provider's distribution over the
+    #: offered candidates (choice) or rubric levels (score).  Advisory only;
+    #: it names no permission, principal, or action.  Empty when not supplied.
+    probabilities: tuple[tuple[str, float], ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.kind, DecisionKind):
@@ -323,6 +327,8 @@ class Decision:
                 raise ValidationError("an abstention reason must be an AbstentionReason")
             if self.choice is not None or self.score is not None:
                 raise ValidationError("an abstention carries no choice and no score")
+            if self.probabilities:
+                raise ValidationError("an abstention carries no probabilities")
             return
 
         if self.reason is not None:
@@ -341,6 +347,26 @@ class Decision:
                 raise ValidationError("score must be a number")
             if not 0.0 <= float(self.score) <= 1.0:
                 raise ValidationError("score must be between 0.0 and 1.0")
+
+        self._validate_probabilities()
+
+    def _validate_probabilities(self) -> None:
+        if len(self.probabilities) > MAX_CANDIDATES:
+            raise ValidationError(f"at most {MAX_CANDIDATES} probabilities are allowed")
+        seen: set[str] = set()
+        for entry in self.probabilities:
+            if not isinstance(entry, tuple) or len(entry) != 2:
+                raise ValidationError("probabilities must be (label, value) pairs")
+            label, value = entry
+            if not isinstance(label, str) or not label:
+                raise ValidationError("probability labels must be non-empty strings")
+            if label in seen:
+                raise ValidationError(f"duplicate probability label: {label!r}")
+            seen.add(label)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValidationError("probability values must be numbers")
+            if not 0.0 <= float(value) <= 1.0:
+                raise ValidationError("probability values must be between 0.0 and 1.0")
 
     @classmethod
     def abstain(
@@ -365,12 +391,17 @@ def validate_against(request: DecisionRequest, decision: Decision) -> None:
         raise ValidationError(
             f"provider answered {decision.kind.value} for a {request.kind.value} request"
         )
-    if (
-        decision.outcome is DecisionOutcome.DECIDED
-        and request.kind.is_choice
-        and decision.choice not in request.candidates
-    ):
-        raise ValidationError(f"choice {decision.choice!r} is not one of the offered candidates")
+    if decision.outcome is DecisionOutcome.DECIDED and request.kind.is_choice:
+        if decision.choice not in request.candidates:
+            raise ValidationError(
+                f"choice {decision.choice!r} is not one of the offered candidates"
+            )
+        offered = set(request.candidates)
+        for label, _value in decision.probabilities:
+            if label not in offered:
+                raise ValidationError(
+                    f"probability label {label!r} is not one of the offered candidates"
+                )
 
 
 __all__ = [

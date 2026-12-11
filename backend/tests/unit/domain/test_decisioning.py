@@ -11,6 +11,7 @@ from app.domain.decisioning.context import (
 )
 from app.domain.decisioning.decision import (
     DEFAULT_TIMEOUT_SECONDS,
+    MAX_CANDIDATES,
     MAX_TIMEOUT_SECONDS,
     AbstentionReason,
     Decision,
@@ -36,6 +37,20 @@ def test_choice_must_be_one_of_the_offered_candidates() -> None:
         outcome=DecisionOutcome.DECIDED,
         confidence=0.9,
         choice="invented",
+    )
+
+    with pytest.raises(ValidationError, match="not one of the offered candidates"):
+        validate_against(request, decision)
+
+
+def test_probability_labels_must_be_offered_candidates() -> None:
+    request = _request()
+    decision = Decision(
+        kind=DecisionKind.INTENT_ROUTING,
+        outcome=DecisionOutcome.DECIDED,
+        confidence=0.9,
+        choice="a",
+        probabilities=(("a", 0.9), ("invented", 0.1)),
     )
 
     with pytest.raises(ValidationError, match="not one of the offered candidates"):
@@ -182,6 +197,24 @@ def test_provider_identity_must_be_an_identifier() -> None:
         validate_provider_name("Fake Provider\n")
     with pytest.raises(ValidationError, match="identifier"):
         validate_provider_version("1.0\ninjected")
+
+
+def test_candidate_count_is_bounded() -> None:
+    too_many = tuple(f"candidate-{index}" for index in range(MAX_CANDIDATES + 1))
+
+    with pytest.raises(ValidationError, match=f"at most {MAX_CANDIDATES} candidates"):
+        _request(candidates=too_many)
+
+
+def test_an_abstention_may_not_carry_probabilities() -> None:
+    with pytest.raises(ValidationError, match="carries no probabilities"):
+        Decision(
+            kind=DecisionKind.INTENT_ROUTING,
+            outcome=DecisionOutcome.ABSTAINED,
+            confidence=0.0,
+            reason=AbstentionReason.MALFORMED_OUTPUT,
+            probabilities=(("a", 0.5),),
+        )
 
 
 def test_from_context_records_envelope_metadata() -> None:

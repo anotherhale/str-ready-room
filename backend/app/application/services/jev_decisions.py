@@ -146,6 +146,7 @@ class JevDecisionService:
                 source="decision",
                 confidence=evaluation.confidence,
                 abstention_reason=None,
+                distribution=evaluation.probabilities,
                 provenance=provenance,
                 audit=audit,
             )

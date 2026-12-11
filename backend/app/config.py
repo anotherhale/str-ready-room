@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 #: Curated shortlist of IANA zones offered in the Settings selector.  Validation
@@ -34,9 +34,26 @@ COMMON_TIMEZONES: tuple[str, ...] = (
     "Australia/Sydney",
 )
 
+#: Names that select the live TypeSafe / System One decision provider.  Kept
+#: here (not in the domain) so the vendor name stays in configuration and the
+#: outer adapter only.
+LIVE_DECISION_PROVIDERS = frozenset(
+    {"typesafe", "typesafe_jev", "typesafe-jev", "systemone", "system_one"}
+)
+
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_prefix="READY_ROOM_", env_file=None, extra="ignore")
+    # ``hide_input_in_errors`` keeps field values out of ``str(exc)``; the
+    # cross-field decision-provider check lives in the provider registry so a
+    # configuration error is a message-only ``ValueError`` rather than a pydantic
+    # error that embeds the whole merged settings input (which would print the
+    # API key and the CalDAV/IMAP passwords).
+    model_config = SettingsConfigDict(
+        env_prefix="READY_ROOM_",
+        env_file=None,
+        extra="ignore",
+        hide_input_in_errors=True,
+    )
 
     # --- runtime -----------------------------------------------------
     environment: str = "demo"
@@ -73,6 +90,44 @@ class Settings(BaseSettings):
     decision_timeout_seconds: float = Field(default=20.0, gt=0, le=120.0)
     decision_thresholds: dict[str, float] = Field(default_factory=dict)
 
+    # --- live TypeSafe / System One (JEV) decision provider ----------------
+    # Selected with ``decision_provider=typesafe`` (or ``systemone``).  Both the
+    # API key and an explicit https endpoint are required when selected; there is
+    # no vendor default endpoint, so a key is never sent to a host the operator
+    # did not choose.  The cross-field check runs in ``build_decision_provider``
+    # (a message-only startup error) so no secret can reach a pydantic error
+    # surface.  ``READY_ROOM_DECISION_SYSTEMONE_*`` is the documented name; the
+    # shorter ``READY_ROOM_SYSTEMONE_*`` and un-prefixed ``DECISIONING_SYSTEMONE_*``
+    # aliases are accepted so a deployment maps across without renaming secrets.
+    decision_systemone_endpoint: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "decision_systemone_endpoint",
+            "READY_ROOM_SYSTEMONE_ENDPOINT",
+            "READY_ROOM_DECISION_SYSTEMONE_ENDPOINT",
+            "DECISIONING_SYSTEMONE_ENDPOINT",
+        ),
+    )
+    decision_systemone_model: str = Field(
+        default="jev-1.13-free",
+        validation_alias=AliasChoices(
+            "decision_systemone_model",
+            "READY_ROOM_SYSTEMONE_MODEL",
+            "READY_ROOM_DECISION_SYSTEMONE_MODEL",
+            "DECISIONING_SYSTEMONE_MODEL",
+        ),
+    )
+    decision_systemone_api_key: SecretStr | None = Field(
+        default=None,
+        repr=False,
+        validation_alias=AliasChoices(
+            "decision_systemone_api_key",
+            "READY_ROOM_SYSTEMONE_API_KEY",
+            "READY_ROOM_DECISION_SYSTEMONE_API_KEY",
+            "DECISIONING_SYSTEMONE_API_KEY",
+        ),
+    )
+
     # --- calendar integration (enabled by default; opt out with "none") ---
     # The demo stack ships Radicale and GreenMail, so both integrations are on
     # by default. Set READY_ROOM_CALENDAR_PROVIDER=none to switch one off; the
@@ -80,7 +135,7 @@ class Settings(BaseSettings):
     calendar_provider: str = "caldav"
     caldav_url: str = "http://radicale:5232"
     caldav_username: str = "maverick"
-    caldav_password: str = "readyroom"
+    caldav_password: SecretStr = SecretStr("readyroom")
     caldav_calendar: str = "detachment"
     calendar_sync_on_startup: bool = True
 
@@ -91,7 +146,7 @@ class Settings(BaseSettings):
     # The mailbox is addressed by its *full* address; GreenMail creates a
     # different mailbox for the bare local part (see DECISIONS D-027).
     imap_username: str = "maverick@detachment.demo"
-    imap_password: str = "readyroom"
+    imap_password: SecretStr = SecretStr("readyroom")
     imap_mailbox: str = "INBOX"
     email_seed_on_startup: bool = True
     # SMTP is used only by the seeder/demo script, never by the request path.

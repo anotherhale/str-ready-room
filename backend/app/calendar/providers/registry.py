@@ -29,7 +29,7 @@ def build_calendar_provider(settings: Settings) -> CalendarProvider | None:
         return CalDavCalendarProvider(
             base_url=settings.caldav_url,
             username=settings.caldav_username,
-            password=settings.caldav_password,
+            password=settings.caldav_password.get_secret_value(),
             default_calendar=settings.caldav_calendar,
         )
     raise ValueError(

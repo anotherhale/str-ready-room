@@ -165,6 +165,11 @@ class DecisionEvaluation:
         return self.decision.score if self.is_decided else None
 
     @property
+    def probabilities(self) -> tuple[tuple[str, float], ...]:
+        """Structured distribution supplied by the provider, if any."""
+        return self.decision.probabilities if self.is_decided else ()
+
+    @property
     def abstention_reason(self) -> AbstentionReason | None:
         return None if self.is_decided else self.decision.reason
 

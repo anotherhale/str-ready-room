@@ -58,6 +58,7 @@ def _routing_response(routing: IntentRouting) -> JevIntentRoutingResponse:
         source=routing.source,
         confidence=routing.confidence,
         abstention_reason=routing.abstention_reason,
+        distribution=dict(routing.distribution),
         provenance=(
             _provenance_response(routing.provenance)
             if routing.provenance is not None

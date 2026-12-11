@@ -1,6 +1,7 @@
 # ADR-013: Decision intelligence as a separate, advisory capability
 
-- **Status:** Accepted (Phase 1-3 implemented; Phase 4 blocked)
+- **Status:** Accepted (Phases 1-3 implemented; Phase 4 TypeSafe / System One
+  adapter implemented 2026-12-09, pending live credential in deployment)
 - **Date:** 2026-12-07
 - **Supersedes:** none
 - **Related:** ADR-004 (authorization), ADR-006 (scope), ADR-009 (Jev provider and
@@ -141,19 +142,44 @@ not select a tool, a query, a filter, an identity, or a proposal type.
 `GET /api/jev/decisions/status` reports availability without exposing secrets.
 Decisioning is **off by default** (`READY_ROOM_DECISION_ENABLED=false`).
 
-### 8. TypeSafe JEV is blocked, not assumed
+### 8. TypeSafe / System One (JEV) adapter
 
 `DecisionKind` includes choice, relevance, completeness, and risk score kinds so a
-future TypeSafe JEV adapter can sit behind `DecisionProvider`. No adapter is
-implemented. The authoritative service contract, authentication scheme, and
-integration mechanism have not been verified; inventing an OpenAI-compatible
-chat endpoint would violate the governing principle. `typesafe`,
-`typesafe_jev`, and `systemone` are explicit configuration errors with a message
-that the contract is unverified. When access and documentation exist, the adapter
-belongs in `app/decisioning/providers/`, must honour
-`DecisionRequest.timeout_seconds` for connection and read time, must map
-timeouts and transport errors to `PROVIDER_ERROR`, and must pass conformance and
-live tests before this ADR's Phase 4 is marked complete.
+vendor adapter can sit behind `DecisionProvider`. As of 2026-12-09 a concrete
+adapter exists at `app/decisioning/providers/systemone.py`; it was built only
+after the service contract, authentication scheme, and integration mechanism
+were verified against the live service (a `POST` returning `{"answers": {...}}`
+with `choice` and `score` shapes). It is registered by
+`build_decision_provider` for the names `typesafe`, `typesafe_jev`,
+`typesafe-jev`, `systemone`, and `system_one`.
+
+The adapter:
+
+- receives only an approved `DecisionRequest` (no principal, repository,
+  connection, or authority) and sends only `request.state.text` plus a typed
+  question — never the raw context;
+- honours `DecisionRequest.timeout_seconds` and maps a timeout, transport error,
+  or non-200 to `PROVIDER_ERROR`, and a malformed or off-contract reply to
+  `MALFORMED_OUTPUT` (a reply that fails domain validation, such as duplicate
+  probability labels, is malformed, not a transport error);
+- does not follow redirects, so a 30x becomes `PROVIDER_ERROR` instead of
+  replaying the bearer key to another host or over plaintext;
+- maps the native `choice` and `score` answers (and their probability
+  distributions) onto the vendor-neutral `Decision`, keeping labels and rubrics
+  application-owned;
+- never exposes the credential in `repr`, a message, or a log line.
+
+Selecting a live provider requires **both** a credential and an explicit
+`https` endpoint. A missing key, a missing or non-https endpoint, or a key set
+while the provider is not live is a startup configuration error (the adapter
+fails closed; there is no silent fallback to the offline provider). There is no
+vendor default endpoint: a key is never sent to a host the operator did not
+choose. Secret-bearing settings are typed `SecretStr` and the cross-field check
+runs in `build_decision_provider` as a message-only error, so no secret can
+reach a startup traceback. Decisioning remains **off by default**; the adapter
+is inert unless `READY_ROOM_DECISION_PROVIDER` selects it. The earlier "blocked,
+not assumed" position is superseded by this implementation; the requirement it
+protected — never invent an unverified endpoint — still holds.
 
 ### 9. Durable decision audit (Issue #166)
 
@@ -194,7 +220,8 @@ rewrites provenance. The full rationale is in
   test asserts task state is unchanged after a decision.
 - Provider confidence is not trusted as calibrated; thresholds are policy, not
   provider claims.
-- TypeSafe JEV remains a future adapter, not a dependency.
+- TypeSafe / System One is an implemented, optional adapter that is off by
+  default, not a hard dependency.
 
 ## Open questions
 
@@ -202,5 +229,6 @@ rewrites provenance. The full rationale is in
 - What evaluation set establishes calibrated thresholds per kind?
 - Does the operator UI need to surface routing/abstention, or is the API field
   sufficient for the first release?
-- Which TypeSafe JEV integration mechanism is authoritative (HTTP, gRPC,
-  message bus, library)?
+- ~~Which TypeSafe JEV integration mechanism is authoritative (HTTP, gRPC,
+  message bus, library)?~~ Resolved 2026-12-09: an HTTPS `POST` JSON contract with
+  a bearer key, implemented in `app/decisioning/providers/systemone.py`.

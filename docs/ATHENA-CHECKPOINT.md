@@ -5,8 +5,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U78-close block (topmost) is current**; every
-   block below it is history. The U77 and U78 blocks are on `main` (PR #229 merged
+1. Read this checkpoint completely. The **Live ASK GOOSE provider block (topmost)
+   is current**; every block below it is history. The U78-close block is on
+   `main` (PR #230 merged 2026-12-11T18:21:18Z). The U77 and U78 blocks are on
+   `main` (PR #229 merged
    2026-12-10T14:17:07Z). The U75 block is on `main` (PR #227 merged
    2026-12-10T13:02:32Z). The U74 block is on `main` (PR #225 merged
    2026-12-10T11:07:49Z). The U73 block is on `main` (PR #224 merged
@@ -26,8 +28,80 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U78-close** block's "Exact next safe action". Do not
-   restart completed work.
+4. Continue from the **Live ASK GOOSE provider** block's "Exact next safe action".
+   Do not restart completed work.
+
+## Current checkpoint (Live ASK GOOSE provider — merge of PR #234)
+
+> **Writer note.** Additive. Records the live OpenHands conversational provider
+> implementation and its merge under the delegated gate. No code, schema,
+> migration, CI, workflow, gate, or authority changed by this checkpoint.
+
+### State (GitHub-derivable, read 2026-12-11T18:2xZ UTC)
+
+- **`main`:** `bcc3959b63ffae88f39e61e9246eb1b7ce5bf5b2` — squash merge of PR #234
+  (`2026-12-11T18:21:18Z`, parent `0b0364e`).
+- **PR #234:** MERGED at head `f84c92db922f0a51d4b590ade07c2ea57a37f37c`. Branch
+  `feature/openhands-chat-provider` was auto-deleted on merge (verified absent
+  from `origin`); no branch left.
+- **Post-merge CI:** `Backend tests and quality` on `bcc3959` = success (run
+  `48846352924`). Pre-merge CI on `f84c92d` = success (run `48844672633`).
+- **Changed surface:** backend provider adapter/registry/config/conversation
+  service, frontend ASK GOOSE badge, tests, `AGENTS.md`, ADR-009, and
+  `docs/ask-goose/LIVE-VERIFICATION.md`.
+
+### Independent assurance for `f84c92d` (both posted on PR #234, neither authored by ATHENA)
+
+- **APOLLO — `VERIFIED`**, comment `7630406391`
+  (`2026-12-11T18:20:10Z`), bound to
+  `f84c92db922f0a51d4b590ade07c2ea57a37f37c`. 547 backend tests, ruff, mypy,
+  44 frontend tests, build, and CI pass; live direct completion and the exact-SHA
+  live E2E addendum (comment `7630272503`) corroborate live inference. The
+  current run's live check hit a 401 from an expired local credential; this is
+  recorded as an environmental limit, not a code defect. Adapter mapping:
+  `VERIFIED` → `ACCEPT`.
+- **THEMIS — `APPROVE_WITH_NOTES`**, comment `7630339534`
+  (`2026-12-11T18:17:33Z`), bound to the same SHA. No blocking finding; two
+  MEDIUM hardening notes (vendor-token confinement test; message-builder error
+  mapping) and LOW notes (per-call timeout, cumulative usage, `.env.example`
+  guidance, broad URL regex, unauthenticated `/api/jev/status`). Notes are
+  non-blocking and carried forward.
+
+### Merge gate (nine conditions, evaluated at `f84c92d`)
+
+1. In `anotherhale/str-ready-room`, P0 approved scope. **Pass.**
+2. `Backend tests and quality` passes on the exact head `f84c92d`. **Pass.**
+3. APOLLO `VERIFIED` for the exact head, complete evidence, no unresolved gap →
+   `ACCEPT`. **Pass.**
+4. THEMIS `APPROVE_WITH_NOTES` for the exact head. **Pass.**
+5. No explicit conditions attached to the notes; no blocking finding or
+   requested change. **Pass, with hardening notes carried forward.**
+6. Acceptance criteria satisfied; no unresolved blocking comment or security
+   finding. **Pass.**
+7. `MERGEABLE`, `mergeStateStatus=CLEAN`, not draft, base `main`. **Pass.**
+8. No owner hold, unresolved owner decision, or dependency restriction. **Pass.**
+9. Squash merge, the repository's approved method; branch protections untouched.
+   **Pass.**
+
+Rechecked immediately before merging: head `f84c92d`, OPEN, `MERGEABLE`,
+`CLEAN`, both verdicts bound to `f84c92d`. Merged with the async merge API
+(`merge_method=squash`, `sha=f84c92d…`); merge verified at `bcc3959`.
+
+### Hardening notes carried forward (non-blocking, from THEMIS)
+
+- Add `openhands`/`litellm` to the architecture vendor-token confinement test.
+- Move SDK message construction inside the adapter's error-mapping `try` so a
+  builder failure degrades to the deterministic fallback instead of a 500.
+- Consider narrowing the bare-domain URL regex to avoid stripping benign dotted
+  tokens; document the LLM-level timeout and cumulative usage semantics; decide
+  whether `/api/jev/status` should require `JEV_READ`.
+
+### Exact next safe action
+
+Post-merge CI is green. The next eligible backlog item is unchanged from the
+U78-close block (ADR-010 r4 on PR #226, with its Z-2 owner decision on #12). The
+hardening notes above can be scheduled as a bounded follow-up; they do not block
+the merged feature.
 
 ## Current checkpoint (U78 close — merge of PR #229)
 

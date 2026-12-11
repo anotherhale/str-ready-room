@@ -7,6 +7,7 @@ network call.  The live SDK spike is recorded separately.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -35,29 +36,29 @@ class FakeMessage:
 
 
 @dataclass
-class FakeUsage:
-    prompt_tokens: int = 5
-    completion_tokens: int = 3
-
-    def model_dump(self) -> dict[str, int]:
-        return {"prompt_tokens": self.prompt_tokens, "completion_tokens": self.completion_tokens}
-
-
-@dataclass
 class FakeResponse:
     message: FakeMessage
-    stop_reason: str | None = "stop"
-    usage: FakeUsage | None = field(default_factory=FakeUsage)
+    metrics: Any = field(
+        default_factory=lambda: SimpleNamespace(
+            accumulated_token_usage={"prompt_tokens": 5, "completion_tokens": 3}
+        )
+    )
+    raw_response: Any = field(
+        default_factory=lambda: {
+            "choices": [{"finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 5, "completion_tokens": 3},
+        }
+    )
 
 
 class FakeLLM:
     def __init__(self, response: FakeResponse | None = None, error: Exception | None = None) -> None:
         self.response = response
         self.error = error
-        self.calls: list[tuple[Any, Any]] = []
+        self.calls: list[tuple[Any, Any, dict[str, Any]]] = []
 
-    def completion(self, messages: Any, tools: Any = None) -> FakeResponse:
-        self.calls.append((messages, tools))
+    def completion(self, messages: Any, tools: Any = None, **kwargs: Any) -> FakeResponse:
+        self.calls.append((messages, tools, kwargs))
         if self.error is not None:
             raise self.error
         assert self.response is not None
@@ -135,7 +136,7 @@ def test_provider_constructs_llm_with_configured_model_and_limits() -> None:
     assert captured == {
         "model": MODEL,
         "api_key": SECRET,
-        "timeout": 12.5,
+        "timeout": 12,
         "max_output_tokens": 321,
         "num_retries": 0,
         "reasoning_effort": "low",
@@ -153,11 +154,66 @@ def test_completion_returns_text_and_usage_without_tools() -> None:
     assert response.message.tool_calls == ()
     assert response.finish_reason == "stop"
     assert response.usage == {"prompt_tokens": 5, "completion_tokens": 3}
-    assert llm.calls == [([{"role": "user", "content": "hello"}], None)]
+    assert llm.calls == [([{"role": "user", "content": "hello"}], None, {"max_tokens": 100})]
 
 
 def test_completion_preserves_length_finish_reason() -> None:
-    llm = FakeLLM(FakeResponse(message=FakeMessage([TextBlock("partial")]), stop_reason="length"))
+    llm = FakeLLM(
+        FakeResponse(
+            message=FakeMessage([TextBlock("partial")]),
+            raw_response={"choices": [{"finish_reason": "length"}]},
+        )
+    )
+
+    response = _provider(llm).complete(_request())
+
+    assert response.finish_reason == "length"
+
+
+def test_completion_reads_usage_from_metrics_snapshot(monkeypatch) -> None:
+    monkeypatch.setenv("LITELLM_MODE", "PRODUCTION")
+    from openhands.sdk.llm.utils.metrics import MetricsSnapshot, TokenUsage
+
+    metrics = MetricsSnapshot(
+        model_name=MODEL,
+        accumulated_cost=0.0,
+        accumulated_token_usage=TokenUsage(
+            model=MODEL,
+            prompt_tokens=11,
+            completion_tokens=7,
+        ),
+    )
+    llm = FakeLLM(FakeResponse(message=FakeMessage([TextBlock("READY")]), metrics=metrics))
+
+    response = _provider(llm).complete(_request())
+
+    assert response.usage["prompt_tokens"] == 11
+    assert response.usage["completion_tokens"] == 7
+
+
+def test_completion_maps_content_filter_to_error_finish_reason() -> None:
+    llm = FakeLLM(
+        FakeResponse(
+            message=FakeMessage([TextBlock("blocked")]),
+            raw_response={"choices": [{"finish_reason": "content_filter"}]},
+        )
+    )
+
+    response = _provider(llm).complete(_request())
+
+    assert response.finish_reason == "error"
+
+
+def test_completion_reads_responses_api_incomplete_status() -> None:
+    llm = FakeLLM(
+        FakeResponse(
+            message=FakeMessage([TextBlock("partial")]),
+            raw_response={
+                "status": "incomplete",
+                "incomplete_details": {"reason": "max_output_tokens"},
+            },
+        )
+    )
 
     response = _provider(llm).complete(_request())
 

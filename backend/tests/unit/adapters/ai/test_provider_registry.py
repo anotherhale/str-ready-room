@@ -1,5 +1,5 @@
 import pytest
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from app.ai.providers import openhands as openhands_module
 from app.ai.providers.fake import FakeJevProvider
@@ -56,3 +56,24 @@ def test_registry_requires_openhands_model_prefix() -> None:
                 jev_openhands_api_key=SecretStr("sk-test"),
             )
         )
+
+
+def test_settings_ignores_generic_llm_api_key(monkeypatch) -> None:
+    monkeypatch.setenv("LLM_API_KEY", "sk-unrelated-vendor-key")
+    for name in (
+        "READY_ROOM_OPENHANDS_API_KEY",
+        "READY_ROOM_JEV_OPENHANDS_API_KEY",
+        "OPENHANDS_LLM_API_KEY",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    settings = Settings()
+
+    assert settings.jev_openhands_api_key is None
+
+
+def test_settings_rejects_fractional_timeout(monkeypatch) -> None:
+    monkeypatch.setenv("READY_ROOM_JEV_TIMEOUT_SECONDS", "12.5")
+
+    with pytest.raises(ValidationError):
+        Settings()

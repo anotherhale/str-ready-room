@@ -80,13 +80,12 @@ class Settings(BaseSettings):
             "READY_ROOM_JEV_OPENHANDS_API_KEY",
             "READY_ROOM_OPENHANDS_API_KEY",
             "OPENHANDS_LLM_API_KEY",
-            "LLM_API_KEY",
         ),
     )
-    jev_timeout_seconds: float = Field(
-        default=30.0,
+    jev_timeout_seconds: int = Field(
+        default=30,
         gt=0,
-        le=120.0,
+        le=120,
         validation_alias=AliasChoices(
             "jev_timeout_seconds",
             "READY_ROOM_JEV_TIMEOUT_SECONDS",

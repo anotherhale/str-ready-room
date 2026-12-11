@@ -152,6 +152,7 @@ def test_unconfigured_live_provider_reports_status_and_falls_back() -> None:
 def test_fabricated_citations_and_urls_are_removed() -> None:
     provider = StaticProvider(
         "Real record [task:t1]. Fabricated [task:invented]. Invented kind [source:abc]. "
+        "The cutoff was UTC:14:30 and ISO:8601 is the standard. "
         "See https://example.invalid/record."
     )
     service = _service(provider)
@@ -161,6 +162,8 @@ def test_fabricated_citations_and_urls_are_removed() -> None:
     assert [citation.citation_id for citation in answer.citations] == ["task:t1"]
     assert "invented" not in answer.answer
     assert "source:abc" not in answer.answer
+    assert "UTC:14:30" in answer.answer
+    assert "ISO:8601" in answer.answer
     assert "https://example.invalid" not in answer.answer
     assert any("did not resolve to authorised context" in w for w in answer.warnings)
     assert any("unverified URL" in w for w in answer.warnings)
@@ -174,6 +177,26 @@ def test_answer_without_authorised_citation_is_ungrounded() -> None:
 
     assert answer.grounded is False
     assert any("shown as ungrounded" in w for w in answer.warnings)
+
+
+def test_live_provider_receives_the_deterministic_analysis() -> None:
+    live = StaticProvider("Live explanation [task:t1].")
+    service = _service(live, fallback=FakeJevProvider())
+
+    service.ask(PRINCIPAL, "Where is the administrative work concentrated?")
+
+    user_message = live.requests[0].messages[-1].content
+    assert "DETERMINISTIC ANALYSIS" in user_message
+    assert "Administrative and mission-support work accounts for 1 of 1 open tasks" in user_message
+
+
+def test_live_provider_without_baseline_reports_the_gap() -> None:
+    live = StaticProvider("Live explanation [task:t1].")
+    service = _service(live, fallback=UnavailableProvider())
+
+    answer = service.ask(PRINCIPAL, "Where is the administrative work concentrated?")
+
+    assert any("deterministic baseline was unavailable" in warning for warning in answer.warnings)
 
 
 def test_configured_limits_are_passed_to_the_provider() -> None:

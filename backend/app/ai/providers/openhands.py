@@ -9,7 +9,7 @@ workspace, shell, or autonomous loop is constructed.
 from __future__ import annotations
 
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any, Literal
 
 from ...application.ports.ai import (
@@ -46,17 +46,26 @@ _MODEL_ERRORS = frozenset(
 )
 
 
-def _default_llm_factory() -> LLMFactory:
-    # The SDK banner is written to stdout on import.  It carries no operational
+def _prepare_sdk_environment() -> None:
+    # The SDK banner is written to stdout on import. It carries no operational
     # information and would pollute the backend log on every startup.
     os.environ.setdefault("OPENHANDS_SUPPRESS_BANNER", "1")
+    # LiteLLM loads a .env file at import time when LITELLM_MODE=DEV (its
+    # default). That would inject unrelated application settings into this
+    # process; the adapter is configured explicitly, so keep the environment
+    # authoritative.
+    os.environ.setdefault("LITELLM_MODE", "PRODUCTION")
+
+
+def _default_llm_factory() -> LLMFactory:
+    _prepare_sdk_environment()
     from openhands.sdk import LLM
 
     return LLM
 
 
 def _default_message_builder() -> MessageBuilder:
-    os.environ.setdefault("OPENHANDS_SUPPRESS_BANNER", "1")
+    _prepare_sdk_environment()
     from openhands.sdk.llm import Message, TextContent
 
     def build(message: ChatMessage) -> Any:
@@ -104,7 +113,8 @@ class OpenHandsJevProvider:
             self._llm = factory(
                 model=self._model,
                 api_key=api_key,
-                timeout=timeout_seconds,
+                # The SDK's LLM timeout is an integer number of seconds.
+                timeout=max(1, int(round(timeout_seconds))),
                 max_output_tokens=max_output_tokens,
                 num_retries=0,
                 reasoning_effort=reasoning_effort,
@@ -137,17 +147,23 @@ class OpenHandsJevProvider:
 
         messages = [self._message_builder(message) for message in request.messages]
         try:
-            response = self._llm.completion(messages=messages, tools=None)
+            response = self._llm.completion(
+                messages=messages,
+                tools=None,
+                max_tokens=request.max_output_tokens,
+            )
+            text = self._text(response)
+            finish_reason = self._finish_reason(response)
+            usage = self._usage(response)
         except Exception as exc:
             raise self._map_error(exc) from None
 
-        text = self._text(response)
         if not text.strip():
             raise MalformedResponseError(_EMPTY_MESSAGE)
         return ChatResponse(
             message=ChatMessage(role="assistant", content=text),
-            finish_reason=self._finish_reason(response),
-            usage=self._usage(response),
+            finish_reason=finish_reason,
+            usage=usage,
         )
 
     @staticmethod
@@ -177,26 +193,77 @@ class OpenHandsJevProvider:
 
     @staticmethod
     def _finish_reason(response: Any) -> Literal["stop", "tool_calls", "length", "error"]:
-        reason = getattr(response, "stop_reason", None)
+        reason = OpenHandsJevProvider._raw_finish_reason(
+            getattr(response, "raw_response", None)
+        )
         if reason == "length":
             return "length"
-        if reason == "tool_calls":
+        if reason in {"tool_calls", "tool_call"}:
             return "tool_calls"
-        if reason == "error":
+        if reason in {"error", "content_filter", "failed", "cancelled"}:
             return "error"
         return "stop"
 
     @staticmethod
+    def _raw_finish_reason(raw: Any) -> str | None:
+        if raw is None:
+            return None
+        choices = raw.get("choices") if isinstance(raw, Mapping) else getattr(raw, "choices", None)
+        if choices:
+            first = choices[0]
+            if isinstance(first, Mapping):
+                return first.get("finish_reason")
+            return getattr(first, "finish_reason", None)
+
+        status = raw.get("status") if isinstance(raw, Mapping) else getattr(raw, "status", None)
+        if status == "incomplete":
+            details = (
+                raw.get("incomplete_details")
+                if isinstance(raw, Mapping)
+                else getattr(raw, "incomplete_details", None)
+            )
+            reason = (
+                details.get("reason")
+                if isinstance(details, Mapping)
+                else getattr(details, "reason", None)
+            )
+            return "length" if reason in {"max_output_tokens", "max_tokens"} else "error"
+        if status in {"failed", "cancelled"}:
+            return "error"
+        if status == "completed":
+            return "stop"
+        return None
+
+    @staticmethod
     def _usage(response: Any) -> dict[str, int]:
-        usage = getattr(response, "usage", None)
-        if usage is None:
-            return {}
-        if hasattr(usage, "model_dump"):
-            usage = usage.model_dump()
-        if not isinstance(usage, dict):
-            return {}
+        metrics = getattr(response, "metrics", None)
+        usage_value = (
+            metrics.get("accumulated_token_usage")
+            if isinstance(metrics, Mapping)
+            else getattr(metrics, "accumulated_token_usage", None)
+        )
+        data = OpenHandsJevProvider._as_mapping(usage_value)
+        if not data:
+            raw = getattr(response, "raw_response", None)
+            data = OpenHandsJevProvider._as_mapping(
+                raw.get("usage") if isinstance(raw, Mapping) else getattr(raw, "usage", None)
+            )
         return {
             str(key): int(value)
-            for key, value in usage.items()
+            for key, value in data.items()
             if isinstance(value, (int, float)) and not isinstance(value, bool)
+        }
+
+    @staticmethod
+    def _as_mapping(value: Any) -> Mapping[str, Any]:
+        if value is None:
+            return {}
+        if hasattr(value, "model_dump"):
+            value = value.model_dump()
+        if isinstance(value, Mapping):
+            return value
+        return {
+            key: getattr(value, key)
+            for key in ("prompt_tokens", "completion_tokens", "total_tokens")
+            if hasattr(value, key)
         }

@@ -144,6 +144,7 @@ describe("AskGooseView", () => {
     );
 
     expect(await screen.findAllByText("Provider unavailable")).not.toHaveLength(0);
+    expect(screen.getAllByText("Provider unavailable")[0].className).toContain("unavailable");
     expect(screen.queryByText(/Live model: openhands/)).not.toBeInTheDocument();
   });
 });

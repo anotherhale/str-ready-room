@@ -70,6 +70,11 @@ export function AskGooseView({ onOpenTask }: Props) {
     }
   }
 
+  function providerBadgeClass(value: JevStatus | JevAnswer | null): string {
+    if (!value) return "none";
+    return value.available ? value.provider_kind : "unavailable";
+  }
+
   function providerLabel(
     value: JevStatus | JevAnswer | null,
     role: "status" | "answer" = "answer",
@@ -117,7 +122,7 @@ export function AskGooseView({ onOpenTask }: Props) {
             Operational questions answered from authorised squadron records. Every factual claim is cited.
           </p>
         </div>
-        <span className={`provider-badge ${(answer ?? status)?.provider_kind ?? "none"}`}>
+        <span className={`provider-badge ${providerBadgeClass(answer ?? status)}`}>
           {providerLabel(answer ?? status, answer ? "answer" : "status")}
         </span>
       </header>

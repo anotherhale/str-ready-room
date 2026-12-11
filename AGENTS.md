@@ -198,18 +198,34 @@ here. Keep this file current when a durable invariant or boundary changes.
 - **The live provider is a direct SDK completion, not an agent.** `openhands`
   selects `OpenHandsJevProvider`, which calls the OpenHands SDK `LLM.completion`
   with text messages only. It never constructs an agent, tool, workspace, or
-  shell. It requires an OpenHands LLM API key (`READY_ROOM_OPENHANDS_API_KEY`)
-  and a model id carrying the `openhands/` prefix. A bare model id fails closed
-  at construction; a missing key constructs the provider unavailable, and ASK
-  GOOSE reports it and falls back to deterministic analysis without attempting a
-  live call. The default model is `openhands/deepseek-v4.1-flash`. The adapter
-  defaults to `reasoning_effort=none` and a bounded output budget so reasoning
-  tokens do not consume the answer.
+  shell. It requires an OpenHands LLM API key (`READY_ROOM_OPENHANDS_API_KEY`,
+  also accepted as `OPENHANDS_LLM_API_KEY`; the generic `LLM_API_KEY` is
+  deliberately not accepted) and a model id carrying the `openhands/` prefix. A
+  bare model id fails closed at construction; a missing key constructs the
+  provider unavailable, and ASK GOOSE reports it and falls back to deterministic
+  analysis without attempting a live call. The default model is
+  `openhands/deepseek-v4.1-flash`. The adapter defaults to
+  `reasoning_effort=none` and a bounded output budget so reasoning tokens do not
+  consume the answer; the SDK timeout is an integer number of seconds. It sets
+  `LITELLM_MODE=PRODUCTION` before importing the SDK so LiteLLM cannot load the
+  repository's `.env` at import time and inject unrelated settings.
+- **The live model explains the deterministic analysis; it does not replace it.**
+  The conversation service runs the deterministic analyser first and includes
+  its answer as an authoritative `DETERMINISTIC ANALYSIS` block in the live
+  prompt. The model is instructed to explain and preserve that analysis' exact
+  numbers, units, dates, and qualifications, not to recompute or contradict it.
 - **A live failure falls back to the deterministic analyser.** On a provider
   error the conversation service reruns `FakeJevProvider` and reports
   `provider_kind=deterministic_fake`; the answer is never labelled live. The
   model may not invent citations or URLs: unknown citation ids and URL-like
-  strings are stripped and warned about.
+  strings are stripped and warned about. The citation grammar is limited to the
+  six real kinds; bare non-citation `word:word` tokens (for example `UTC:14:30`)
+  are preserved.
+- **The conversational live path has no field-level classification ceiling.**
+  It sends the existing scoped context envelope (asker identity, squadron
+  identity, and authorised record titles/names) to the configured provider.
+  Enabling `openhands` in a real deployment is an operator decision that should
+  account for that egress scope; the demo dataset is synthetic and unclassified.
 - **Context assembly is a scoped read path.** It builds one `ScopeCriteria` from
   the resolved principal and calls the same scoped repository methods as the API,
   so post-filtering, unscoped queries, and leaking counts are not possible.

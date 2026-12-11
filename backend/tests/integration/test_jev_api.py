@@ -233,7 +233,7 @@ class _FakeOpenHandsLLM:
     def __init__(self, *, error: Exception | None = None) -> None:
         self._error = error
 
-    def completion(self, messages, tools=None):  # noqa: ANN001, ANN201
+    def completion(self, messages, tools=None, **kwargs):  # noqa: ANN001, ANN201, ARG002
         if self._error is not None:
             raise self._error
         text = messages[-1].content
@@ -248,8 +248,13 @@ class _FakeOpenHandsLLM:
                     (),
                     {"content": [type("Block", (), {"text": f"Administrative load is concentrated here [{citation}]."})()]},
                 )(),
-                "stop_reason": "stop",
-                "usage": None,
+                "metrics": {
+                    "accumulated_token_usage": {"prompt_tokens": 1, "completion_tokens": 1}
+                },
+                "raw_response": {
+                    "choices": [{"finish_reason": "stop"}],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+                },
             },
         )()
 

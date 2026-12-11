@@ -77,6 +77,73 @@ class TaskListResponse(BaseModel):
     total: int
 
 
+class SquadronMemberResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: str
+    display_name: str
+    role: str
+    membership_status: str
+    team_ids: list[str]
+    team_names: list[str]
+    duty_position_ids: list[str]
+    duty_position_names: list[str]
+    open_task_count: int
+    overdue_task_count: int
+    owned_open_task_count: int
+    assigned_open_task_count: int
+
+
+class SquadronTeamResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    member_count: int
+    open_task_count: int
+    overdue_task_count: int
+
+
+class SquadronDutyPositionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    team_id: str | None
+    team_name: str | None
+    holder_id: str | None
+    holder_display_name: str | None
+    vacant: bool
+
+
+class SquadronOverviewResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    squadron_id: str
+    squadron_name: str
+    today: date
+    timezone: str
+    warning_window_days: int
+    active_member_count: int
+    team_count: int
+    open_task_count: int
+    overdue_task_count: int
+    unassigned_task_count: int
+    summary: str
+    members: list[SquadronMemberResponse]
+    teams: list[SquadronTeamResponse]
+    duty_positions: list[SquadronDutyPositionResponse]
+    unassigned_tasks: list[TaskResponse]
+
+
+class SquadronMemberTasksResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    member: SquadronMemberResponse
+    tasks: list[TaskResponse]
+    total: int
+
+
 class CategoryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

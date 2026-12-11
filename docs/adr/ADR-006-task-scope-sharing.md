@@ -264,6 +264,23 @@ ADR-004 applies to membership, applied to shares.
 | 3. An assignee acknowledges without completing | `tasks:acknowledge` by the assignee changes no status (§6) |
 | 4. A task is handed off and accepted, preserving history and original responsibility | Handoff requires a named incoming accountable owner; responsibility history is append-only (§6) |
 
+## Implementation note: Squadron View and ASK GOOSE (2026-12-11)
+
+The read-only Squadron View (`/api/squadron`,
+`/api/squadron/members/{user_id}/tasks`) and the ASK GOOSE context assembler
+both build `TaskVisibilityCriteria` through
+`application/services/_task_visibility.py` and read through
+`TaskRepository.list_visible_in_squadron`. The repository applies owner, share,
+team, squadron, and duty-position relationships in SQL; neither path
+post-filters. A share applies to any task scope, so an explicit collaborator or
+watcher can see a team or squadron task that is shared with them.
+
+The view adds no scope, share table, permission, or write operation. The
+frontend maps the server's `scope`, `urgency`, counts, and membership state to
+labels; it does not recompute visibility. The ASK GOOSE bundle remains bounded
+and reports `omitted` counts, so "scope-aware" does not mean "an unbounded
+squadron dump".
+
 ## Consequences
 
 **Positive**
@@ -347,5 +364,11 @@ commands and results are recorded on issue #8.
   and `ScopeCriteria`), §7 (isolation test matrix)
 - `backend/app/domain/authorization/authorization_service.py` (current
   permission + ownership decision and `forbidden_ownership`)
-- `backend/app/application/ports/persistence.py` (`TaskRepository`, currently
-  owner-scoped)
+- `backend/app/application/services/_task_visibility.py` (shared
+  `TaskVisibilityCriteria` builder)
+- `backend/app/application/services/squadron_view.py` (read-only Squadron View)
+- `backend/app/application/services/jev_context.py` (scope-aware ASK GOOSE
+  context)
+- `docs/architecture/SQUADRON-VIEW.md` (implementation map and limitations)
+- `backend/app/application/ports/persistence.py` (`TaskRepository` and
+  `TaskVisibilityCriteria`)

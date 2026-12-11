@@ -5,8 +5,10 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **U78-close block (topmost) is current**; every
-   block below it is history. The U77 and U78 blocks are on `main` (PR #229 merged
+1. Read this checkpoint completely. The **Squadron View feature block (topmost) is
+   current for the `feature/squadron-view` branch**; the U78-close block remains
+   the latest `main` checkpoint. Every block below it is history. The U77 and U78
+   blocks are on `main` (PR #229 merged
    2026-12-10T14:17:07Z). The U75 block is on `main` (PR #227 merged
    2026-12-10T13:02:32Z). The U74 block is on `main` (PR #225 merged
    2026-12-10T11:07:49Z). The U73 block is on `main` (PR #224 merged
@@ -26,8 +28,65 @@ This file is the authoritative handoff between scheduled runs. Read it first.
    do not modify or merge it without the #201 decision.
 2. Verify repository identity and state (see "Recovery verification" below).
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
-4. Continue from the **U78-close** block's "Exact next safe action". Do not
+4. Continue from the **topmost current block's** "Next safe action". Do not
    restart completed work.
+
+## Current checkpoint (Squadron View feature branch — 2026-12-11)
+
+> **Writer note.** Feature-branch checkpoint. Additive; no `main` state or
+> authority changed. This block records work that is not yet merged.
+
+### State
+
+- **Branch:** `feature/squadron-view`, based on `origin/main` `bcc3959`
+  (`feat(ask-goose): live OpenHands conversational provider (#234)`).
+- **PR:** [#236](https://github.com/anotherhale/str-ready-room/pull/236) is
+  OPEN, not draft, `MERGEABLE`. The feature commit is
+  `4ee848b3beb120ae0941943d19201949faae2ac1`; this checkpoint is a follow-up
+  docs commit on the same branch. CI run `48859635494` passed for the feature
+  commit (tests, Ruff, mypy); the final head is rechecked before merge.
+- **`main`:** unchanged at `bcc3959`; no merge has occurred from this branch.
+
+### Work completed
+
+- Read-only Squadron View end to end: `application/dto/squadron.py`,
+  `application/services/squadron_view.py`, `api/routers/squadron.py`, response
+  schemas, composition wiring.
+- SQL visibility read path: `TaskVisibilityCriteria`,
+  `TaskRepository.list_visible_in_squadron`, and the SQLAlchemy implementation.
+  Owner, share, team, squadron, and duty-position relationships are filtered in
+  SQL; shares apply to any scope. The member task read includes tasks assigned
+  to a duty position the member currently holds.
+- Shared visibility builder `application/services/_task_visibility.py`, used by
+  both the Squadron View and `JevContextAssembler`; ASK GOOSE context is now
+  scope-aware instead of owner-scoped.
+- Frontend Squadron tab: `features/squadron/SquadronView.tsx`, types, API client,
+  navigation, styles, fixtures, and tests.
+- Docs: `docs/architecture/SQUADRON-VIEW.md`, ADR-006 implementation note,
+  `AGENTS.md` scope-aware ASK GOOSE invariant.
+
+### Verification
+
+- Backend: 567 tests green; `ruff check app tests` clean; `mypy` clean (180
+  source files).
+- Frontend: `npm test -- --run` 52/52 passing; `npm run build` clean.
+- Seeded API exercise: `/api/squadron` returned 14 active members, 5 teams,
+  37 open tasks, 4 overdue, 4 unassigned; member task filters returned 200.
+- ASK GOOSE fake provider: the four supported demo questions are grounded and
+  cited with the scope-aware bundle. Unsupported questions (per-member overdue,
+  unassigned-owner list, due-soon list) still fall back to the ungrounded
+  overview; do not claim them as supported.
+- Live OpenHands inference: blocked. The prior live run returned HTTP 401; no
+  current `READY_ROOM_OPENHANDS_API_KEY` is present in the environment. A secure
+  secret request was issued. A mocked test is not live-inference evidence.
+
+### Next safe action
+
+1. Request fresh THEMIS review and APOLLO verification against the exact PR head
+   SHA; do not merge without the nine-condition ATHENA gate.
+2. If the live key arrives, run the live ASK GOOSE check with sanitised evidence
+   only; otherwise record the blocker on the PR.
+3. Recheck CI and the exact SHA before any merge.
 
 ## Current checkpoint (U78 close — merge of PR #229)
 

@@ -6,6 +6,7 @@ domain entities and application-owned criteria only, and never commit.
 """
 from __future__ import annotations
 
+import builtins
 from dataclasses import dataclass
 from datetime import date
 from typing import Protocol, runtime_checkable
@@ -42,10 +43,37 @@ class TaskQuery:
     recurrence_rule_id: str | None = None
 
 
+@dataclass(frozen=True)
+class TaskVisibilityCriteria:
+    """The actor relationships that decide which squadron tasks are visible.
+
+    Built once from the resolved principal's roster projection.  The repository
+    applies it in SQL so list paths never fetch rows they are not allowed to
+    return (ADR-006 §8).
+    """
+
+    squadron_id: str
+    actor_id: str
+    actor_team_ids: frozenset[str] = frozenset()
+    actor_duty_position_ids: frozenset[str] = frozenset()
+
+
 class TaskRepository(Protocol):
     def get_by_id(self, task_id: str, owner_id: str) -> Task | None: ...
 
     def list(self, criteria: TaskQuery, owner_id: str) -> list[Task]: ...
+
+    def list_visible_in_squadron(
+        self,
+        visibility: TaskVisibilityCriteria,
+        *,
+        status: TaskStatus | None = None,
+        include_all_statuses: bool = False,
+        associated_user_id: str | None = None,
+        associated_position_ids: tuple[str, ...] | None = None,
+        unassigned: bool = False,
+        due_before: date | None = None,
+    ) -> builtins.list[Task]: ...
 
     def save(self, task: Task) -> Task: ...
 

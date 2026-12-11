@@ -1164,3 +1164,415 @@ legend {
 .answer-unavailable {
   color: var(--warning);
 }
+
+
+/* ---- Squadron View ---- */
+.squadron-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.squadron-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.squadron-header h1 {
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.squadron-subtitle {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.squadron-visibility-note {
+  margin: -6px 0 0;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.squadron-counts {
+  margin-bottom: 0;
+}
+
+.squadron-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.squadron-roster-panel,
+.squadron-detail-panel {
+  min-width: 0;
+}
+
+.squadron-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.squadron-filters input[type="text"] {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.squadron-filters select {
+  flex: 0 0 auto;
+}
+
+.squadron-status-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.squadron-roster {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 680px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.squadron-team-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.squadron-team-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text-faint);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.squadron-team-head h3 {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+
+.squadron-team-head span {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 11px;
+}
+
+.squadron-member {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  padding: 10px 12px;
+}
+
+.squadron-member:hover {
+  border-color: var(--accent);
+}
+
+.squadron-member.active {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.squadron-member-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.squadron-member-name {
+  font-weight: 600;
+}
+
+.squadron-member-meta {
+  color: var(--text-faint);
+  font-size: 12px;
+  word-break: break-word;
+}
+
+.squadron-member-counts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  color: var(--text-dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.squadron-member-counts .critical {
+  color: var(--critical);
+  font-weight: 600;
+}
+
+.squadron-member-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.squadron-member-head h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+}
+
+.squadron-member-subtitle {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+}
+
+.squadron-member-head .squadron-member-counts {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px 12px;
+  font-size: 12px;
+}
+
+.squadron-member-head .squadron-member-counts strong {
+  color: var(--text);
+  font-size: 15px;
+}
+
+.squadron-member-head .squadron-member-counts .critical {
+  color: var(--critical);
+}
+
+.squadron-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.squadron-task {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+
+.squadron-task.urgency-overdue {
+  border-left: 3px solid var(--critical);
+  background: linear-gradient(90deg, var(--critical-bg), transparent 60%), var(--bg-panel-2);
+}
+
+.squadron-task.urgency-due {
+  border-left: 3px solid var(--warning);
+  background: linear-gradient(90deg, var(--warning-bg), transparent 60%), var(--bg-panel-2);
+}
+
+.squadron-task.urgency-watch {
+  border-left: 3px solid var(--warning);
+}
+
+.squadron-task.urgency-completed {
+  border-left: 3px solid var(--ok);
+  opacity: 0.78;
+}
+
+.squadron-task-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.squadron-task-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.squadron-task-head h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.squadron-task-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.squadron-task-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.squadron-task-detail {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.squadron-task-detail p {
+  margin: 0 0 8px;
+}
+
+.squadron-task-detail dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  margin: 0;
+}
+
+.squadron-task-detail dl div {
+  min-width: 0;
+}
+
+.squadron-task-detail dt {
+  color: var(--text-faint);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.squadron-task-detail dd {
+  margin: 0;
+}
+
+.squadron-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.squadron-team-card {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+
+.squadron-team-card h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.squadron-team-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.squadron-team-stats .critical {
+  color: var(--critical);
+  font-weight: 600;
+}
+
+.squadron-position-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.squadron-position {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--bg-panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+}
+
+.squadron-position.vacant {
+  border-left: 3px solid var(--critical);
+}
+
+.squadron-position h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.squadron-position p {
+  margin: 2px 0 0;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.squadron-position-holder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  color: var(--text-dim);
+  font-size: 12px;
+  text-align: right;
+}
+
+@media (max-width: 900px) {
+  .squadron-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .squadron-roster {
+    max-height: none;
+  }
+
+  .squadron-counts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .squadron-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .squadron-member-head {
+    flex-direction: column;
+  }
+
+  .squadron-member-head .squadron-member-counts {
+    justify-content: flex-start;
+  }
+
+  .squadron-task {
+    flex-direction: column;
+  }
+
+  .squadron-task-actions {
+    flex-direction: row;
+  }
+}

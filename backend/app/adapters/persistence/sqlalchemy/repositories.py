@@ -6,15 +6,16 @@ errors are translated into the application-owned ``PersistenceError``.
 """
 from __future__ import annotations
 
+import builtins
 from datetime import date, datetime, time
 from typing import cast
 
-from sqlalchemy import CursorResult, delete, func, or_, select
+from sqlalchemy import CursorResult, and_, delete, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ....application.dto.decision_audit import DecisionAuditRecord
-from ....application.ports.persistence import PersistenceError, TaskQuery
+from ....application.ports.persistence import PersistenceError, TaskQuery, TaskVisibilityCriteria
 from ....calendar.entities import CalendarEventRecord
 from ....domain.settings.entities import Category, OperatorSettings
 from ....domain.shared.errors import ConflictError
@@ -29,7 +30,7 @@ from ....domain.squadron.teams import (
     TeamMembership,
 )
 from ....domain.tasks.entities import RecurrenceRule, Task
-from ....domain.tasks.enums import TaskStatus
+from ....domain.tasks.enums import AssigneeKind, TaskScope, TaskStatus
 from ....domain.tasks.value_objects import category_key
 from ....mailbox.entities import EmailSource
 from .mappers import (
@@ -105,6 +106,99 @@ class SqlAlchemyTaskRepository:
         stmt = stmt.order_by(
             TaskRow.status.desc(),        # 'open' sorts before 'completed' descending
             TaskRow.due_date.is_(None),   # dated tasks first
+            TaskRow.due_date.asc(),
+            TaskRow.created_at.asc(),
+        )
+        rows = self._session.execute(stmt).scalars().all()
+        return [row_to_task(row) for row in rows]
+
+    def list_visible_in_squadron(
+        self,
+        visibility: TaskVisibilityCriteria,
+        *,
+        status: TaskStatus | None = None,
+        include_all_statuses: bool = False,
+        associated_user_id: str | None = None,
+        associated_position_ids: tuple[str, ...] | None = None,
+        unassigned: bool = False,
+        due_before: date | None = None,
+    ) -> builtins.list[Task]:
+        """List squadron tasks the actor may see, filtered in SQL.
+
+        Visibility follows ADR-006: owner, named shares, active team members for
+        team-scoped work, and every active squadron member for squadron-scoped
+        work.  A team-scoped task is never widened to the whole squadron.
+        """
+        quoted_actor = f'%"{visibility.actor_id}"%'
+        clauses = [
+            TaskRow.owner_id == visibility.actor_id,
+            TaskRow.scope == TaskScope.SQUADRON.value,
+            or_(
+                TaskRow.collaborator_ids.like(quoted_actor),
+                TaskRow.watcher_ids.like(quoted_actor),
+            ),
+            and_(
+                TaskRow.assignee_kind == AssigneeKind.USER.value,
+                TaskRow.assignee_id == visibility.actor_id,
+            ),
+        ]
+        if visibility.actor_team_ids:
+            teams = tuple(sorted(visibility.actor_team_ids))
+            clauses.extend(
+                (
+                    and_(
+                        TaskRow.scope == TaskScope.TEAM.value,
+                        TaskRow.team_id.in_(teams),
+                    ),
+                    and_(
+                        TaskRow.assignee_kind == AssigneeKind.TEAM.value,
+                        TaskRow.assignee_id.in_(teams),
+                    ),
+                )
+            )
+        if visibility.actor_duty_position_ids:
+            clauses.append(
+                and_(
+                    TaskRow.assignee_kind == AssigneeKind.DUTY_POSITION.value,
+                    TaskRow.assignee_id.in_(
+                        tuple(sorted(visibility.actor_duty_position_ids))
+                    ),
+                )
+            )
+
+        stmt = select(TaskRow).where(
+            TaskRow.squadron_id == visibility.squadron_id,
+            or_(*clauses),
+        )
+        if not include_all_statuses and status is not None:
+            stmt = stmt.where(TaskRow.status == status.value)
+        if associated_user_id is not None:
+            associated = [
+                TaskRow.owner_id == associated_user_id,
+                and_(
+                    TaskRow.assignee_kind == AssigneeKind.USER.value,
+                    TaskRow.assignee_id == associated_user_id,
+                ),
+            ]
+            if associated_position_ids:
+                associated.append(
+                    and_(
+                        TaskRow.assignee_kind == AssigneeKind.DUTY_POSITION.value,
+                        TaskRow.assignee_id.in_(tuple(sorted(associated_position_ids))),
+                    )
+                )
+            stmt = stmt.where(or_(*associated))
+        if unassigned:
+            stmt = stmt.where(TaskRow.assignee_kind.is_(None))
+        if due_before is not None:
+            stmt = stmt.where(
+                TaskRow.due_date.is_not(None),
+                TaskRow.due_date < due_before,
+            )
+
+        stmt = stmt.order_by(
+            TaskRow.status.desc(),
+            TaskRow.due_date.is_(None),
             TaskRow.due_date.asc(),
             TaskRow.created_at.asc(),
         )

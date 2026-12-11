@@ -13,9 +13,17 @@ from ...domain.tasks.urgency import compute_urgency, days_until_due
 from ..dto import RecurrenceSummary, TaskDTO
 
 
-def to_task_dto(uow, task: Task, *, owner_id: str, today: date, warning_window: int) -> TaskDTO:  # noqa: ANN001
+def to_task_dto(
+    uow,
+    task: Task,
+    *,
+    owner_id: str,
+    today: date,
+    warning_window: int,
+    load_recurrence: bool = True,
+) -> TaskDTO:  # noqa: ANN001
     recurrence = None
-    if task.recurrence_rule_id is not None:
+    if load_recurrence and task.recurrence_rule_id is not None:
         rule = uow.recurrence_rules.get_by_id(task.recurrence_rule_id, owner_id)
         if rule is not None:
             recurrence = RecurrenceSummary(

@@ -25,6 +25,8 @@ import type {
   RecurrenceOverview,
   ResetSummary,
   Settings,
+  SquadronMemberTasks,
+  SquadronOverview,
   Task,
   TaskCreateInput,
   TaskListResponse,
@@ -144,6 +146,19 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
+
+  // -- Squadron View -----------------------------------------------------
+  getSquadronOverview: () => request<SquadronOverview>("/squadron"),
+  getSquadronMemberTasks: (
+    userId: string,
+    filters: { status?: string; overdue?: boolean } = {},
+  ) =>
+    request<SquadronMemberTasks>(
+      `/squadron/members/${encodeURIComponent(userId)}/tasks${query({
+        status: filters.status,
+        overdue: filters.overdue ? "true" : undefined,
+      })}`,
+    ),
 
   getSettings: () => request<Settings>("/settings"),
   updateSettings: (input: { warning_window_days?: number; timezone?: string }) =>

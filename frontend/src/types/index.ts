@@ -56,6 +56,64 @@ export interface TaskListResponse {
   total: number;
 }
 
+// -- Squadron View ---------------------------------------------------------
+export interface SquadronMember {
+  user_id: string;
+  display_name: string;
+  role: string;
+  membership_status: string;
+  team_ids: string[];
+  team_names: string[];
+  duty_position_ids: string[];
+  duty_position_names: string[];
+  open_task_count: number;
+  overdue_task_count: number;
+  owned_open_task_count: number;
+  assigned_open_task_count: number;
+}
+
+export interface SquadronTeam {
+  id: string;
+  name: string;
+  member_count: number;
+  open_task_count: number;
+  overdue_task_count: number;
+}
+
+export interface SquadronDutyPosition {
+  id: string;
+  name: string;
+  team_id: string | null;
+  team_name: string | null;
+  holder_id: string | null;
+  holder_display_name: string | null;
+  vacant: boolean;
+}
+
+export interface SquadronOverview {
+  squadron_id: string;
+  squadron_name: string;
+  today: string;
+  timezone: string;
+  warning_window_days: number;
+  active_member_count: number;
+  team_count: number;
+  open_task_count: number;
+  overdue_task_count: number;
+  unassigned_task_count: number;
+  summary: string;
+  members: SquadronMember[];
+  teams: SquadronTeam[];
+  duty_positions: SquadronDutyPosition[];
+  unassigned_tasks: Task[];
+}
+
+export interface SquadronMemberTasks {
+  member: SquadronMember;
+  tasks: Task[];
+  total: number;
+}
+
 export interface Counts {
   overdue: number;
   due: number;

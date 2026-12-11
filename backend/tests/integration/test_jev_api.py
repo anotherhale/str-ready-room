@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.application.ports.ai import ProviderUnavailableError
+from app.application.services.demo_squadron_seed import SQUADRON_ID
 from app.application.services.jev_context import JevContextAssembler
 from app.config import Settings
 
@@ -115,6 +116,34 @@ def test_private_task_owned_by_another_user_is_not_assembled(client):
     assert resp.status_code == 200
     assert "PRIVATE another user" not in resp.json()["answer"]
     assert all(c["id"] != "private-secret-task" for c in resp.json()["citations"])
+
+
+def test_squadron_scoped_task_owned_by_another_user_is_assembled(client):
+    from datetime import date
+
+    from app.domain.tasks.entities import Task
+    from app.domain.tasks.enums import TaskScope
+
+    container = client.app.state.container
+    with container.database.create() as uow:
+        visible = Task.create(
+            id="squadron-visible-task",
+            owner_id="someone-else",
+            title="SQUADRON visible task",
+            category="Operations",
+            now=container.clock.now_utc(),
+            due_date=date(2026, 3, 1),
+            scope=TaskScope.SQUADRON,
+            squadron_id=SQUADRON_ID,
+        )
+        uow.tasks.save(visible)
+        uow.commit()
+
+    assembler = JevContextAssembler(container.database, container.clock)
+    context = assembler.assemble(
+        container.auth_provider.resolve_current_principal(None), "all tasks"
+    )
+    assert "task:squadron-visible-task" in context.citation_ids
 
 
 def test_provider_unavailable_degrades_without_breaking_app(client, monkeypatch):

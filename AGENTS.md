@@ -241,10 +241,12 @@ here. Keep this file current when a durable invariant or boundary changes.
   `omitted` counts rather than silently truncating. `effort_hours` is a planning
   estimate, not measured time; capacity is inferred from recorded load and is
   presented as a prompt for a conversation, never confirmed availability.
-- **ASK GOOSE task context is owner-scoped today.** `JevContextAssembler` reads
-  tasks by owner, not every ADR-006 visibility scope. This under-discloses
-  shared, team, and squadron tasks; it never over-discloses. Do not describe the
-  bundle as squadron-wide context until the scope-aware read path lands.
+- **ASK GOOSE task context is scope-aware.** `JevContextAssembler` applies the
+  same ADR-006 `TaskVisibilityCriteria` as the squadron view, in SQL, so the
+  bundle includes the personal, shared, team, and squadron work the asker may
+  read. A member with no roster projection falls back to owner-scoped tasks and
+  reports that limitation. The bundle is still bounded and reports `omitted`
+  counts; do not describe it as an unbounded squadron dump.
 - **Proposals never write.** `POST /api/jev/proposals` returns reviewable,
   non-persisted proposals (`persisted: false`, `requires_approval: true`); a
   human applies the change through the normal workflow.

@@ -1024,6 +1024,11 @@ legend {
   color: var(--critical);
 }
 
+.provider-badge.unavailable {
+  border-color: var(--critical);
+  color: var(--critical);
+}
+
 .ask-goose-samples {
   display: flex;
   flex-wrap: wrap;

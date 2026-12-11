@@ -88,4 +88,77 @@ describe("AskGooseView", () => {
     await userEvent.click(screen.getAllByRole("button", { name: /Reconcile fuel card receipts/ })[0]);
     expect(onOpenTask).toHaveBeenCalledWith("t1");
   });
+
+  it("reports a live model only after a live answer", async () => {
+    vi.mocked(api.getJevStatus).mockResolvedValue({
+      available: true,
+      provider: "openhands/deepseek-v4.1-flash",
+      provider_kind: "live",
+      detail: null,
+    });
+    vi.mocked(api.askGoose).mockResolvedValue({
+      ...answer,
+      provider: "openhands/deepseek-v4.1-flash",
+      provider_kind: "live",
+    });
+
+    render(<AskGooseView onOpenTask={vi.fn()} />);
+
+    expect(
+      await screen.findByText(/Live model configured: openhands\/deepseek-v4.1-flash/),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /Where is my squadron spending the most time on administrative work/,
+      }),
+    );
+
+    expect(await screen.findAllByText(/Live model: openhands\/deepseek-v4.1-flash/)).not.toHaveLength(0);
+  });
+
+  it("reports no AI provider when the provider is disabled", async () => {
+    vi.mocked(api.getJevStatus).mockResolvedValue({
+      available: false,
+      provider: "none",
+      provider_kind: "none",
+      detail: null,
+    });
+
+    render(<AskGooseView onOpenTask={vi.fn()} />);
+
+    expect(await screen.findByText("No AI provider configured")).toBeInTheDocument();
+    expect(screen.getByText("No AI provider configured").className).toContain("unavailable");
+  });
+
+  it("reports provider unavailable when the live call did not succeed", async () => {
+    vi.mocked(api.getJevStatus).mockResolvedValue({
+      available: true,
+      provider: "openhands/deepseek-v4.1-flash",
+      provider_kind: "live",
+      detail: null,
+    });
+    vi.mocked(api.askGoose).mockResolvedValue({
+      ...answer,
+      available: false,
+      answer: "ASK GOOSE could not reach its AI provider.",
+      citations: [],
+      provider: "openhands/deepseek-v4.1-flash",
+      provider_kind: "live",
+      grounded: false,
+      warnings: ["Provider failure: The OpenHands LLM provider rejected the configured credential."],
+    });
+
+    render(<AskGooseView onOpenTask={vi.fn()} />);
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /Where is my squadron spending the most time on administrative work/,
+      }),
+    );
+
+    expect(await screen.findAllByText("Provider unavailable")).not.toHaveLength(0);
+    expect(screen.getAllByText("Provider unavailable")[0].className).toContain("unavailable");
+    expect(screen.queryByText(/Live model: openhands/)).not.toBeInTheDocument();
+  });
 });

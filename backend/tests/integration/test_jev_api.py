@@ -1,6 +1,7 @@
 """End-to-end ASK GOOSE tests through the real API and SQLAlchemy adapter."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import pytest
@@ -134,6 +135,26 @@ def test_provider_unavailable_degrades_without_breaking_app(client, monkeypatch)
     assert client.get("/api/dashboard").status_code == 200
 
 
+def test_openhands_without_key_reports_unavailable_and_falls_back(tmp_path, monkeypatch):
+    app, test_client = _client(tmp_path, monkeypatch, jev_provider="openhands")
+    with test_client:
+        status = test_client.get("/api/jev/status").json()
+        assert status["available"] is False
+        assert status["provider_kind"] == "live"
+        assert "API key" in status["detail"]
+
+        resp = test_client.post("/api/jev/ask", json={"question": DEMO_QUESTIONS[0]})
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["available"] is True
+        assert body["provider"] == "fake"
+        assert body["provider_kind"] == "deterministic_fake"
+        assert body["grounded"] is True
+        assert body["citations"]
+        assert any("Live provider unavailable" in warning for warning in body["warnings"])
+        assert "API key" in body["detail"]
+
+
 def test_provider_none_reports_unavailable(tmp_path, monkeypatch):
     app, test_client = _client(tmp_path, monkeypatch, jev_provider="none")
     with test_client:
@@ -204,3 +225,89 @@ def test_proposal_rejects_non_member_assignee(client):
     )
     assert resp.status_code == 400
     assert resp.json()["error"]["code"] == "validation_error"
+
+
+class _FakeOpenHandsLLM:
+    """A deterministic stand-in for the SDK LLM, used only by the API test."""
+
+    def __init__(self, *, error: Exception | None = None) -> None:
+        self._error = error
+
+    def completion(self, messages, tools=None, **kwargs):  # noqa: ANN001, ANN201, ARG002
+        if self._error is not None:
+            raise self._error
+        text = messages[-1].content
+        match = re.search(r'"citation_id":"(task:[^"]+)"', text)
+        citation = match.group(1) if match else "task:missing"
+        return type(
+            "Response",
+            (),
+            {
+                "message": type(
+                    "Message",
+                    (),
+                    {"content": [type("Block", (), {"text": f"Administrative load is concentrated here [{citation}]."})()]},
+                )(),
+                "metrics": {
+                    "accumulated_token_usage": {"prompt_tokens": 1, "completion_tokens": 1}
+                },
+                "raw_response": {
+                    "choices": [{"finish_reason": "stop"}],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1},
+                },
+            },
+        )()
+
+
+class _FakeAuthError(Exception):
+    pass
+
+
+_FakeAuthError.__name__ = "LLMAuthenticationError"
+
+
+def _openhands_client(tmp_path, monkeypatch, llm):
+    import app.ai.providers.openhands as openhands_module
+
+    monkeypatch.setattr(openhands_module, "_default_llm_factory", lambda: lambda **_: llm)
+    monkeypatch.setattr(openhands_module, "_default_message_builder", lambda: lambda message: message)
+    return _client(
+        tmp_path,
+        monkeypatch,
+        jev_provider="openhands",
+        jev_openhands_api_key="sk-test",
+    )
+
+
+def test_openhands_provider_reports_live_and_returns_grounded_answer(tmp_path, monkeypatch):
+    app, test_client = _openhands_client(tmp_path, monkeypatch, _FakeOpenHandsLLM())
+    with test_client:
+        status = test_client.get("/api/jev/status").json()
+        assert status["available"] is True
+        assert status["provider"] == "openhands/deepseek-v4.1-flash"
+        assert status["provider_kind"] == "live"
+
+        resp = test_client.post("/api/jev/ask", json={"question": DEMO_QUESTIONS[0]})
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["available"] is True
+        assert body["provider"] == "openhands/deepseek-v4.1-flash"
+        assert body["provider_kind"] == "live"
+        assert body["grounded"] is True, body
+        assert body["citations"]
+
+
+def test_openhands_auth_failure_falls_back_to_deterministic(tmp_path, monkeypatch):
+    app, test_client = _openhands_client(
+        tmp_path, monkeypatch, _FakeOpenHandsLLM(error=_FakeAuthError("bad key"))
+    )
+    with test_client:
+        resp = test_client.post("/api/jev/ask", json={"question": DEMO_QUESTIONS[0]})
+        assert resp.status_code == 200, resp.text
+        body = resp.json()
+        assert body["available"] is True
+        assert body["provider"] == "fake"
+        assert body["provider_kind"] == "deterministic_fake"
+        assert body["grounded"] is True
+        assert any("Live provider unavailable; deterministic analysis shown." in w for w in body["warnings"])
+        assert test_client.get("/api/dashboard").status_code == 200

@@ -70,9 +70,23 @@ export function AskGooseView({ onOpenTask }: Props) {
     }
   }
 
-  function providerLabel(value: JevStatus | JevAnswer | null): string {
+  function providerBadgeClass(value: JevStatus | JevAnswer | null): string {
+    if (!value) return "none";
+    return value.available ? value.provider_kind : "unavailable";
+  }
+
+  function providerLabel(
+    value: JevStatus | JevAnswer | null,
+    role: "status" | "answer" = "answer",
+  ): string {
     if (!value) return "Provider status unknown";
-    if (value.provider_kind === "live") return `Live model: ${value.provider}`;
+    if (!value.available) {
+      if (value.provider_kind === "none") return "No AI provider configured";
+      return "Provider unavailable";
+    }
+    if (value.provider_kind === "live") {
+      return role === "status" ? `Live model configured: ${value.provider}` : `Live model: ${value.provider}`;
+    }
     if (value.provider_kind === "deterministic_fake") {
       return "Deterministic offline analysis — not a live model";
     }
@@ -108,8 +122,8 @@ export function AskGooseView({ onOpenTask }: Props) {
             Operational questions answered from authorised squadron records. Every factual claim is cited.
           </p>
         </div>
-        <span className={`provider-badge ${status?.provider_kind ?? "none"}`}>
-          {providerLabel(status)}
+        <span className={`provider-badge ${providerBadgeClass(answer ?? status)}`}>
+          {providerLabel(answer ?? status, answer ? "answer" : "status")}
         </span>
       </header>
 
@@ -163,7 +177,7 @@ export function AskGooseView({ onOpenTask }: Props) {
       {answer && !loading && (
         <article className={`answer-card ${answer.grounded ? "grounded" : "ungrounded"}`}>
           <div className="answer-meta">
-            <span>{providerLabel(answer)}</span>
+            <span>{providerLabel(answer, "answer")}</span>
             <span>{answer.grounded ? "Grounded in cited records" : "Ungrounded / unavailable"}</span>
             {asked && <span className="muted">Question: {asked}</span>}
           </div>

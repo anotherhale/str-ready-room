@@ -11,6 +11,7 @@ from .adapters.authorization.registry import build_authorizer
 from .adapters.identity.registry import build_auth_provider
 from .adapters.ids import UuidIdGenerator
 from .adapters.persistence.registry import build_database_factory
+from .ai.providers.fake import FakeJevProvider
 from .ai.providers.registry import build_jev_provider
 from .application.dto.decisioning import DecisionPolicy
 from .application.ports.ai import JevProvider
@@ -81,6 +82,11 @@ def build_container(settings: Settings | None = None) -> Container:
     settings = settings or Settings()
     database = build_database_factory(settings)
     jev_provider = build_jev_provider(settings)
+    jev_fallback_provider = (
+        FakeJevProvider()
+        if jev_provider is not None and jev_provider.name != "fake"
+        else None
+    )
     decision_provider = build_decision_provider(settings)
     auth_provider = build_auth_provider(settings)
     authorizer = build_authorizer(settings)
@@ -153,6 +159,9 @@ def build_container(settings: Settings | None = None) -> Container:
             authorizer,
             clock,
             decisions=jev_decision_service,
+            fallback_provider=jev_fallback_provider,
+            max_output_tokens=settings.jev_max_output_tokens,
+            timeout_seconds=settings.jev_timeout_seconds,
         ),
         jev_proposals=JevProposalService(database, authorizer, clock, ids),
         decision=decision_service,

@@ -5,9 +5,9 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 
 ## How to resume
 
-1. Read this checkpoint completely. The **Squadron View feature block (topmost) is
-   current for the `feature/squadron-view` branch**; the U78-close block remains
-   the latest `main` checkpoint. Every block below it is history. The U77 and U78
+1. Read this checkpoint completely. The **ASK GOOSE Markdown block (topmost) is
+   the latest merged `main` checkpoint**; the Squadron View block below it is
+   merged history. Every block below that is older history. The U77 and U78
    blocks are on `main` (PR #229 merged
    2026-12-10T14:17:07Z). The U75 block is on `main` (PR #227 merged
    2026-12-10T13:02:32Z). The U74 block is on `main` (PR #225 merged
@@ -30,6 +30,61 @@ This file is the authoritative handoff between scheduled runs. Read it first.
 3. Reconcile GitHub issues/PRs/CI against the recorded state.
 4. Continue from the **topmost current block's** "Next safe action". Do not
    restart completed work.
+
+## Current checkpoint (ASK GOOSE Markdown — 2026-12-11)
+
+> **Writer note.** This block records merged `main` work. It supersedes the
+> Squadron View block below as the latest `main` state; the Squadron View block
+> remains valid history (PR #236 merged).
+
+### State
+
+- **`main`:** `dbfd264` (`feat(ask-goose): render model Markdown as safe
+  structured content (#239)`), merged 2026-12-11T22:09:19Z.
+- **Issue:** #238 (ASK GOOSE Markdown rendering). **PR:** #239, squash-merged;
+  head branch auto-deleted.
+- **Follow-up:** #240 (THEMIS LOW notes: error-boundary reset + fallback test;
+  optional lazy-load/link-text notes).
+
+### Work completed
+
+- Frontend-only: `frontend/src/components/MarkdownRenderer/`
+  (`react-markdown@10.1.0` + `remark-gfm@4.0.1` + `rehype-highlight@7.0.2`),
+  citation-aware chips, dark-theme CSS, `AskGooseView` integration, vendor chunk
+  split.
+- Security: raw HTML dropped (`skipHtml`), URL protocol allowlist +
+  colon-before-delimiter rule, remote images neutralised to alt text, citation
+  chips only for server-validated ids, scoped error boundary fallback.
+- Tests: 17 renderer tests + 8 ASK GOOSE tests; full suite 72/72; production
+  build clean.
+- `AGENTS.md` gained a "Frontend rendering" invariant.
+
+### Independent evidence
+
+- **APOLLO R2:** `VERIFIED` at
+  `4f8b6903f509a3bc4f863cf180aae43811cad5ce` (72/72 tests, build, 16 adversarial
+  probes, forced-throw boundary). Comment on PR #239.
+- **THEMIS R2:** `APPROVE_WITH_NOTES` at
+  `4f8b6903f509a3bc4f863cf180aae43811cad5ce`; prior MEDIUM (record-derived
+  images/links) and all LOW notes resolved; two new LOW notes tracked in #240
+  (non-blocking). Comment on PR #239.
+- **CI:** no workflow triggers for `frontend/**` (only `backend-ci.yml`, paths
+  `backend/**`); documented path-filter exemption recorded on PR #239.
+
+### Merge + post-merge
+
+- Async squash merge, commit
+  `dbfd2640076757f7ec1704a7492994a95e7bf663`; PR state `MERGED`; head branch
+  deleted.
+- Post-merge on `main`: `npm ci` OK, `npm test -- --run` 72/72,
+  `npm run build` OK (`index` 197.89 kB / gzip 59.75 kB; `markdown` 353.70 kB /
+  gzip 107.60 kB).
+
+### Next safe action
+
+- Triage #240 (LOW, non-blocking) when convenient.
+- The Squadron View block below is now merged history; no recovery action needed
+  for it.
 
 ## Current checkpoint (Squadron View feature branch — 2026-12-11)
 

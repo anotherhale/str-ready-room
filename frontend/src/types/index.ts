@@ -351,6 +351,7 @@ export interface JevCitation {
   title: string;
   detail: string;
   task_id: string | null;
+  owner_id: string | null;
 }
 
 export interface JevDecisionProvenance {

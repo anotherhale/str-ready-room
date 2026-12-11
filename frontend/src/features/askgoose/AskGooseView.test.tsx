@@ -26,6 +26,7 @@ const answer: JevAnswer = {
       title: "Reconcile fuel card receipts",
       detail: "Flight Administration · open · overdue",
       task_id: "t1",
+      owner_id: "maverick",
     },
   ],
   provider: "fake",
@@ -77,7 +78,7 @@ describe("AskGooseView", () => {
 
   it("opens the underlying task when a citation is clicked", async () => {
     const onOpenTask = vi.fn();
-    render(<AskGooseView onOpenTask={onOpenTask} />);
+    render(<AskGooseView currentUserId="maverick" onOpenTask={onOpenTask} />);
     await userEvent.click(
       screen.getByRole("button", {
         name: /Where is my squadron spending the most time on administrative work/,
@@ -87,6 +88,26 @@ describe("AskGooseView", () => {
 
     await userEvent.click(screen.getAllByRole("button", { name: /Reconcile fuel card receipts/ })[0]);
     expect(onOpenTask).toHaveBeenCalledWith("t1");
+  });
+
+  it("does not open a citation owned by another user", async () => {
+    const onOpenTask = vi.fn();
+    vi.mocked(api.askGoose).mockResolvedValue({
+      ...answer,
+      citations: [{ ...answer.citations[0], owner_id: "goose" }],
+    });
+    render(<AskGooseView currentUserId="maverick" onOpenTask={onOpenTask} />);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: /Where is my squadron spending the most time on administrative work/,
+      }),
+    );
+    await waitFor(() => expect(screen.getByText(/Grounded in cited records/)).toBeInTheDocument());
+
+    const citation = screen.getAllByRole("button", { name: /Reconcile fuel card receipts/ })[0];
+    expect(citation).toBeDisabled();
+    await userEvent.click(citation);
+    expect(onOpenTask).not.toHaveBeenCalled();
   });
 
   it("reports a live model only after a live answer", async () => {

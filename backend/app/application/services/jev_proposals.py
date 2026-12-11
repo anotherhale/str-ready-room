@@ -66,6 +66,7 @@ class JevProposalService:
                     title=task.title,
                     detail=f"{task.category} · {task.status.value} · {task.priority.value}",
                     task_id=task.id,
+                    owner_id=task.accountable_owner_id,
                 )
             )
             change["task_id"] = task.id

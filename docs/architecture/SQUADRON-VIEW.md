@@ -127,6 +127,12 @@ when the viewer is the accountable owner; the view itself is read-only.
 60,000-character budget) and reports `omitted` counts. The provider still
 receives only the assembled context; it has no database access and no tools.
 
+Task citations carry the task's accountable owner id. The UI renders a
+citation link only when the viewer owns the cited task, because
+`GET /api/tasks/{id}` remains owner-scoped. A foreign-owned citation is shown
+as evidence but is not clickable; this is fail-closed and avoids a 404. Making
+task-by-id visibility-aware is a follow-up under the same ADR-006 policy.
+
 ## Limitations
 
 - Display names in the roster are derived from the current membership
@@ -136,4 +142,7 @@ receives only the assembled context; it has no database access and no tools.
 - The ASK GOOSE bundle is capped. The deterministic provider may describe the
   capped set without repeating the `omitted` count; the API exposes it in
   `context_summary.omitted`.
+- ASK GOOSE series context is still owner-scoped: recurrence rules are read by
+  owner, so a shared/team recurring task can appear without its rule/series
+  metadata. This under-discloses, never over-discloses; it is a follow-up.
 - No write actions are exposed from this view.

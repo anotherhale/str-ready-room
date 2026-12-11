@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine
+from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
@@ -196,6 +197,22 @@ def test_share_predicate_does_not_treat_wildcards_as_matches(engine: Engine) -> 
         )
 
     assert {task.id for task in tasks} == set()
+
+
+def test_share_clause_compiles_for_both_supported_dialects(engine: Engine) -> None:
+    with Session(engine) as session:
+        repository = SqlAlchemyTaskRepository(session)
+        cases = (
+            ("sqlite", sqlite.dialect(), "instr"),
+            ("postgresql", postgresql.dialect(), "strpos"),
+        )
+        for dialect_name, dialect, function_name in cases:
+            clause = repository._share_clause("alice", dialect_name)
+            compiled = str(
+                clause.compile(dialect=dialect, compile_kwargs={"literal_binds": True})
+            )
+            assert function_name in compiled
+            assert '"alice"' in compiled
 
 
 def test_actor_owned_legacy_null_squadron_task_remains_visible(engine: Engine) -> None:

@@ -205,7 +205,12 @@ export function App() {
           />
         )}
 
-        {view === "askgoose" && <AskGooseView onOpenTask={(taskId) => void openTaskById(taskId)} />}
+        {view === "askgoose" && (
+          <AskGooseView
+            currentUserId={data.principal?.id ?? ""}
+            onOpenTask={(taskId) => void openTaskById(taskId)}
+          />
+        )}
 
         {view === "squadron" && (
           <SquadronView

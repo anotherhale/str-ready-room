@@ -112,6 +112,21 @@ class SqlAlchemyTaskRepository:
         rows = self._session.execute(stmt).scalars().all()
         return [row_to_task(row) for row in rows]
 
+    def _share_clause(self, actor_id: str, dialect_name: str | None = None):  # noqa: ANN201
+        quoted_actor = f'"{actor_id}"'
+        dialect = dialect_name or self._session.get_bind().dialect.name
+        # Exact substring match avoids LIKE's wildcard and case-folding
+        # semantics (SQLite folds ASCII case, PostgreSQL does not).
+        if dialect == "sqlite":
+            return or_(
+                func.instr(TaskRow.collaborator_ids, quoted_actor) > 0,
+                func.instr(TaskRow.watcher_ids, quoted_actor) > 0,
+            )
+        return or_(
+            func.strpos(TaskRow.collaborator_ids, quoted_actor) > 0,
+            func.strpos(TaskRow.watcher_ids, quoted_actor) > 0,
+        )
+
     def list_visible_in_squadron(
         self,
         visibility: TaskVisibilityCriteria,
@@ -129,20 +144,7 @@ class SqlAlchemyTaskRepository:
         team-scoped work, and every active squadron member for squadron-scoped
         work.  A team-scoped task is never widened to the whole squadron.
         """
-        quoted_actor = f'"{visibility.actor_id}"'
-        dialect = self._session.get_bind().dialect.name
-        # Exact substring match avoids LIKE's wildcard and case-folding
-        # semantics (SQLite folds ASCII case, PostgreSQL does not).
-        if dialect == "sqlite":
-            share_clause = or_(
-                func.instr(TaskRow.collaborator_ids, quoted_actor) > 0,
-                func.instr(TaskRow.watcher_ids, quoted_actor) > 0,
-            )
-        else:
-            share_clause = or_(
-                func.strpos(TaskRow.collaborator_ids, quoted_actor) > 0,
-                func.strpos(TaskRow.watcher_ids, quoted_actor) > 0,
-            )
+        share_clause = self._share_clause(visibility.actor_id)
         clauses = [
             TaskRow.owner_id == visibility.actor_id,
             TaskRow.scope == TaskScope.SQUADRON.value,

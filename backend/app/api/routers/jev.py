@@ -113,6 +113,7 @@ def ask(payload: JevAskRequest, container: ContainerDep, principal: CurrentPrinc
                 title=citation.title,
                 detail=citation.detail,
                 task_id=citation.task_id,
+                owner_id=citation.owner_id,
             )
             for citation in result.citations
         ],
@@ -199,6 +200,7 @@ def propose(
                 title=citation.title,
                 detail=citation.detail,
                 task_id=citation.task_id,
+                owner_id=citation.owner_id,
             )
             for citation in proposal.citations
         ],

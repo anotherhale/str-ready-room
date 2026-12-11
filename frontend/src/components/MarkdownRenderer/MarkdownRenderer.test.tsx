@@ -157,6 +157,46 @@ describe("MarkdownRenderer", () => {
     expect(screen.queryByText("alert(1)")).not.toBeInTheDocument();
   });
 
+  it("neutralises remote images so record-derived text cannot beacon out", () => {
+    const { container } = render(
+      <MarkdownRenderer content={"![tracker pixel](https://tracker.example/pixel.png)"} />,
+    );
+
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getByText("[image: tracker pixel]")).toBeInTheDocument();
+  });
+
+  it("keeps citation tokens inside code literal", () => {
+    const { container } = render(
+      <MarkdownRenderer
+        content={"`[task:t1]`\n\n```\n[task:t1]\n```"}
+        citationContext={makeCitationContext()}
+      />,
+    );
+
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(container.querySelector("code")).toHaveTextContent("[task:t1]");
+  });
+
+  it("does not nest a citation chip inside a link", () => {
+    const { container } = render(
+      <MarkdownRenderer
+        content={"[link [task:t1] inside](https://ok.example)"}
+        citationContext={makeCitationContext()}
+      />,
+    );
+
+    expect(screen.getByRole("link", { name: /link \[task:t1\] inside/ })).toBeInTheDocument();
+    expect(container.querySelector("a button")).toBeNull();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("renders an unknown fenced language without throwing", () => {
+    const { container } = render(<MarkdownRenderer content={"```notalang\nsome text\n```"} />);
+
+    expect(container.querySelector("pre code")).toHaveTextContent("some text");
+  });
+
   it("handles empty and malformed Markdown without crashing", () => {
     const { container, rerender } = render(<MarkdownRenderer content="" />);
     expect(container.querySelector(".markdown-body")).not.toBeNull();
@@ -184,5 +224,11 @@ describe("MarkdownRenderer", () => {
     expect(safeUrlTransform("javascript:alert(1)")).toBe("");
     expect(safeUrlTransform("  java\tscript:alert(1)")).toBe("");
     expect(safeUrlTransform("data:text/html,x")).toBe("");
+    expect(safeUrlTransform("vbscript:msgbox(1)")).toBe("");
+    expect(safeUrlTransform("file:///etc/passwd")).toBe("");
+    expect(safeUrlTransform("blob:https://example.com/x")).toBe("");
+    expect(safeUrlTransform("%6Aavascript:alert(1)")).toBe("");
+    expect(safeUrlTransform("//example.com/x")).toBe("//example.com/x");
+    expect(safeUrlTransform("#section")).toBe("#section");
   });
 });

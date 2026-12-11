@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Component, useMemo, type ErrorInfo, type ReactNode } from "react";
 import Markdown, { type Components, type Options } from "react-markdown";
 import rehypeHighlight from "rehype-highlight";
 import remarkGfm from "remark-gfm";
@@ -9,8 +9,9 @@ import type { JevCitation } from "../../types";
  * Renders model-authored Markdown as safe, structured content.
  *
  * Raw HTML is dropped (`skipHtml`), URLs are restricted to http(s)/mailto/tel
- * and relative targets, and citation tokens are only turned into interactive
- * chips when the id is present in the server-validated citation set.
+ * and relative targets, remote images are neutralised (no automatic outbound
+ * requests from record-derived text), and citation tokens are only turned into
+ * interactive chips when the id is present in the server-validated set.
  */
 
 const CITATION_TOKEN = /\[((?:task|series|member|team|position|squadron):[A-Za-z0-9_-]+)\]/g;
@@ -54,8 +55,14 @@ function splitCitations(node: MdastNode, citationsById: Map<string, JevCitation>
       next.push(...textToCitationNodes(child.value, citationsById));
       continue;
     }
-    // Citation tokens inside code are literal; never linkify them.
-    if (child.type !== "code" && child.type !== "inlineCode") {
+    // Citation tokens inside code are literal; never linkify them. Links are
+    // skipped too so a token cannot become a <button> nested inside an <a>.
+    if (
+      child.type !== "code" &&
+      child.type !== "inlineCode" &&
+      child.type !== "link" &&
+      child.type !== "linkReference"
+    ) {
       splitCitations(child, citationsById);
     }
     next.push(child);
@@ -91,12 +98,41 @@ export function safeUrlTransform(url: string): string {
   // "java\tscript:" cannot slip past.
   const compact = trimmed.replace(/[\u0000-\u0020]+/g, "");
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(compact);
-  if (!scheme) return trimmed; // relative path, anchor, or protocol-relative
-  const protocol = scheme[1].toLowerCase();
-  if (protocol === "http" || protocol === "https" || protocol === "mailto" || protocol === "tel") {
-    return trimmed;
+  if (scheme) {
+    const protocol = scheme[1].toLowerCase();
+    if (protocol === "http" || protocol === "https" || protocol === "mailto" || protocol === "tel") {
+      return trimmed;
+    }
+    return "";
   }
-  return "";
+  // No valid scheme. Reject a colon that appears before any path/query/fragment
+  // marker (react-markdown's default rule) so encoded scheme tricks cannot
+  // resolve as something other than a relative path.
+  const colon = compact.indexOf(":");
+  if (colon !== -1) {
+    const delimiter = compact.search(/[/?#]/);
+    if (delimiter === -1 || colon < delimiter) return "";
+  }
+  return trimmed; // relative path, anchor, or protocol-relative URL
+}
+
+class MarkdownErrorBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.error("MarkdownRenderer failed to render", error, info);
+  }
+
+  render(): ReactNode {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }
 
 function buildComponents(citationContext?: MarkdownCitationContext): Components {
@@ -136,6 +172,15 @@ function buildComponents(citationContext?: MarkdownCitationContext): Components 
         </div>
       );
     },
+    img({ alt }) {
+      // Never load a remote image: record-derived text could otherwise be a
+      // tracking beacon or attacker-controlled content in a trusted surface.
+      return (
+        <span className="markdown-image-placeholder">
+          {alt?.trim() ? `[image: ${alt.trim()}]` : "[image omitted]"}
+        </span>
+      );
+    },
   };
 }
 
@@ -149,7 +194,8 @@ export function MarkdownRenderer({ content, citationContext, className }: Markdo
     return plugins;
   }, [citationsById]);
   const rehypePlugins = useMemo<RehypePlugins>(
-    () => [[rehypeHighlight, { detect: false, ignoreMissing: true }]],
+    // v7 reports unknown languages without throwing; only highlight tagged code.
+    () => [[rehypeHighlight, { detect: false }]],
     [],
   );
   const components = useMemo(() => buildComponents(citationContext), [citationContext]);
@@ -161,15 +207,17 @@ export function MarkdownRenderer({ content, citationContext, className }: Markdo
 
   return (
     <div className={wrapperClass}>
-      <Markdown
-        remarkPlugins={remarkPlugins}
-        rehypePlugins={rehypePlugins}
-        urlTransform={safeUrlTransform}
-        skipHtml
-        components={components}
-      >
-        {content}
-      </Markdown>
+      <MarkdownErrorBoundary fallback={<p className="answer-unavailable">{content}</p>}>
+        <Markdown
+          remarkPlugins={remarkPlugins}
+          rehypePlugins={rehypePlugins}
+          urlTransform={safeUrlTransform}
+          skipHtml
+          components={components}
+        >
+          {content}
+        </Markdown>
+      </MarkdownErrorBoundary>
     </div>
   );
 }

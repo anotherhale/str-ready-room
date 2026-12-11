@@ -1267,10 +1267,13 @@ legend {
   color: var(--text-faint);
 }
 
-.markdown-body img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 8px;
+.markdown-image-placeholder {
+  display: inline-block;
+  padding: 0.1em 0.4em;
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+  color: var(--text-faint);
+  font-size: 0.85em;
 }
 
 .markdown-body .citation-chip {

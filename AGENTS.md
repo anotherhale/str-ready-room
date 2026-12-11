@@ -438,10 +438,12 @@ here. Keep this file current when a durable invariant or boundary changes.
 - **ASK GOOSE renders model Markdown, not plain text.**
   `frontend/src/components/MarkdownRenderer/` wraps `react-markdown` +
   `remark-gfm` (+ `rehype-highlight` for fenced code). Raw HTML is dropped
-  (`skipHtml`), URLs are restricted to `http(s)`/`mailto`/`tel` and relative
-  targets, and citation tokens become chips **only** when the id is in the
-  server-validated `citations` set. The renderer never fabricates citations,
-  reimplements grounding, or re-derives urgency/recurrence.
+  (`skipHtml`); URLs are restricted to `http(s)`/`mailto`/`tel` and relative
+  targets, with protocol-relative URLs treated as external; remote images are
+  neutralised to alt text so record-derived text cannot beacon out; and citation
+  tokens become chips **only** when the id is in the server-validated
+  `citations` set. The renderer never fabricates citations, reimplements
+  grounding, or re-derives urgency/recurrence.
 
 ## Branch hygiene
 
